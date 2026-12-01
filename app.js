@@ -8,7 +8,9 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.66.4';
+const APP_VERSION = '4.66.5';
+// December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
+try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
 const RATE_URL = 'https://open.er-api.com/v6/latest/USD';
 const JSPDF_CDN = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
@@ -5777,7 +5779,7 @@ const renderBubbles = (entries, total) => {
         const d = max * (0.68 + 0.32 * Math.sqrt(first > 0 ? v / first : 0));
         const iconId = ICON_CHOICES.includes(cat.icon) ? cat.icon : 'c-Other';
         const pct = share < 1 && share > 0 ? '<1' : share >= 10 ? share.toFixed(1) : share.toFixed(1);
-        return `<button type="button" class="bubble${i === 0 ? ' is-top' : ''}" style="--x:${x};--y:${y};--d:${d.toFixed(3)};--share:${share.toFixed(2)};--i:${i}" data-bd-cat="${escapeHtml(catId)}" data-bd-type="expense" aria-label="${escapeHtml(cat.name)}: ${escapeHtml(formatCurrency(v, cur))}, ${Math.round(share)}% of spending. See its entries">
+        return `<button type="button" class="bubble${i === 0 ? ' is-top' : ''}" style="--x:${x};--y:${y};--d:${d.toFixed(3)};--share:${share.toFixed(2)};--i:${i};--c:${catColor(cat)}" data-bd-cat="${escapeHtml(catId)}" data-bd-type="expense" aria-label="${escapeHtml(cat.name)}: ${escapeHtml(formatCurrency(v, cur))}, ${Math.round(share)}% of spending. See its entries">
             ${icon(iconId)}<span class="bubble-name">${escapeHtml(cat.name)}</span><span class="bubble-pct">${pct}%</span>
         </button>`;
     }).join('') : `<p class="bubbles-empty">No spending in this period yet. Add an expense and it shows up here.</p>`;

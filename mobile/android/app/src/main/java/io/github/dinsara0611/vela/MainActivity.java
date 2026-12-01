@@ -28,4 +28,11 @@ public class MainActivity extends BridgeActivity {
             web.setHorizontalScrollBarEnabled(false);
         }
     }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        // Leaving Vela: put on the month's app icon (the Santa hat in December, the usual sail the rest of the year).
+        VelaIcon.apply(this);
+    }
 }
