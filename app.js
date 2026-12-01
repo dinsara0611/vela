@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.66.6';
+const APP_VERSION = '4.66.7';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -315,6 +315,8 @@ const toDisplay = (amount, cur) => convertAmount(amount, cur, state.config.curre
 const formatCurrency = (amount, cur) => `${amount < 0 ? '-' : ''}${symbolFor(cur)}${numberFmt(cur).format(Math.abs(amount))}`;
 const formatSigned = (amount, cur) => `${amount > 0 ? '+' : amount < 0 ? '−' : ''}${symbolFor(cur)}${numberFmt(cur).format(Math.abs(amount))}`;
 const formatCompact = (amount, cur) => {
+    // Under 1,000 the exact amount (Rs. 829.33, never a cut "829.3"); bigger ones short (Rs. 2K, Rs. 1.2M).
+    if (Math.abs(amount) < 999.995) return formatCurrency(amount, cur);
     const sym = symbolFor(cur);
     return `${amount < 0 ? '-' : ''}${sym.trim()}${/\s$/.test(sym) ? ' ' : ''}${moneyCompact.format(Math.abs(amount))}`;
 };
@@ -1742,6 +1744,7 @@ const renderActiveNow = () => {
     else if (currentTab === 'analytics') renderAnalytics();
     else if (currentTab === 'settings') renderSettings();
     refitAmounts($(`tab-${currentTab}`) || document);
+    if (window.velaLayoutPanel) window.velaLayoutPanel();
 };
 
 const goToPlan = (sub) => {
@@ -5326,6 +5329,7 @@ const renderPlan = () => {
     else if (planTab === 'debts') el.innerHTML = planDebtsHtml();
     else if (planTab === 'sections') { el.innerHTML = planSectionsHtml(); animateIn(el); }
     else el.innerHTML = planBudgetsHtml();
+    if (window.velaLayoutPanel) window.velaLayoutPanel();
 };
 
 const planBudgetsHtml = () => {
@@ -11255,14 +11259,16 @@ const initEvents = () => {
     }, { passive: true });
     // Phones: one gradient panel from the top edge down to each screen's main card (the bar, the account switch and
     // the card sit on it). It is measured, not guessed, so it always ends just under that card.
-    const PANEL_END = { 'tab-dashboard': '.hero', 'tab-activity': '.summary-strip', 'tab-plan': '#plan-content > .card:not(.budget-toggle)', 'tab-analytics': '#spend-bubbles-card', 'tab-settings': '#settings-profile-card' };
+    const PANEL_END = { 'tab-dashboard': '.hero', 'tab-activity': '.summary-strip', 'tab-plan': ['#plan-content > .sec-summary', '#plan-content > .card:not(.budget-toggle)'], 'tab-analytics': '#spend-bubbles-card', 'tab-settings': '#settings-profile-card' };
     const main = document.querySelector('.main');
     let panelFrame = 0;
-    const layoutPanel = () => {
-        cancelAnimationFrame(panelFrame);
-        panelFrame = requestAnimationFrame(() => {
+    // Laid out right away when a screen opens (no frame with a dark card), and at most once a frame after that.
+    // Never pushed back by numbers counting up: a pending layout always runs on the next frame.
+    const layoutNow = () => {
+        {
             const view = document.querySelector('.view.active');
-            const end = view && PANEL_END[view.id] ? view.querySelector(PANEL_END[view.id]) : null;
+            // The first of the screen's choices that is there (Funds: the totals card, even under a salary to divide).
+            const end = view && PANEL_END[view.id] ? [].concat(PANEL_END[view.id]).map((q) => view.querySelector(q)).find(Boolean) || null : null;
             const phone = window.innerWidth < 960;
             const want = new Set();
             if (main && end && phone && end.offsetParent !== null) {
@@ -11287,9 +11293,13 @@ const initEvents = () => {
             const h = Math.round(top + end.offsetHeight + 12);
             if (main.style.getPropertyValue('--panel-h') !== `${Math.max(0, h)}px`) main.style.setProperty('--panel-h', `${Math.max(0, h)}px`);
             main.classList.add('has-panel');
-        });
+        }
     };
-    window.velaLayoutPanel = layoutPanel;
+    const layoutPanel = () => {
+        if (panelFrame) return;
+        panelFrame = requestAnimationFrame(() => { panelFrame = 0; layoutNow(); });
+    };
+    window.velaLayoutPanel = layoutNow;
     if (window.ResizeObserver) new ResizeObserver(layoutPanel).observe($('content'));
     // Screens redraw their cards (Plan tabs, a new entry): measure again once the change is in (one frame later).
     if (window.MutationObserver) new MutationObserver(layoutPanel).observe($('content'), { childList: true, subtree: true });

@@ -5452,3 +5452,62 @@ html.is-december .auth-hero .auth-card-sail { overflow: visible; }
 .view.active > *:nth-child(n+2) { animation-delay: 30ms !important; }
 .view.active > *:nth-child(n+4) { animation-delay: 60ms !important; }
 .on-panel, .hero-card, .lock-head { --warning: #ffd27a; --danger: #ffb3c4; }
+
+/* ---- v4 pass 7: clean, no lines ---- */
+/* Cards on the page: no outline. Dark: the card's own shade sets it apart; light: a soft shadow. */
+.card:not(.on-panel):not(.hero-card) { border-color: transparent; }
+:root[data-theme="light"] .card:not(.on-panel):not(.hero-card) { box-shadow: 0 1px 2px rgba(30, 16, 70, 0.04), 0 8px 22px -14px rgba(40, 20, 90, 0.22); }
+@media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) .card:not(.on-panel):not(.hero-card) { box-shadow: 0 1px 2px rgba(30, 16, 70, 0.04), 0 8px 22px -14px rgba(40, 20, 90, 0.22); }
+}
+
+/* Lists: no divider lines between rows; the rows breathe instead. */
+.tx-list > li + li,
+.plan-row + .plan-row,
+.list-card > * + *,
+.cat-manage li + li,
+.device-row,
+.cat-manage-list .cat-row,
+.sec-line,
+.sec-history li,
+.fund-check-row + .fund-check-row,
+.fund-check > .field-hint,
+.split-total,
+#tab-activity .summary-item + .summary-item { border-top-color: transparent; border-bottom-color: transparent; }
+.sec-history li { padding: 10px 0; }
+
+/* The "In this account / In its funds / Not in a fund" box: one soft tile, no outline. */
+.fund-check { border-color: transparent; }
+.on-panel .fund-check { background: rgba(255, 255, 255, 0.08); }
+
+/* Sheet bottom buttons: a soft fade above them instead of a line. */
+.sheet-foot, .bot-foot { border-top-color: transparent; box-shadow: 0 -14px 20px -14px rgba(0, 0, 0, 0.45); }
+:root[data-theme="light"] .sheet-foot, :root[data-theme="light"] .bot-foot { box-shadow: 0 -12px 18px -14px rgba(40, 20, 90, 0.22); }
+
+/* A fund's sheet: a round icon with a soft glow (its glow no longer shows as a box over the amount when you scroll). */
+.sec-badge.is-big { border-radius: 50%; box-shadow: 0 8px 20px -12px var(--cat); }
+.sheet-body { overflow-x: hidden; }
+
+/* Plan fund cards: the "..." and outline buttons quieter, no hard rims. */
+.fund-card .btn-secondary, .fund-card .icon-btn { border-color: transparent; background: var(--surface-2); }
+
+/* Home: the stacked card without outlines (soft layers only), its two tiles plain. */
+.hero-stack { border-color: transparent; }
+.hero-stack::before, .hero-stack::after { border: 0; }
+.hero-stack .flow { border-color: transparent; }
+
+/* Header when scrolling: frosted glass (the gradient shows softly through), not a hard black bar. */
+@media (max-width: 959px) {
+    .appbar.is-scrolled {
+        background: color-mix(in srgb, var(--bg) 80%, transparent);
+        -webkit-backdrop-filter: saturate(1.4) blur(16px);
+        backdrop-filter: saturate(1.4) blur(16px);
+    }
+}
+
+/* Filter chips and the search box: soft filled pills, no outlines. The chosen chip is filled violet. */
+.chip { border-color: transparent; background: var(--surface-2); }
+.chip[aria-pressed="true"], .chip.active { background: var(--primary-solid); border-color: transparent; color: #fff; }
+.chip[aria-pressed="true"] .chip-count, .chip.active .chip-count { background: rgba(255, 255, 255, 0.22); color: #fff; }
+#activity-search { border-color: transparent; background: var(--surface-2); }
+.segmented:not(.on-panel), .type-switch { border-color: transparent; }
