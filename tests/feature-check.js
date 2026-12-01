@@ -2901,13 +2901,25 @@ export async function run() {
         return (phone && water && label) || `phone bill ${phone} (${r1 && r1.recurringId}), water bill ${water} (${r2 && r2.recurringId}), label ${label}`;
     });
 
-    await T('Koko plans: new purchase in 3 parts, a plan started last month (1 of 3 paid), parts counted, plan ends after the last part', async () => {
+    await T('Koko plans: one payment unless you pick parts (No stays picked); new purchase in 3 parts, a plan started last month (1 of 3 paid), parts counted, plan ends after the last part', async () => {
         const st = s();
+        // 0. Koko paid in one go: it starts on No, No can be tapped, and it is saved as one payment (no plan).
+        g('openAddTx')('expense'); await wait(300);
+        $('tx-amount').value = '2500'; $('tx-desc').value = 'Koko - Book Shop';
+        $('tx-desc').dispatchEvent(new Event('change', { bubbles: true })); await wait(100);
+        const pressed = (n) => document.querySelector(`[data-tx-parts="${n}"]`).getAttribute('aria-pressed') === 'true';
+        const startsNo = pressed(0) && !pressed(3);
+        document.querySelector('[data-tx-parts="3"]').click(); await wait(50);
+        document.querySelector('[data-tx-parts="0"]').click(); await wait(50);
+        const noStays = pressed(0) && !pressed(3);
+        await g('submitTx')(); await wait(400);
+        const once = s().transactions.some((t) => t.desc === 'Koko - Book Shop' && t.amount === 2500) && !s().recurring.some((b) => b.name === 'Koko - Book Shop');
         // 1. A new Koko purchase: Rs. 5,000 now is part 1 of 3.
         g('openAddTx')('expense'); await wait(300);
         $('tx-amount').value = '5000'; $('tx-desc').value = 'Koko - Shoe Store';
         $('tx-desc').dispatchEvent(new Event('change', { bubbles: true })); await wait(100);
-        const autoPicked = document.querySelector('[data-tx-parts="3"]').getAttribute('aria-pressed') === 'true';
+        document.querySelector('[data-tx-parts="3"]').click(); await wait(50);
+        const autoPicked = startsNo && noStays && once && pressed(3);
         await g('submitTx')(); await wait(400);
         const plan1 = s().recurring.find((b) => b.name === 'Koko - Shoe Store');
         const made = plan1 && plan1.parts.count === 3 && plan1.parts.done === 1 && plan1.amount === 5000 && plan1.nextDate > today;
@@ -2929,7 +2941,7 @@ export async function run() {
         st.recurring = st.recurring.filter((b) => !/^Koko/.test(b.name));
         st.transactions = st.transactions.filter((t) => !/^Koko/.test(t.desc));
         g('saveState')();
-        return (autoPicked && made && started && shows && two && ended) || `3 picked for Koko ${autoPicked}, plan made ${made}, started last month ${started}, shows part 2 of 3 ${shows}, part 2 counted ${two}, ended after part 3 ${ended}`;
+        return (autoPicked && made && started && shows && two && ended) || `one payment by default ${startsNo}, No stays picked ${noStays}, saved once with no plan ${once}, 3 picked ${autoPicked}, plan made ${made}, started last month ${started}, shows part 2 of 3 ${shows}, part 2 counted ${two}, ended after part 3 ${ended}`;
     });
 
     await T('Bill number read from the SMS itself: phone number of a phone bill / reload, CEB account; shown, saved, learned by the bill', async () => {

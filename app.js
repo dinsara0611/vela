@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.65.6';
+const APP_VERSION = '4.65.7';
 const STORAGE_KEY = 'VELA_STATE';
 const RATE_URL = 'https://open.er-api.com/v6/latest/USD';
 const JSPDF_CDN = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
@@ -5881,10 +5881,10 @@ const updatePartsRow = () => {
     const show = txType === 'expense' && !$('tx-id').value;
     $('tx-parts-row').hidden = !show;
     if (!show) return;
-    if (!txParts && BNPL_RE.test($('tx-desc').value)) txParts = 3;
+    // Koko and Mintpay can be paid in one go too: it is one payment until you pick the number of parts.
     setPressed('[data-tx-parts]', (b) => Number(b.dataset.txParts) === txParts);
     const amt = toNumber($('tx-amount').value, 0);
-    $('tx-parts-desc').textContent = txParts ? `This is part 1 of ${txParts}. The other ${txParts - 1} (${formatCurrency(amt * (txParts - 1), normCur($('tx-currency').value))}) are expected every month, then the plan ends.` : 'Koko, Mintpay or a card plan: this amount is the first part.';
+    $('tx-parts-desc').textContent = txParts ? `This is part 1 of ${txParts}. The other ${txParts - 1} (${formatCurrency(amt * (txParts - 1), normCur($('tx-currency').value))}) are expected every month, then the plan ends.` : (BNPL_RE.test($('tx-desc').value) ? 'Paid in one go? Leave it on No. Paid in parts? Pick how many: this amount is the first part.' : 'Koko, Mintpay or a card plan: pick how many parts, this amount is the first part.');
 };
 // Someone paying their share of a bill (a sister or friend chipping in for Netflix): the money goes into the fund
 // that bill is paid from, and is kept out of the budget (it's for the bill, not for spending).
