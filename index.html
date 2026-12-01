@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.67.0">
+    <link rel="stylesheet" href="style.css?v=4.67.1">
 </head>
 <body data-view="dashboard">
 
@@ -1642,6 +1642,17 @@
     </div>
 
     <!-- Funds: unallocated expenses -->
+    <div class="sheet-overlay" id="modal-fund-check" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fund-check-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="fund-check-title">Money and funds</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body" id="fund-check-body"></div>
+        </div>
+    </div>
+
     <div class="sheet-overlay" id="modal-sec-unassigned" aria-hidden="true">
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sec-unassigned-title">
             <div class="sheet-grabber" aria-hidden="true"></div>
@@ -2086,7 +2097,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.67.0"></script>
+    <script src="app.js?v=4.67.1"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

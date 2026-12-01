@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.67.0';
+const APP_VERSION = '4.67.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -8441,6 +8441,62 @@ const renderSecSplit = () => {
     }).join('')}<div class="split-total">Total <strong id="sec-split-total">${escapeHtml(formatCurrency(0, cur))}</strong></div>`;
 };
 // "All of it": every rupee of this fund's account(s) that is not in a fund yet.
+// The details behind "In <account> / In its funds / Not in a fund": each fund's share of the account, and the
+// entries of the account that are not in any fund (income not divided, expenses not paid from a fund, transfers).
+const openFundCheck = () => {
+    const cur = dcur();
+    const viewing = viewAccountObj();
+    const por = fundPortions();
+    const money = (v, cls = '') => `<strong class="amount ${cls}">${escapeHtml(formatCurrency(v, cur))}</strong>`;
+    const line = (left, right, attrs = '') => (attrs ? `<li><button type="button" class="fund-check-item" ${attrs}>${left}${right}</button></li>` : `<li>${left}${right}</li>`);
+    let html = '';
+    if (viewing) {
+        const inAcc = toDisplay(accountBalance(viewing), viewing.currency);
+        const held = accountFundsTotal(viewing.id);
+        const free = round2(inAcc - held);
+        html += `<div class="fund-check">
+            <div class="fund-check-row"><span>In ${escapeHtml(viewing.name)}</span>${money(inAcc)}</div>
+            <div class="fund-check-row"><span>In its funds</span>${money(held)}</div>
+            <div class="fund-check-row"><span>Not in a fund</span>${money(free, free < 0 ? 'text-expense' : '')}</div></div>`;
+        const funds = secList().map((x) => [x, round2((por[x.id] || {})[viewing.id] || 0)]).filter(([, v]) => Math.abs(v) > 0.004).sort((a, b) => b[1] - a[1]);
+        html += `<div class="section-head"><h2>Funds in ${escapeHtml(viewing.name)}</h2></div>`;
+        html += funds.length ? `<ul class="sec-history">${funds.map(([x, v]) => line(`${secBadge(x, ' is-mini')}<span class="sec-h-main"><span>${escapeHtml(x.name)}</span><span>${escapeHtml(secPlanLabel(x))}</span></span>`, money(v, v < 0 ? 'text-expense' : ''), `data-sec-view="${escapeHtml(x.id)}"`)).join('')}</ul>`
+            : '<p class="field-hint">No fund holds money in this account yet.</p>';
+        // Entries outside the funds, newest first.
+        const allocated = {};
+        secMoves().forEach((m) => { if (m.incomeId && m.to) allocated[m.incomeId] = (allocated[m.incomeId] || 0) + toDisplay(m.amount, m.currency); });
+        const items = [];
+        state.transactions.forEach((t) => {
+            if (isUpcoming(t) || t.beforeBalance) return;
+            if (t.type === 'transfer') {
+                if (t.accountId === viewing.id) items.push({ t, v: -toDisplay(t.amount, t.currency), what: 'Transfer out' });
+                if (t.toAccountId === viewing.id) items.push({ t, v: toDisplay(t.toAmount, t.toCurrency), what: 'Transfer in' });
+                return;
+            }
+            if (t.accountId !== viewing.id) return;
+            if (t.type === 'income') {
+                const left = round2(toDisplay(t.amount, t.currency) - (allocated[t.id] || 0));
+                if (left > 0.004) items.push({ t, v: left, what: allocated[t.id] ? 'Part not divided into funds' : 'Income not divided into funds' });
+            } else if (t.type === 'expense' && !t.sectionId) items.push({ t, v: -toDisplay(t.amount, t.currency), what: 'Not paid from a fund' });
+        });
+        items.sort((a, b) => (a.t.date < b.t.date ? 1 : a.t.date > b.t.date ? -1 : 0));
+        html += `<div class="section-head"><h2>Not in a fund</h2></div>
+            <p class="field-hint">Money that came in or went out of ${escapeHtml(viewing.name)} without a fund. Tap an entry to open it.</p>`;
+        html += items.length ? `<ul class="sec-history">${items.slice(0, 60).map(({ t, v, what }) => line(`${t.type === 'transfer' ? `<span class="row-icon tint">${icon('i-swap')}</span>` : entryBadge(t.desc, t.category, t.type)}<span class="sec-h-main"><span>${escapeHtml(t.desc || what)}</span><span>${escapeHtml(shortDate(t.date))} · ${escapeHtml(what)}</span></span>`, money(v, v < 0 ? 'text-expense' : 'text-income'), `data-edit-tx="${escapeHtml(t.id)}"`)).join('')}</ul>`
+            : '<p class="field-hint">Every entry of this account went through a fund.</p>';
+    } else {
+        html += '<p class="field-hint">Each account: what its funds hold and what is not in a fund. Switch account at the top to see one in detail.</p>';
+        html += `<ul class="sec-history">${state.accounts.map((a) => {
+            const inAcc = toDisplay(accountBalance(a), a.currency);
+            const held = accountFundsTotal(a.id);
+            const free = round2(inAcc - held);
+            return line(`${accountBadge(a, 'is-row', 'row-icon tint')}<span class="sec-h-main"><span>${escapeHtml(a.name)}</span><span>In funds ${escapeHtml(formatCurrency(held, cur))}</span></span>`, `<span class="fund-check-free"><small>Not in a fund</small>${money(free, free < 0 ? 'text-expense' : '')}</span>`);
+        }).join('')}</ul>`;
+    }
+    $('fund-check-title').textContent = viewing ? `${viewing.name} and its funds` : 'Money and funds';
+    $('fund-check-body').innerHTML = html;
+    openOrSwap('modal-fund-check');
+};
 const fundFreeAll = (fund) => {
     const accs = fundAccs(fund);
     if (accs.length === 1) return Math.max(0, accountFreeMoney(accs[0]));
@@ -8940,7 +8996,8 @@ const planSectionsHtml = () => {
             ${total > 0 ? `<div class="sec-legend">${shown.filter((x) => (bal[x.id] || 0) > 0).map((x) => `<span style="--cat:var(--pal-${x.color})"><i></i>${escapeHtml(x.name)} <b>${Math.round(((bal[x.id] || 0) / total) * 100)}%</b></span>`).join('')}</div>` : ''}
             ${(() => {
         // Do the funds hold exactly the money in the accounts?
-        const row = (label, v, cls = '') => `<div class="fund-check-row"><span>${label}</span><strong class="amount ${cls}">${escapeHtml(formatCurrency(v, cur))}</strong></div>`;
+        // Each line opens the details (tap or hold): what each fund holds, and the entries that are not in a fund.
+        const row = (label, v, cls = '') => `<button type="button" class="fund-check-row" data-action="fund-check"><span>${label}</span><strong class="amount ${cls}">${escapeHtml(formatCurrency(v, cur))}</strong>${icon('i-chevron', 'ic chev')}</button>`;
         if (!viewing) {
             const inAccounts = round2(netWorth());
             const inFunds = round2(secList().reduce((a, x) => a + (bal[x.id] || 0), 0));
@@ -11171,6 +11228,7 @@ const initEvents = () => {
         }
         if (d.action === 'sec-save') { submitSection(); return; }
         if (d.action === 'sec-delete') { deleteSection(); return; }
+        if (d.action === 'fund-check') { openFundCheck(); return; }
         if (d.action === 'sec-unassigned') { openUnassigned(); return; }
         if (d.action === 'sec-unassigned-ok') { saveUnassigned(); return; }
         if (d.action === 'divide-ok') { confirmDivide(); return; }

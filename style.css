@@ -5528,3 +5528,16 @@ body.fab-away .fab { transform: translateY(calc(100% + var(--tabbar-h) + 40px)) 
     #plan-content > .sec-hold-hint { margin: -4px 0 0; }
     #plan-content > .fund-reset-btn { margin: 0; }
 }
+
+/* "In <account> / In its funds / Not in a fund": each line opens the details. */
+button.fund-check-row { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; align-items: center; }
+button.fund-check-row > strong { margin-left: auto; }
+button.fund-check-row .chev { width: 16px; height: 16px; opacity: 0.55; flex: none; margin-left: -4px; }
+button.fund-check-row:active { background: rgba(255, 255, 255, 0.06); }
+.fund-check-item { width: 100%; display: flex; align-items: center; gap: var(--sp-2); border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 0; cursor: pointer; }
+.fund-check-item > .amount { margin-left: auto; white-space: nowrap; }
+.fund-check-free { margin-left: auto; display: grid; justify-items: end; }
+.fund-check-free small { font-size: 11px; color: var(--text-3); }
+#fund-check-body .sec-history { list-style: none; margin: 0; padding: 0; }
+/* Sheets that scroll: blocks keep their full height (a box was squeezed and hid its last line). */
+.sheet-body > * { flex-shrink: 0; }

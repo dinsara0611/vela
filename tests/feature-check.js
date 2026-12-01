@@ -3003,6 +3003,30 @@ export async function run() {
         return (noMinus && def === 'fund' && fromFund && tooMuch && fromBank) || `no bank in minus ${noMinus}, starts on Savings ${def}, from Savings only set aside ${fromFund}, more than ready refused ${tooMuch}, from bank moved in and tied ${fromBank}`;
     });
 
+    await T('Funds box: tapping "Not in a fund" opens the details: the three totals, each fund in the account, and entries outside funds', async () => {
+        const st = s();
+        const cur = g('dcur')();
+        const keep = { secs: JSON.stringify(st.config.sections || []), moves: JSON.stringify(st.config.sectionMoves || []) };
+        st.config.sections = [...(st.config.sections || []), { id: 'fc-food', name: 'Food fund', mode: 'manual', value: 0, currency: cur, color: 'pink', icon: 'i-wallet' }];
+        g('saveState')();
+        g('switchTab')('plan'); g('renderPlan')(); await wait(150);
+        (0, eval)("planTab = 'sections'"); g('renderPlan')(); await wait(300);
+        const row = [...document.querySelectorAll('#plan-content button.fund-check-row')].find((b) => /Not in a fund|Difference/.test(b.textContent));
+        if (row) row.click();
+        await wait(400);
+        const body = $('fund-check-body');
+        const opened = !!row && !!body && body.innerHTML.length > 0 && document.querySelector('#modal-fund-check[aria-hidden="false"], #modal-fund-check.active') !== null;
+        const viewing = g('viewAccountObj')();
+        const totals = !viewing || body.querySelectorAll('.fund-check .fund-check-row').length === 3;
+        const tall = !viewing || body.querySelector('.fund-check').getBoundingClientRect().height > 100;
+        const lists = !viewing || /Not in a fund/.test(body.textContent);
+        g('closeSheet')('modal-fund-check'); await wait(200);
+        const t = s();
+        t.config.sections = JSON.parse(keep.secs); t.config.sectionMoves = JSON.parse(keep.moves);
+        g('saveState')();
+        return (opened && totals && tall && lists) || `opened ${opened}, three totals ${totals}, box not squeezed ${tall}, list of entries outside funds ${lists}`;
+    });
+
     await T('Bill number read from the SMS itself: phone number of a phone bill / reload, CEB account; shown, saved, learned by the bill', async () => {
         const st = s();
         st.accounts.push({ id: 'acc-br', name: 'Ref Bank', kind: 'bank', currency: 'LKR', opening: 50000, createdAt: 0 });
