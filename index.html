@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.66.2">
+    <link rel="stylesheet" href="style.css?v=4.66.3">
 </head>
 <body data-view="dashboard">
 
@@ -413,7 +413,7 @@
                         </section>
                         <section class="card">
                             <div class="card-head">
-                                <h2 class="card-title">Where it went</h2>
+                                <h2 class="card-title">Categories</h2><button class="link-btn" type="button" data-goto-activity="expense">View all <svg class="ic ic-sm"><use href="#i-chevron"/></svg></button>
                             </div>
                             <div class="chart-box donut">
                                 <canvas id="analytics-category-chart" role="img" aria-label="Spending by category"></canvas>
@@ -2006,9 +2006,13 @@
     <div class="auth" id="auth-overlay-container">
         <div class="auth-panel">
             <div class="auth-step active" id="auth-step-1">
-                <div class="auth-logo"><svg aria-hidden="true"><use href="#logo-sail"/></svg></div>
-                <div class="auth-heading">
-                    <h1 class="auth-title gradient-text">Vela</h1>
+                <div class="auth-hero">
+                    <div class="auth-card" aria-hidden="true">
+                        <span class="auth-chip"></span>
+                        <svg class="auth-card-sail"><use href="#logo-sail"/></svg>
+                        <span class="auth-card-name">Vela</span>
+                    </div>
+                    <h1 class="auth-big"><span>Every rupee,</span><span>in one</span><span>place</span></h1>
                     <p class="auth-sub">Sign in to sync across devices, or keep everything on this phone.</p>
                 </div>
                 <div class="segmented segmented-full" role="group" aria-label="Sign in or create account">
@@ -2077,7 +2081,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.66.2"></script>
+    <script src="app.js?v=4.66.3"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

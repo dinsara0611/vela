@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.66.2';
+const APP_VERSION = '4.66.3';
 const STORAGE_KEY = 'VELA_STATE';
 const RATE_URL = 'https://open.er-api.com/v6/latest/USD';
 const JSPDF_CDN = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
@@ -1535,6 +1535,7 @@ const fetchLiveExchangeRate = async ({ manual = false } = {}) => {
    10. Navigation
    ========================================================================= */
 const switchTab = (tab, { fromHistory = false } = {}) => {
+    setTimeout(() => { if (window.velaLayoutPanel) window.velaLayoutPanel(); }, 0);
     if (!TAB_TITLES[tab]) tab = 'dashboard';
     if (!fromHistory) {
         const st = history.state || {};
@@ -11250,6 +11251,34 @@ const initEvents = () => {
         ticking = true;
         requestAnimationFrame(() => { $('appbar').classList.toggle('is-scrolled', window.scrollY > 4); ticking = false; });
     }, { passive: true });
+    // Phones: one gradient panel from the top edge down to each screen's main card (the bar, the account switch and
+    // the card sit on it). It is measured, not guessed, so it always ends just under that card.
+    const PANEL_END = { 'tab-dashboard': '.hero', 'tab-activity': '.summary-strip', 'tab-plan': '.plan-tabs', 'tab-analytics': '#spend-bubbles-card', 'tab-settings': '#settings-profile-card' };
+    const main = document.querySelector('.main');
+    let panelFrame = 0;
+    const layoutPanel = () => {
+        cancelAnimationFrame(panelFrame);
+        panelFrame = requestAnimationFrame(() => {
+            const view = document.querySelector('.view.active');
+            const end = view && PANEL_END[view.id] ? view.querySelector(PANEL_END[view.id]) : null;
+            document.querySelectorAll('.on-panel').forEach((el) => { if (!view || !view.contains(el) || !end) el.classList.remove('on-panel'); });
+            const phone = window.innerWidth < 960;
+            if (!main || !end || !phone || end.offsetParent === null) { if (main) main.classList.remove('has-panel'); return; }
+            for (const child of view.children) {
+                child.classList.add('on-panel');
+                if (child === end || child.contains(end)) break;
+            }
+            let past = false;
+            for (const child of view.children) { if (past) child.classList.remove('on-panel'); if (child === end || child.contains(end)) past = true; }
+            const h = Math.round(end.getBoundingClientRect().bottom - main.getBoundingClientRect().top + 12);
+            main.style.setProperty('--panel-h', `${Math.max(0, h)}px`);
+            main.classList.add('has-panel');
+        });
+    };
+    window.velaLayoutPanel = layoutPanel;
+    if (window.ResizeObserver) new ResizeObserver(layoutPanel).observe($('content'));
+    window.addEventListener('resize', layoutPanel, { passive: true });
+    layoutPanel();
 
     $('tx-form').addEventListener('submit', (e) => { e.preventDefault(); submitTx(); });
     $('goal-form').addEventListener('submit', (e) => { e.preventDefault(); submitGoal(); });

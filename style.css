@@ -5202,3 +5202,97 @@ body.approve-waiting { overflow: hidden; }
 .card { box-shadow: none; }
 .fx-card.glow { border-color: var(--border); }
 .action-tile .cat-badge, .cat-badge.brand-badge.is-mini, .cat-badge.brand-badge.is-field, .cat-badge.brand-badge.is-acc, .cat-badge.brand-badge.is-row, .cat-badge.brand-badge.is-pick, .brand-choice .cat-badge, .brand-pick .cat-badge.is-mini, .sec-line .cat-badge, .sec-chip .cat-badge, .sec-pick .cat-badge, .sec-badge.is-mini { border-radius: 50%; }
+
+/* ---- v4 pass 3: one gradient panel at the top of each screen (phones) ----
+   app.js measures where each screen's main card ends and sets --panel-h; everything above that line sits on the
+   gradient (white text, glass controls); the rest of the screen is the plain page. */
+@media (max-width: 959px) {
+    .main { position: relative; }
+    .main.has-panel::before {
+        content: ''; position: absolute; top: 0; left: 0; right: 0; height: var(--panel-h, 0px); z-index: 0; pointer-events: none;
+        background: var(--hero-bg); border-radius: 0 0 36px 36px; box-shadow: var(--hero-shadow);
+    }
+    .main.has-panel > .content { position: relative; z-index: 1; }
+    .on-panel, .main.has-panel .appbar:not(.is-scrolled) {
+        --text: #ffffff; --text-2: rgba(255, 255, 255, 0.84); --text-3: rgba(255, 255, 255, 0.72);
+        --primary: #ffffff; --primary-soft: rgba(255, 255, 255, 0.12); --surface: rgba(255, 255, 255, 0.12); --surface-2: rgba(255, 255, 255, 0.12);
+        --surface-pressed: rgba(255, 255, 255, 0.22); --border: rgba(255, 255, 255, 0.16); --border-strong: rgba(255, 255, 255, 0.28);
+        --income: #6bffb6; --expense: #ffb3c4; --surface-glass: linear-gradient(transparent, transparent);
+        color: #fff;
+    }
+    .main.has-panel .appbar:not(.is-scrolled) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom-color: transparent; }
+    .main.has-panel .appbar:not(.is-scrolled) .brand-mark { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.2); box-shadow: none; }
+    .main.has-panel .appbar:not(.is-scrolled) .rate-chip { color: rgba(255, 255, 255, 0.8); }
+    /* The main card is the panel itself now: no second gradient, border or shadow. */
+    .on-panel.hero, .on-panel.hero-card, .on-panel.bubbles-card { background: transparent; border-color: transparent; box-shadow: none; }
+    .on-panel.hero { padding-top: var(--sp-3); }
+    .on-panel.hero::after { display: none; }
+    .on-panel.bubbles-card { overflow: visible; }
+    .on-panel.summary-strip.hero-card { padding: 0; }
+    /* Controls on the gradient: glass, the chosen one white. */
+    .on-panel .segmented { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.14); }
+    .main.has-panel .on-panel .segmented button[aria-pressed="true"], .main.has-panel .on-panel.segmented button[aria-pressed="true"] { background: #fff; color: #3b0f9e; box-shadow: none; }
+    .on-panel .icon-btn.bordered, .on-panel .view-bar-switch { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.2); color: #fff; }
+    .on-panel.view-bar { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.14); }
+    .on-panel .search-field, .on-panel.search-field { background: rgba(255, 255, 255, 0.12); }
+    .on-panel .input { background: rgba(0, 0, 0, 0.16); border-color: rgba(255, 255, 255, 0.18); color: #fff; }
+    .on-panel .input::placeholder { color: rgba(255, 255, 255, 0.6); }
+    .on-panel .month-label, .on-panel .month-nav { color: #fff; }
+}
+
+/* The page's own colours, kept so a plain card sitting on the gradient (the Expenses sheet under the bubbles) can
+   use them again. var() here resolves at the root, so these hold the theme's normal values. */
+:root {
+    --page-text: var(--text); --page-text-2: var(--text-2); --page-text-3: var(--text-3); --page-primary: var(--primary);
+    --page-surface: var(--surface); --page-surface-2: var(--surface-2); --page-pressed: var(--surface-pressed);
+    --page-border: var(--border); --page-income: var(--income); --page-expense: var(--expense);
+}
+.bubbles-sheet {
+    --text: var(--page-text); --text-2: var(--page-text-2); --text-3: var(--page-text-3); --primary: var(--page-primary);
+    --surface: var(--page-surface); --surface-2: var(--page-surface-2); --surface-pressed: var(--page-pressed);
+    --border: var(--page-border); --income: var(--page-income); --expense: var(--page-expense);
+    color: var(--text);
+}
+
+/* Insights categories as tiles (two across): name and icon on top, the amount big, its share underneath. The bubbles
+   above already show the split, so the old ring chart is not repeated. */
+.chart-box.donut { display: none; }
+#category-breakdown, #income-breakdown, #section-breakdown { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); margin-top: 0; }
+#category-breakdown > li, #income-breakdown > li, #section-breakdown > li {
+    grid-template-columns: 1fr auto; grid-template-rows: auto auto auto; grid-template-areas: "name badge" "val val" "bar bar";
+    column-gap: var(--sp-2); row-gap: var(--sp-2); align-items: start;
+    padding: var(--sp-3); border-radius: 20px; background: var(--surface-2); min-width: 0;
+}
+#category-breakdown > li[style*="display:block"], #income-breakdown > li[style*="display:block"], #section-breakdown > li[style*="display:block"] { grid-column: 1 / -1; background: none; padding: var(--sp-2) 0; }
+#category-breakdown .cat-badge, #income-breakdown .cat-badge, #section-breakdown .cat-badge { grid-area: badge; grid-row: auto; width: 30px; height: 30px; }
+#category-breakdown .cat-badge .ic, #income-breakdown .cat-badge .ic, #section-breakdown .cat-badge .ic { width: 15px; height: 15px; }
+#category-breakdown .breakdown-name, #income-breakdown .breakdown-name, #section-breakdown .breakdown-name { grid-area: name; font-size: var(--fs-sm); font-weight: 500; color: var(--text-2); white-space: normal; line-height: 1.25; }
+#category-breakdown .breakdown-val, #income-breakdown .breakdown-val, #section-breakdown .breakdown-val { grid-area: val; text-align: left; font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+#category-breakdown .breakdown-bar, #income-breakdown .breakdown-bar, #section-breakdown .breakdown-bar { grid-area: bar; grid-column: auto; }
+.breakdown-bar .meter-fill { box-shadow: none; }
+.chart-pair > section:nth-child(2) { order: -1; }
+.breakdown .cat-badge { border-radius: 50%; }
+
+/* Sign-in: a gradient top with a Vela card and a big headline that fades line by line (like the reference welcome
+   screen), then the sign-in form on the page below. */
+.auth-panel { justify-content: flex-start; padding-top: 0; }
+.auth-hero {
+    position: relative; margin: 0 calc(-1 * max(var(--sp-5), var(--safe-left))) 0; padding: calc(var(--safe-top) + var(--sp-8)) var(--sp-6) var(--sp-6);
+    border-radius: 0 0 36px 36px; background: var(--hero-bg); color: #fff; text-align: center; overflow: hidden; isolation: isolate;
+}
+.auth-card {
+    position: relative; width: 210px; aspect-ratio: 1.586; margin: 0 auto var(--sp-6); border-radius: 18px; transform: rotate(-6deg);
+    background: linear-gradient(140deg, #1c1226, #0b0910 60%); border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 24px 40px -16px rgba(0, 0, 0, 0.7);
+}
+.auth-chip { position: absolute; left: 20px; top: 34%; width: 34px; height: 26px; border-radius: 6px; background: linear-gradient(135deg, #ffcf8a, #e39a3c); }
+.auth-card-sail { position: absolute; right: 10px; bottom: 6px; width: 92px; height: 92px; opacity: 0.9; }
+.auth-card-name { position: absolute; left: 20px; bottom: 16px; font-family: var(--font-display); font-weight: 700; letter-spacing: 0.04em; font-size: 15px; color: rgba(255, 255, 255, 0.85); }
+.auth-big { display: flex; flex-direction: column; font-family: var(--font-display); font-size: min(46px, 12vw); font-weight: 500; line-height: 1.02; letter-spacing: -0.04em; margin-bottom: var(--sp-3); }
+.auth-big span:nth-child(2) { opacity: 0.78; }
+.auth-big span:nth-child(3) { opacity: 0.5; }
+.auth-hero .auth-sub { color: rgba(255, 255, 255, 0.82); max-width: 30ch; margin: 0 auto; }
+@media (prefers-reduced-motion: no-preference) {
+    .auth-card { animation: authCardIn 700ms var(--ease-out) both; }
+    @keyframes authCardIn { from { opacity: 0; transform: translateY(18px) rotate(-12deg); } to { opacity: 1; transform: rotate(-6deg); } }
+}
