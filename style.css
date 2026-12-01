@@ -5609,3 +5609,57 @@ html.is-december:not(.no-snow) .hero .hero-amount:not(.is-masked):not(.is-negati
     background-clip: text;
     -webkit-text-fill-color: transparent;
 }
+
+/* ---- v4 pass 9 ---- */
+/* Dark mode: the December snow covers the whole screen, behind every card (it never sits on top of text). */
+@media (max-width: 959px) {
+    .snow-layer.is-full { position: fixed; top: 0; left: 0; width: 100vw; border-radius: 0; }
+}
+
+/* The main balance freezes when it appears: frost creeps up from the bottom of the letters, then a cold glint
+   crosses it now and then. Only the colour changes, the number never moves. December only. */
+@property --frost-y { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@property --glint-x { syntax: '<percentage>'; inherits: false; initial-value: 160%; }
+html.is-december:not(.no-snow) .hero .hero-amount:not(.is-masked):not(.is-negative) {
+    background:
+        linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.95) 50%, transparent 60%) var(--glint-x) 0 / 250% 100% no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='6' cy='8' r='1.1'/%3E%3Ccircle cx='22' cy='4' r='0.7'/%3E%3Ccircle cx='41' cy='11' r='1'/%3E%3Ccircle cx='55' cy='6' r='0.6'/%3E%3Ccircle cx='13' cy='27' r='0.6'/%3E%3Ccircle cx='33' cy='23' r='0.9'/%3E%3Ccircle cx='50' cy='31' r='0.7'/%3E%3Ccircle cx='9' cy='45' r='0.8'/%3E%3Ccircle cx='27' cy='52' r='0.6'/%3E%3Ccircle cx='46' cy='48' r='1'/%3E%3C/g%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.55' stroke-width='0.6'%3E%3Cpath d='M2 18 L10 14 L14 19'/%3E%3Cpath d='M36 40 L44 36 L49 41'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 60px 60px repeat,
+        linear-gradient(180deg, #ffffff 0%, #ffffff 38%, #f2fbff 52%, #cdeaff 72%, #a2d3ff 86%, #8cc8ff 100%) 0 var(--frost-y) / 100% 260% no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    animation: freezeUp 1.6s 0.25s cubic-bezier(0.3, 0.7, 0.2, 1) both, iceGlint 9s 2.4s ease-in-out infinite;
+}
+@keyframes freezeUp { from { --frost-y: 0%; } to { --frost-y: 100%; } }
+@keyframes iceGlint { 0% { --glint-x: 160%; } 14% { --glint-x: -60%; } 100% { --glint-x: -60%; } }
+
+/* Hidden balance: the ice forms - frost grows in from the corners and the cracks appear. */
+@property --frost-r { syntax: '<percentage>'; inherits: false; initial-value: 60%; }
+html.is-december:not(.no-snow) .hero-amount.is-masked {
+    animation: iceIn 520ms cubic-bezier(0.22, 1, 0.36, 1), frostGrow 1.4s 0.2s ease-out both;
+    background:
+        radial-gradient(var(--frost-r) 90% at 0% 0%, rgba(255, 255, 255, 0.55), transparent 60%),
+        radial-gradient(var(--frost-r) 80% at 100% 100%, rgba(255, 255, 255, 0.38), transparent 60%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 80' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.35' stroke-width='0.8' stroke-linecap='round'%3E%3Cpath d='M12 70 L34 52 L40 58 L62 40'/%3E%3Cpath d='M150 8 L166 22 L161 30 L184 44'/%3E%3Cpath d='M34 52 L30 40'/%3E%3Cpath d='M166 22 L178 16'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='0.5'%3E%3Ccircle cx='8' cy='10' r='1.2'/%3E%3Ccircle cx='18' cy='6' r='0.8'/%3E%3Ccircle cx='6' cy='22' r='0.9'/%3E%3Ccircle cx='192' cy='70' r='1.1'/%3E%3Ccircle cx='184' cy='76' r='0.8'/%3E%3Ccircle cx='196' cy='58' r='0.7'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat,
+        linear-gradient(160deg, rgba(232, 248, 255, 0.42), rgba(150, 205, 255, 0.14) 50%, rgba(205, 238, 255, 0.3));
+}
+@keyframes frostGrow { from { --frost-r: 0%; } to { --frost-r: 60%; } }
+@media (prefers-reduced-motion: reduce) {
+    html.is-december .hero .hero-amount { animation: none !important; --frost-y: 100%; --glint-x: -60%; --frost-r: 60%; }
+}
+
+/* Home: a little room between the purple panel and the Income / Expense buttons. */
+#tab-dashboard .home-actions { margin-top: 10px; }
+/* Light mode: those buttons are white cards with a soft shadow, easy to see on the light page. */
+:root[data-theme="light"] .act-pill, :root[data-theme="light"] .act-round {
+    background: #ffffff; border-color: transparent; box-shadow: 0 1px 2px rgba(30, 16, 70, 0.06), 0 8px 20px -12px rgba(40, 20, 90, 0.28);
+}
+@media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) .act-pill, :root:not([data-theme="dark"]) .act-round {
+        background: #ffffff; border-color: transparent; box-shadow: 0 1px 2px rgba(30, 16, 70, 0.06), 0 8px 20px -12px rgba(40, 20, 90, 0.28);
+    }
+}
+
+/* Header when scrolling: solid, so nothing from the page shows through it (a soft shadow under it). */
+@media (max-width: 959px) {
+    .appbar.is-scrolled { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

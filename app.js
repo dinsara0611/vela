@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.67.6';
+const APP_VERSION = '4.67.7';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1893,9 +1893,18 @@ const initSnow = (main) => {
             d: Math.random() * Math.PI * 2, ds: 0.6 + Math.random() * 0.9, rot: Math.random() * Math.PI, spin: (Math.random() - 0.5) * 0.6,
             star: L === LAYERS[2] && Math.random() < 0.35 };
     };
+    // Dark mode: the snow falls over the whole screen, behind the cards. Light mode: white flakes would not show on
+    // the light page, so it stays on the purple panel at the top.
+    const darkNow = () => {
+        const t = document.documentElement.dataset.theme;
+        return t === 'dark' || (t !== 'light' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    };
+    let full = null;
     const size = () => {
-        const nw = main.clientWidth;
-        const nh = Math.max(0, parseFloat(getComputedStyle(main).getPropertyValue('--panel-h')) || 0);
+        const f = darkNow();
+        if (f !== full) { full = f; canvas.classList.toggle('is-full', f); w = 0; h = 0; }
+        const nw = full ? window.innerWidth : main.clientWidth;
+        const nh = full ? window.innerHeight : Math.max(0, parseFloat(getComputedStyle(main).getPropertyValue('--panel-h')) || 0);
         if (nw === w && nh === h) return;
         w = nw; h = nh;
         canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
@@ -1919,6 +1928,8 @@ const initSnow = (main) => {
         // The wind: a slow drift that sometimes gusts one way, then the other.
         const wind = Math.sin(clock * 0.11) * 7 + Math.sin(clock * 0.37 + 1.3) * 4 + Math.max(0, Math.sin(clock * 0.05)) * 6;
         const melt = Math.min(36, h * 0.12);
+        // Full screen: below the purple panel the flakes are fainter, so lists and amounts stay calm to read.
+        const panelBottom = full ? (parseFloat(main.style.getPropertyValue('--panel-h')) || 0) - window.scrollY : h;
         for (const f of flakes) {
             f.d += dt * f.ds;
             f.y += f.s * dt;
@@ -1928,7 +1939,7 @@ const initSnow = (main) => {
             if (f.x < -10) f.x = w + 10; else if (f.x > w + 10) f.x = -10;
             const fade = f.y > h - melt ? Math.max(0, (h - f.y) / melt) : 1;
             if (fade <= 0) continue;
-            ctx.globalAlpha = f.a * fade;
+            ctx.globalAlpha = f.a * fade * (f.y > panelBottom ? 0.45 : 1);
             if (f.star) {
                 const sz = f.r * 4.2;
                 ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
@@ -1947,7 +1958,10 @@ const initSnow = (main) => {
     snowCtl = { start, stop, refresh: () => { if (wanted()) start(); else stop(); } };
     document.addEventListener('visibilitychange', snowCtl.refresh);
     window.addEventListener('resize', snowCtl.refresh, { passive: true });
-    if (window.MutationObserver) new MutationObserver(snowCtl.refresh).observe(main, { attributes: true, attributeFilter: ['class'] });
+    if (window.MutationObserver) {
+        new MutationObserver(snowCtl.refresh).observe(main, { attributes: true, attributeFilter: ['class'] });
+        new MutationObserver(snowCtl.refresh).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    }
     canvas.hidden = true;
     snowCtl.refresh();
 };
