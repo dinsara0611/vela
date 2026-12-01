@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.66.8';
+const APP_VERSION = '4.66.9';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -8906,8 +8906,8 @@ const planSectionsHtml = () => {
         const b = bal[x.id] || 0;
         const m = mo[x.id];
         const tgt = x.target ? toDisplay(x.target, x.currency) : 0;
-        // No target and nothing this month: the bar shows how much of everything put into the fund is used (never empty).
-        const life = !tgt && !m.in && !m.spent ? (() => {
+        // No target and no money in this month: the bar shows how much of everything put into the fund is used (never empty).
+        const life = !tgt && !m.in ? (() => {
             let added = 0; let used = 0;
             secMoves().forEach((mv) => { const v = toDisplay(mv.amount, mv.currency); if (mv.to === x.id) added += v; if (mv.from === x.id) used += v; });
             state.transactions.forEach((t) => { if (t.type === 'expense' && t.sectionId === x.id && !isUpcoming(t)) used += toDisplay(t.amount, t.currency); });
@@ -8924,7 +8924,7 @@ const planSectionsHtml = () => {
         return `<article class="card row-card plan-half fund-card${b < 0 ? ' is-below' : ''}">
             <button type="button" class="sec-open" data-sec-view="${escapeHtml(x.id)}" aria-label="${escapeHtml(x.name)}: ${escapeHtml(formatCurrency(b, cur))}">
                 <span class="row-top">${secBadge(x)}<span class="row-main"><span class="row-title">${escapeHtml(x.name)}</span><span class="row-sub">${escapeHtml([rule, where].filter(Boolean).join(' · '))}</span></span>${b < 0 ? '<span class="goal-pct is-short">Short</span>' : total > 0 ? `<span class="goal-pct">${Math.round((Math.max(0, b) / total) * 100)}%</span>` : ''}</span>
-                <span class="goal-figures"><span class="amount ${b < 0 ? 'text-expense' : ''}" data-countup="${b}">${escapeHtml(formatCurrency(b, cur))}</span><span>${tgt ? `of ${escapeHtml(formatCurrency(tgt, cur))}` : m.in && m.spent ? `${Math.round(Math.min(999, p))}% spent` : life !== null ? `${Math.round(Math.min(999, life))}% used` : ''}</span></span>
+                <span class="goal-figures"><span class="amount ${b < 0 ? 'text-expense' : ''}" data-countup="${b}">${escapeHtml(formatCurrency(b, cur))}</span><span>${tgt ? `of ${escapeHtml(formatCurrency(tgt, cur))}` : life !== null ? `${Math.round(Math.min(999, life))}% used` : m.in && m.spent ? `${Math.round(Math.min(999, p))}% spent` : life !== null ? `${Math.round(Math.min(999, life))}% used` : ''}</span></span>
                 ${meterHtml(Math.min(100, p), b < 0 ? 'over' : tgt && p >= 100 ? 'done' : !tgt ? budgetState(p) : null, `${x.name} progress`)}
                 <span class="goal-hint">${hint}</span>
             </button>
@@ -11258,10 +11258,20 @@ const initEvents = () => {
     });
 
     let ticking = false;
+    let lastScrollY = window.scrollY;
     window.addEventListener('scroll', () => {
         if (ticking) return;
         ticking = true;
-        requestAnimationFrame(() => { $('appbar').classList.toggle('is-scrolled', window.scrollY > 4); ticking = false; });
+        requestAnimationFrame(() => {
+            const y = window.scrollY;
+            $('appbar').classList.toggle('is-scrolled', y > 4);
+            // The + button steps aside while you scroll down (so it never covers an amount) and comes back when you
+            // scroll up, stop near the top, or reach the end of the page.
+            const atEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 40;
+            if (Math.abs(y - lastScrollY) > 6) { document.body.classList.toggle('fab-away', y > lastScrollY && y > 120 && !atEnd); lastScrollY = y; }
+            if (atEnd || y < 120) document.body.classList.remove('fab-away');
+            ticking = false;
+        });
     }, { passive: true });
     // Phones: one gradient panel from the top edge down to each screen's main card (the bar, the account switch and
     // the card sit on it). It is measured, not guessed, so it always ends just under that card.

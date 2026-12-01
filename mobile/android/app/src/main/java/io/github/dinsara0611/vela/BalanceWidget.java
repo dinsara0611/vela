@@ -193,7 +193,7 @@ public class BalanceWidget extends AppWidgetProvider {
         Canvas cv = new Canvas(b);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
-        t.setColor(0xFFA8A8AA);
+        t.setColor(0xBFFFFFFF);
         t.setTextSize(24f);
         t.setTextAlign(Paint.Align.CENTER);
         int n = week == null ? 0 : Math.min(7, week.length());

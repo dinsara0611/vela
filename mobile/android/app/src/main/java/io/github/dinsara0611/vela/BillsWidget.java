@@ -61,7 +61,7 @@ public class BillsWidget extends BalanceWidget {
             v.setTextViewText(id, in ? String.valueOf(day) : "");
             Boolean late = in ? marks.get(day) : null;
             v.setInt(id, "setBackgroundResource", late != null ? (late ? R.drawable.widget_cal_late : R.drawable.widget_cal_bill) : in && day == today ? R.drawable.widget_cal_today : R.drawable.widget_cal_none);
-            v.setTextColor(id, late != null ? WHITE : in && day == today ? ORANGE : in && day < today ? 0xFF6E6E73 : 0xE6FFFFFF);
+            v.setTextColor(id, late != null ? WHITE : in && day == today ? ORANGE : in && day < today ? 0x80FFFFFF : 0xE6FFFFFF);
         }
         v.setTextViewText(R.id.w_total, hidden || none ? MASK : d.optString("big", MASK));
         v.setTextViewText(R.id.w_sub, none ? "Open Vela to load" : d.optString("count", ""));

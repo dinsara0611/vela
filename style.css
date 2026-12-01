@@ -5518,3 +5518,13 @@ html.is-december .auth-hero .auth-card-sail { overflow: visible; }
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px);
     mask-image: linear-gradient(to bottom, transparent 0, #000 16px);
 }
+
+/* ---- v4 pass 8 ---- */
+/* The + button steps aside while scrolling down, so it never sits on top of an amount. */
+body.fab-away .fab { transform: translateY(calc(100% + var(--tabbar-h) + 40px)) scale(0.8); opacity: 0; pointer-events: none; }
+/* Phones: the same even space between blocks on every screen (no double gaps from extra margins). */
+@media (max-width: 959px) {
+    .view > .view-bar, .view > .segmented { margin-bottom: 0; margin-top: 0; }
+    #plan-content > .sec-hold-hint { margin: -4px 0 0; }
+    #plan-content > .fund-reset-btn { margin: 0; }
+}

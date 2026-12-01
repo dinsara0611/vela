@@ -11,9 +11,9 @@
     </LinearLayout>
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
     <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="All accounts" android:textColor="#A8A8AA" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
+        android:text="All accounts" android:textColor="#BFFFFFFF" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
     <TextView android:id="@+id/w_total" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="Rs. ••••" android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
     <TextView android:id="@+id/w_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Open Vela to load" android:textColor="#7D7D82" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
+        android:text="Open Vela to load" android:textColor="#8CFFFFFF" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
 </LinearLayout>
