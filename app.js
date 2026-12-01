@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.66.3';
+const APP_VERSION = '4.66.4';
 const STORAGE_KEY = 'VELA_STATE';
 const RATE_URL = 'https://open.er-api.com/v6/latest/USD';
 const JSPDF_CDN = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
@@ -5777,7 +5777,7 @@ const renderBubbles = (entries, total) => {
         const d = max * (0.68 + 0.32 * Math.sqrt(first > 0 ? v / first : 0));
         const iconId = ICON_CHOICES.includes(cat.icon) ? cat.icon : 'c-Other';
         const pct = share < 1 && share > 0 ? '<1' : share >= 10 ? share.toFixed(1) : share.toFixed(1);
-        return `<button type="button" class="bubble${i === 0 ? ' is-top' : ''}" style="--x:${x};--y:${y};--d:${d.toFixed(3)};--share:${share.toFixed(2)}" data-bd-cat="${escapeHtml(catId)}" data-bd-type="expense" aria-label="${escapeHtml(cat.name)}: ${escapeHtml(formatCurrency(v, cur))}, ${Math.round(share)}% of spending. See its entries">
+        return `<button type="button" class="bubble${i === 0 ? ' is-top' : ''}" style="--x:${x};--y:${y};--d:${d.toFixed(3)};--share:${share.toFixed(2)};--i:${i}" data-bd-cat="${escapeHtml(catId)}" data-bd-type="expense" aria-label="${escapeHtml(cat.name)}: ${escapeHtml(formatCurrency(v, cur))}, ${Math.round(share)}% of spending. See its entries">
             ${icon(iconId)}<span class="bubble-name">${escapeHtml(cat.name)}</span><span class="bubble-pct">${pct}%</span>
         </button>`;
     }).join('') : `<p class="bubbles-empty">No spending in this period yet. Add an expense and it shows up here.</p>`;
@@ -11253,7 +11253,7 @@ const initEvents = () => {
     }, { passive: true });
     // Phones: one gradient panel from the top edge down to each screen's main card (the bar, the account switch and
     // the card sit on it). It is measured, not guessed, so it always ends just under that card.
-    const PANEL_END = { 'tab-dashboard': '.hero', 'tab-activity': '.summary-strip', 'tab-plan': '.plan-tabs', 'tab-analytics': '#spend-bubbles-card', 'tab-settings': '#settings-profile-card' };
+    const PANEL_END = { 'tab-dashboard': '.hero', 'tab-activity': '.summary-strip', 'tab-plan': '#plan-content > .card:not(.budget-toggle)', 'tab-analytics': '#spend-bubbles-card', 'tab-settings': '#settings-profile-card' };
     const main = document.querySelector('.main');
     let panelFrame = 0;
     const layoutPanel = () => {
@@ -11261,22 +11261,33 @@ const initEvents = () => {
         panelFrame = requestAnimationFrame(() => {
             const view = document.querySelector('.view.active');
             const end = view && PANEL_END[view.id] ? view.querySelector(PANEL_END[view.id]) : null;
-            document.querySelectorAll('.on-panel').forEach((el) => { if (!view || !view.contains(el) || !end) el.classList.remove('on-panel'); });
             const phone = window.innerWidth < 960;
-            if (!main || !end || !phone || end.offsetParent === null) { if (main) main.classList.remove('has-panel'); return; }
-            for (const child of view.children) {
-                child.classList.add('on-panel');
-                if (child === end || child.contains(end)) break;
+            const want = new Set();
+            if (main && end && phone && end.offsetParent !== null) {
+                // Everything before the main card goes on the panel; a box that holds the card is opened up, so only
+                // its own children up to the card are marked (never what comes after the card).
+                const mark = (box) => {
+                    for (const child of box.children) {
+                        if (child === end) { want.add(child); return; }
+                        if (child.contains(end)) { mark(child); return; }
+                        want.add(child);
+                    }
+                };
+                mark(view);
             }
-            let past = false;
-            for (const child of view.children) { if (past) child.classList.remove('on-panel'); if (child === end || child.contains(end)) past = true; }
+            // Only change what differs (this runs while numbers count up; no needless restyling).
+            document.querySelectorAll('.on-panel').forEach((el) => { if (!want.has(el)) el.classList.remove('on-panel'); });
+            want.forEach((el) => { if (!el.classList.contains('on-panel')) el.classList.add('on-panel'); });
+            if (!want.size) { if (main) main.classList.remove('has-panel'); return; }
             const h = Math.round(end.getBoundingClientRect().bottom - main.getBoundingClientRect().top + 12);
-            main.style.setProperty('--panel-h', `${Math.max(0, h)}px`);
+            if (main.style.getPropertyValue('--panel-h') !== `${Math.max(0, h)}px`) main.style.setProperty('--panel-h', `${Math.max(0, h)}px`);
             main.classList.add('has-panel');
         });
     };
     window.velaLayoutPanel = layoutPanel;
     if (window.ResizeObserver) new ResizeObserver(layoutPanel).observe($('content'));
+    // Screens redraw their cards (Plan tabs, a new entry): measure again once the change is in (one frame later).
+    if (window.MutationObserver) new MutationObserver(layoutPanel).observe($('content'), { childList: true, subtree: true });
     window.addEventListener('resize', layoutPanel, { passive: true });
     layoutPanel();
 
