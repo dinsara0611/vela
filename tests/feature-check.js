@@ -152,12 +152,15 @@ export async function run() {
         const y = iso(addDays(new Date(), -1));
         s().transactions.push({ id: 'wait-1', type: 'expense', desc: 'Water bill', amount: 1800, currency: 'LKR', category: 'Utilities', date: y, note: '', createdAt: 5, recurringId: null, accountId: 'acc-cash', receipt: null, fixed: true, pending: true });
         g('saveState')(); g('switchTab')('activity'); await wait(300);
+        // On the 1st, yesterday is last month: look at that month in Activity.
+        (0, eval)(`activityMonth = { y: ${Number(y.slice(0, 4))}, m: ${Number(y.slice(5, 7)) - 1} }`); g('renderActivity')(); await wait(200);
         const spentBefore = g('expenses')().some((t) => t.id === 'wait-1');
         const row = document.querySelector('[data-pay="tx:wait-1"]');
         const badge = row && row.closest('li').querySelector('.tx-upcoming').textContent;
         g('confirmTx')('wait-1'); await wait(200);
         const counted = g('expenses')().some((t) => t.id === 'wait-1');
         const paidToday = s().transactions.find((t) => t.id === 'wait-1');
+        (0, eval)('activityMonth = { y: new Date().getFullYear(), m: new Date().getMonth() }'); g('renderActivity')();
         return (!spentBefore && badge === 'Overdue' && /paid/i.test(row.textContent) && counted && paidToday.date === today && paidToday.dueDate === y) || `counted before ${spentBefore}, badge ${badge}, after ${counted}`;
     });
 
@@ -227,6 +230,14 @@ export async function run() {
             { type: 'expense', amount: 3312.45, currency: 'LKR', desc: 'Netflix', category: 'Subscriptions' }],
         ['ComBank shop with phone number and country', 'Dear Cardholder, Purchase at Google One 650-2530000 US for LKR 6,425.00 on 15/11/26 05:36 PM has been authorised on your debit card ending #5370.',
             { amount: 6425, desc: 'Google One', category: 'Subscriptions', time: '17:36' }],
+        ['ComBank Google One through Google Play billing', 'Dear Cardholder, Purchase at GOOGLE *Google One g.co/helppay#US for LKR 1,600.00 on 27/11/26 09:46 AM has been authorised on your debit card ending #5174.',
+            { type: 'expense', amount: 1600, desc: 'Google One', category: 'Subscriptions' }],
+        ['ComBank JustPay (no shop named)', 'Dear Customer, your transaction made via "Justpay" for Rs.829.33 has been approved sucessfully. Thank you',
+            { type: 'expense', amount: 829.33, desc: 'JustPay' }],
+        ['ComBank Q+ water bill', 'Your Q+ transaction at NATIONAL WATER SUPPLY for LKR 1,569.11 has been successful. Reference Number 633405062548  (ACCT No with Forward Slash - 10/37/836/218/18.)',
+            { type: 'expense', amount: 1569.11, desc: 'Water Board', category: 'Utilities' }],
+        ['ComBank Finagle', 'Dear Cardholder, Purchase at FINAGLE LANKA PVT LTD COLOMBO LK for LKR 450.00 on 01/12/26 12:10 PM has been authorised on your debit card ending #5174.',
+            { type: 'expense', amount: 450, desc: 'Finagle', category: 'Food' }],
         ['ComBank unknown shop keeps its own name', 'Dear Cardholder, Purchase at SUNIL STORES (PVT) LTD 0712755777 LK for LKR 1,000.00 on 16/11/26 10:14 AM has been authorised on your debit card ending #5370.',
             { amount: 1000, desc: 'Sunil Stores' }],
         ['shop name containing "bal" is not a balance', 'Dear Cardholder, Purchase at HERBAL CARE LK for LKR 950.00 on 16/11/26 09:10 AM has been authorised on your debit card ending #5370.',

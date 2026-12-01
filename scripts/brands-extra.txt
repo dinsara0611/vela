@@ -377,3 +377,4 @@ crocs | crocs\b | Crocs | Shopping | crocs.com
 gymshark | gymshark | Gymshark | Shopping | gymshark.com
 @pickmefood | pickme.lk
 @scb | sc.com
+finagle | finagle | Finagle | Food | finagle.lk

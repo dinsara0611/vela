@@ -31,7 +31,7 @@ const SEED = `(() => {
         tx({ type: 'expense', desc: 'Keells', amount: 2500, currency: 'LKR', category: 'Food', date: day(0), accountId: 'A' }),
         tx({ type: 'expense', desc: 'Dialog', amount: 4550, currency: 'LKR', category: 'Utilities', date: inMonthDay(-3), accountId: 'A', fixed: true }),
         tx({ type: 'transfer', desc: 'ATM withdrawal', amount: 10000, currency: 'LKR', toAmount: 10000, toCurrency: 'LKR', category: 'Transfer', date: inMonthDay(-1), accountId: 'A', toAccountId: 'C' }),
-        tx({ type: 'expense', desc: 'Old shopping', amount: 5000, currency: 'LKR', category: 'Shopping', date: toISODate(new Date(now.getFullYear(), now.getMonth() - 1, 10)), accountId: 'A' }),
+        tx({ type: 'expense', desc: 'Old shopping', amount: 5000, currency: 'LKR', category: 'Shopping', date: toISODate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 40)), accountId: 'A' }),
         tx({ type: 'expense', desc: 'Pharmacy', amount: 1000, currency: 'LKR', category: 'Health', date: day(0), accountId: 'B' }),
         tx({ type: 'expense', desc: 'Kottu', amount: 800, currency: 'LKR', category: 'Food', date: day(0), accountId: 'C' }),
         tx({ type: 'expense', desc: 'Netflix', amount: 20, currency: 'USD', category: 'Entertainment', date: day(0), accountId: 'D' })
