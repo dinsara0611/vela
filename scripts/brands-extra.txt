@@ -378,3 +378,7 @@ gymshark | gymshark | Gymshark | Shopping | gymshark.com
 @pickmefood | pickme.lk
 @scb | sc.com
 finagle | finagle | Finagle | Food | finagle.lk
+
+# ---- 4.65.8 (1 Dec 2026): Sri Lankan brands added by hand after checking by eye. Logos: the brand's own Google Play app icon
+# (Metro Bus LMT-GO, Sri Lanka Railways, SLIC, Janashakthi, ESOFT, LOLC Life, Koombiyo, iPay, YOGO, One Galle Face, Colombo City Centre, PVR)
+# or its own site icon / site logo (the rest). Left as badges: ODEL (site shows a menu icon), SLTB (site shows the state crest), Munchee (CBL logo).
