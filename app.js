@@ -8,9 +8,9 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.67.2';
+const APP_VERSION = '4.67.3';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
-try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); } catch (e) { /* no document */ }
+try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
 const RATE_URL = 'https://open.er-api.com/v6/latest/USD';
 const JSPDF_CDN = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
@@ -435,6 +435,7 @@ const refitAmounts = (root = document) => {
 const moneyAttrs = (v, cur, signed = false) => `data-v="${Number(v)}" data-cur="${escapeHtml(cur)}"${signed ? ' data-signed="true"' : ''}`;
 const setMoney = (el, v, cur, max = 11, signed = false) => {
     if (!el) return;
+    el.classList.remove('is-masked');
     el.dataset.v = String(v);
     el.dataset.cur = cur;
     el.dataset.signed = String(!!signed);
@@ -1821,6 +1822,71 @@ const toggleBalanceHidden = (id) => {
     renderActive();
     if (isSheetOpen('modal-accounts')) renderAccountManager();
 };
+// December only: a light snowfall on the gradient panel at the top of the screen, behind the cards. Small, slow
+// flakes that never cover text or take a tap. It stops when Vela is in the background, on a big screen (no panel),
+// with "reduce motion" on, or when you turn it off in Settings.
+const SNOW_KEY = 'vela-snow';
+const snowOn = () => { try { return localStorage.getItem(SNOW_KEY) !== '0'; } catch (e) { return true; } };
+let snowCtl = null;
+const initSnow = (main) => {
+    if (!main || snowCtl) return;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'snow-layer';
+    canvas.setAttribute('aria-hidden', 'true');
+    main.insertBefore(canvas, main.firstChild);
+    const ctx = canvas.getContext('2d');
+    let flakes = [];
+    let raf = 0;
+    let last = 0;
+    let w = 0;
+    let h = 0;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const make = (y) => ({ x: Math.random() * w, y: y === undefined ? Math.random() * h : y, r: 0.8 + Math.random() * 1.8, s: 9 + Math.random() * 16, d: Math.random() * Math.PI * 2, a: 0.35 + Math.random() * 0.45 });
+    const size = () => {
+        const nw = main.clientWidth;
+        const nh = Math.max(0, parseFloat(getComputedStyle(main).getPropertyValue('--panel-h')) || 0);
+        if (nw === w && nh === h) return;
+        w = nw; h = nh;
+        canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        canvas.style.height = `${h}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const want = Math.round(Math.min(40, Math.max(14, (w * h) / 9000)));
+        while (flakes.length < want) flakes.push(make());
+        flakes.length = want;
+    };
+    const wanted = () => new Date().getMonth() === 11 && snowOn() && !lessMotion() && !document.hidden
+        && window.innerWidth < 960 && main.classList.contains('has-panel');
+    const frame = (now) => {
+        raf = 0;
+        if (!wanted()) { stop(); return; }
+        const dt = Math.min(0.05, (now - (last || now)) / 1000);
+        last = now;
+        size();
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#ffffff';
+        for (const f of flakes) {
+            f.d += dt * 0.8;
+            f.y += f.s * dt;
+            f.x += Math.sin(f.d) * 6 * dt;
+            if (f.y - f.r > h) Object.assign(f, make(-4));
+            if (f.x < -4) f.x = w + 4; else if (f.x > w + 4) f.x = -4;
+            ctx.globalAlpha = f.a;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        raf = requestAnimationFrame(frame);
+    };
+    const start = () => { if (!raf && wanted()) { canvas.hidden = false; last = 0; raf = requestAnimationFrame(frame); } };
+    const stop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; canvas.hidden = true; };
+    snowCtl = { start, stop, refresh: () => { if (wanted()) start(); else stop(); } };
+    document.addEventListener('visibilitychange', snowCtl.refresh);
+    window.addEventListener('resize', snowCtl.refresh, { passive: true });
+    if (window.MutationObserver) new MutationObserver(snowCtl.refresh).observe(main, { attributes: true, attributeFilter: ['class'] });
+    canvas.hidden = true;
+    snowCtl.refresh();
+};
 // Show an amount, or the mask when that balance is hidden (no count-up, nothing fitted into it).
 const showHidden = (el, cur) => {
     if (!el) return;
@@ -1830,6 +1896,7 @@ const showHidden = (el, cur) => {
     el.style.fontSize = '';
     el.textContent = maskedMoney(cur);
     el.title = 'Hidden';
+    el.classList.add('is-masked'); // December: the hidden amount turns into ice (style.css)
 };
 // Recent notifications: what Vela told you about (bank transactions found or added, payments due), newest first.
 const NOTIF_KEY = 'VELA_NOTIF_LOG';
@@ -5035,6 +5102,7 @@ const putMoneyText = (el, text) => {
 };
 const countUp = (el, to, cur) => {
     if (!el) return;
+    el.classList.remove('is-masked');
     const from = el.dataset.v === undefined ? 0 : Number(el.dataset.v);
     const sameCur = el.dataset.cur === undefined || el.dataset.cur === cur;
     el.dataset.v = String(to);
@@ -11442,6 +11510,7 @@ const initEvents = () => {
         panelFrame = requestAnimationFrame(() => { panelFrame = 0; layoutNow(); });
     };
     window.velaLayoutPanel = layoutNow;
+    initSnow(main);
     if (window.ResizeObserver) new ResizeObserver(layoutPanel).observe($('content'));
     // Screens redraw their cards (Plan tabs, a new entry): measure again once the change is in (one frame later).
     if (window.MutationObserver) new MutationObserver(layoutPanel).observe($('content'), { childList: true, subtree: true });
@@ -11631,6 +11700,16 @@ const initEvents = () => {
     $('btn-change-pin').addEventListener('click', () => openPinFlow('change'));
     $('switch-biometric').addEventListener('click', toggleBiometric);
     $('switch-reminders').addEventListener('click', (e) => enableReminders(!isOn(e.currentTarget)));
+    if ($('switch-snow')) {
+        setSwitch($('switch-snow'), snowOn());
+        $('switch-snow').addEventListener('click', (e) => {
+            const on = !isOn(e.currentTarget);
+            setSwitch(e.currentTarget, on);
+            try { localStorage.setItem(SNOW_KEY, on ? '1' : '0'); } catch (err) { /* storage blocked */ }
+            document.documentElement.classList.toggle('no-snow', !on);
+            if (snowCtl) snowCtl.refresh();
+        });
+    }
     $('switch-sms').addEventListener('click', (e) => enableSmsTracking(!isOn(e.currentTarget)));
     $('switch-ntf').addEventListener('click', (e) => enableNotifTracking(!isOn(e.currentTarget)));
     $('tx-share').addEventListener('change', onShareChange);

@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.67.2">
+    <link rel="stylesheet" href="style.css?v=4.67.3">
 </head>
 <body data-view="dashboard">
 
@@ -556,6 +556,12 @@
                                 <div class="setting-row">
                                     <div class="setting-text"><span class="setting-title">Reminders</span><span class="setting-desc" id="reminders-desc">A notification the day before each bill is due.</span></div>
                                     <button class="switch" type="button" role="switch" aria-checked="false" id="switch-reminders" aria-label="Bill reminders"></button>
+                                </div>
+                            </div>
+                            <div class="setting snow-setting">
+                                <div class="setting-row">
+                                    <div class="setting-text"><span class="setting-title">Snow in December</span><span class="setting-desc">Light snow at the top of the screen, and an icy look on hidden balances. December only.</span></div>
+                                    <button class="switch" type="button" role="switch" aria-checked="true" id="switch-snow" aria-label="Snow in December"></button>
                                 </div>
                             </div>
                         </div>
@@ -2097,7 +2103,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.67.2"></script>
+    <script src="app.js?v=4.67.3"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
