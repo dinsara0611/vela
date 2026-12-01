@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.66.9';
+const APP_VERSION = '4.67.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -7324,6 +7324,56 @@ const setFundsMode = (mode) => {
     fundsMode = mode;
     setPressed('[data-funds-mode]', (b) => b.dataset.fundsMode === mode);
     $('btn-submit-funds').textContent = mode === 'withdraw' ? 'Withdraw' : 'Deposit';
+    fillFundsFrom();
+};
+// The fund a goal keeps its money in: its own, or your Savings fund (used the first time you deposit).
+const goalFundOf = (goal) => (goal && goal.fundId && secById(goal.fundId)) || (goal && !goal.fundId ? secList().find((x) => /sav/i.test(x.name)) : null) || null;
+// Money in a fund that no goal has claimed yet (a goal's saved amount is part of its fund's balance).
+const fundReadyForGoal = (fund, goal) => {
+    if (!fund) return 0;
+    const bal = sectionBalances()[fund.id] || 0;
+    const claimed = state.savings.filter((g) => g.fundId === fund.id).reduce((a, g) => a + toDisplay(g.saved, g.currency), 0);
+    return Math.max(0, round2(bal - claimed));
+};
+// "Take the money from" (deposit) / "Where it goes" (withdraw) for a goal kept in a fund:
+// money already in that fund, or one bank's money that is not in a fund yet.
+const fillFundsFrom = () => {
+    const field = $('funds-from-field');
+    if (!field) return;
+    const goal = state.savings.find((g) => g.id === $('funds-goal').value);
+    const fund = goalFundOf(goal);
+    field.hidden = !fund;
+    if (!fund) return;
+    const cur = dcur();
+    const opts = [];
+    if (fundsMode === 'deposit') {
+        const ready = fundReadyForGoal(fund, goal);
+        opts.push(['fund', `Already in ${fund.name} · ${formatCurrency(ready, cur)} ready`, ready]);
+        state.accounts.forEach((a) => {
+            const free = accountFreeMoney(a.id);
+            if (free > 0.004) opts.push([`acc:${a.id}`, `${a.name} · ${formatCurrency(free, cur)} not in a fund`, free]);
+        });
+        $('funds-from-label').textContent = 'Take the money from';
+    } else {
+        opts.push(['fund', `Back to ${fund.name} (still saved)`, 0]);
+        opts.push(['out', `Out of ${fund.name} (free to spend)`, 0]);
+        $('funds-from-label').textContent = 'Where it goes';
+    }
+    const was = $('funds-from').value;
+    $('funds-from').innerHTML = opts.map(([v, label]) => `<option value="${escapeHtml(v)}">${escapeHtml(label)}</option>`).join('');
+    // Money already in the fund first; a bank when the fund has nothing ready for this goal.
+    const empty = fundsMode === 'deposit' && opts[0][2] <= 0.004;
+    const pick = opts.find(([v]) => v === was && !(empty && v === 'fund')) || (empty && opts[1]) || opts[0];
+    $('funds-from').value = pick[0];
+    updateFundsFromHint();
+};
+const updateFundsFromHint = () => {
+    const goal = state.savings.find((g) => g.id === $('funds-goal').value);
+    const fund = goalFundOf(goal);
+    const v = $('funds-from').value;
+    $('funds-from-hint').textContent = !fund || !goal ? '' : fundsMode === 'deposit'
+        ? (v === 'fund' ? `Sets aside money already in ${fund.name} for ${goal.name}. Your balances stay the same.` : `Moves this money into ${fund.name}, for ${goal.name}.`)
+        : (v === 'fund' ? `The money stays in ${fund.name}, no longer for ${goal.name}.` : `The money leaves ${fund.name} and is free to spend.`);
 };
 
 const openDeposit = (goalId) => {
@@ -7338,6 +7388,7 @@ const openDeposit = (goalId) => {
     select.value = goal.id;
     $('funds-amount').value = '';
     fillCurrencySelect($('funds-currency'), goal.currency);
+    $('funds-from').innerHTML = ''; // each time: start on the fund's own money, not the last choice
     setFundsMode('deposit');
     updateFundsHint();
     openOrSwap('modal-funds');
@@ -7353,20 +7404,28 @@ const submitFunds = () => {
     if (fundsMode === 'withdraw' && delta > goal.saved + 0.005) return fieldError($('funds-amount'), `You can withdraw up to ${formatCurrency(goal.saved, goal.currency)} from this goal.`);
     // The goal keeps its money in a fund: the money goes into (or comes out of) that fund, from money in no fund.
     // No fund chosen yet: keep goal money in your Savings fund (if you have one), so funds and accounts still add up.
-    if (!goal.fundId && fundsMode === 'deposit') {
-        const sav = secList().find((x) => /sav/i.test(x.name));
-        if (sav) { goal.fundId = sav.id; setTimeout(() => showToast(`Kept in your ${sav.name} fund`, 'info'), 900); }
-    }
-    const gFund = goal.fundId && secById(goal.fundId);
+    const gFund = goalFundOf(goal);
     const inDisp = round2(toDisplay(amount, currency));
+    const from = $('funds-from').value || 'fund';
     if (gFund) {
-        if (fundsMode === 'deposit') {
-            const free = fundFreeAll(gFund);
-            if (inDisp > free + 0.004) return fieldError($('funds-amount'), `Only ${formatCurrency(free, dcur())} of your money is not in a fund. Take some out of another fund first, or add the income.`);
+        let move = null;
+        if (fundsMode === 'deposit' && from === 'fund') {
+            // Money already in the fund: only set aside for this goal, nothing moves.
+            const ready = fundReadyForGoal(gFund, goal);
+            if (inDisp > ready + 0.004) return fieldError($('funds-amount'), `Only ${formatCurrency(ready, dcur())} in ${gFund.name} is not set aside for a goal yet. Pick a bank under "Take the money from" to add new money.`);
+        } else if (fundsMode === 'deposit') {
+            const accId = from.startsWith('acc:') ? from.slice(4) : '';
+            const free = accId ? accountFreeMoney(accId) : fundFreeAll(gFund);
+            if (inDisp > free + 0.004) return fieldError($('funds-amount'), `Only ${formatCurrency(free, dcur())} of this money is not in a fund. Take some out of another fund first, or add the income.`);
+            move = { kind: 'add', from: null, to: gFund.id, amount: inDisp };
+            if (accId) move.accountId = accId;
+        } else if (from === 'out') {
+            const fb = sectionBalances()[gFund.id] || 0;
+            const amt = Math.min(inDisp, Math.max(0, fb));
+            if (amt > 0.004) move = { kind: 'out', from: gFund.id, to: null, amount: amt };
         }
-        const fb = sectionBalances()[gFund.id] || 0;
-        const amt = fundsMode === 'deposit' ? inDisp : Math.min(inDisp, Math.max(0, fb));
-        if (amt > 0.004) state.config.sectionMoves = [...secMoves(), { id: generateId(), date: todayISO(), kind: fundsMode === 'deposit' ? 'add' : 'out', incomeId: null, from: fundsMode === 'deposit' ? null : gFund.id, to: fundsMode === 'deposit' ? gFund.id : null, amount: amt, currency: dcur(), note: `Goal: ${goal.name}`.slice(0, 120) }];
+        if (move) state.config.sectionMoves = [...secMoves(), { id: generateId(), date: todayISO(), incomeId: null, currency: dcur(), note: `Goal: ${goal.name}`.slice(0, 120), ...move }];
+        if (!goal.fundId && fundsMode === 'deposit') goal.fundId = gFund.id;
     }
     const wasDone = goal.saved >= goal.target;
     goal.saved = round2(Math.max(0, goal.saved + (fundsMode === 'withdraw' ? -delta : delta)));
@@ -8006,6 +8065,15 @@ const fundPortions = () => {
         const fund = secById(t.sectionId);
         const k = fundAccs(fund).length && !fundAccs(fund).includes(t.accountId) ? keyOf(fund, null) : (t.accountId || '');
         out[t.sectionId][k] = (out[t.sectionId][k] || 0) - toDisplay(t.amount, t.currency);
+    });
+    // Money added without a bank covers what a bank spent from the fund first, so no bank shows a minus while the
+    // fund still has that money.
+    Object.values(out).forEach((o) => {
+        Object.keys(o).forEach((k) => {
+            if (!k || !(o[k] < 0) || !(o[''] > 0)) return;
+            const take = Math.min(o[''], -o[k]);
+            o[k] += take; o[''] -= take;
+        });
     });
     Object.values(out).forEach((o) => Object.keys(o).forEach((k) => { o[k] = round2(o[k]); }));
     return out;
@@ -11349,7 +11417,9 @@ const initEvents = () => {
         const goal = state.savings.find((g) => g.id === $('funds-goal').value);
         if (goal) fillCurrencySelect($('funds-currency'), goal.currency);
         updateFundsHint();
+        fillFundsFrom();
     });
+    $('funds-from').addEventListener('change', updateFundsFromHint);
     $('funds-currency').addEventListener('change', updateFundsHint);
     $('btn-manage-categories').addEventListener('click', openCategoryManager);
     $('btn-add-category').addEventListener('click', () => { catReturnToTx = false; catReturnToManager = true; openCategoryEditor(); });

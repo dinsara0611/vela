@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.66.9">
+    <link rel="stylesheet" href="style.css?v=4.67.0">
 </head>
 <body data-view="dashboard">
 
@@ -1162,6 +1162,11 @@
                         </div>
                         <span class="field-hint" id="funds-hint"></span>
                     </div>
+                    <div class="field" id="funds-from-field" hidden>
+                        <label class="field-label" for="funds-from" id="funds-from-label">From</label>
+                        <div class="select"><select id="funds-from" class="input"></select></div>
+                        <span class="field-hint" id="funds-from-hint"></span>
+                    </div>
                 </div>
                 <div class="sheet-foot">
                     <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
@@ -2081,7 +2086,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.66.9"></script>
+    <script src="app.js?v=4.67.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

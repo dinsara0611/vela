@@ -2442,7 +2442,7 @@ export async function run() {
         st.transactions = st.transactions.filter((t) => t.id !== 'multi-exp');
         Object.assign(st.config, keep); g('saveState')();
         return (tickedFirst && both && twoRows && totalShown && p1['acc-2fa'] === 3000 && p1['acc-2fb'] === 2000 && total1 === 5000 && p2['acc-2fb'] === 1500 && blocked && where)
-            || `ticked ${tickedFirst}, both ${both}, two rows ${twoRows}, total shown ${totalShown}, portions ${JSON.stringify(p1)} total ${total1}, after spend ${JSON.stringify(p2)}, blocked ${blocked}, where ${where}; ${dbg}`;
+            || `ticked ${tickedFirst}, both ${both}, two rows ${twoRows}, total shown ${totalShown}, portions ${JSON.stringify(p1)} total ${total1}, after spend ${JSON.stringify(p2)}, blocked ${blocked}, where ${where}`;
     });
 
     await T('Sister pays Rs. 2,000 now for this month and next: one entry, nothing expected next month', async () => {
@@ -2970,6 +2970,37 @@ export async function run() {
         st.transactions = st.transactions.filter((t) => !/^Koko/.test(t.desc));
         g('saveState')();
         return (says2 && counted && linked && says3 && ended) || `form says part 2 ${says2}, counted (no new plan) ${counted}, entry linked as part 2 ${linked}, form says part 3 ${says3}, plan ended ${ended}`;
+    });
+
+    await T('Goal deposit from Savings: money already in the fund is only set aside (nothing moves); from a bank it moves in, tied to that bank; no bank in minus', async () => {
+        const st = s();
+        const cur = g('dcur')();
+        const keep = { secs: JSON.stringify(st.config.sections || []), moves: JSON.stringify(st.config.sectionMoves || []), goals: JSON.stringify(st.savings), tx: st.transactions.length };
+        st.config.sections = [...(st.config.sections || []), { id: 'gs-sav', name: 'Savings', mode: 'manual', value: 0, currency: cur, color: 'green', icon: 'i-trend' }];
+        st.config.sectionMoves = [...(st.config.sectionMoves || []), { id: 'gs-m1', date: iso(addDays(new Date(), -5)), kind: 'add', from: null, to: 'gs-sav', amount: 5000, currency: cur }];
+        st.transactions.push({ id: 'gs-t1', type: 'expense', desc: 'Koko', amount: 1000, currency: cur, category: 'Shopping', date: iso(addDays(new Date(), -2)), accountId: st.accounts[0].id, sectionId: 'gs-sav', createdAt: 1 });
+        st.savings.push({ id: 'gs-goal', name: 'PS5 Pro', target: 200000, saved: 0, currency: cur, fundId: 'gs-sav', accountId: g('scopeId')() === 'all' ? undefined : g('scopeId')(), createdAt: 1 });
+        g('saveState')();
+        const bal = () => g('sectionBalances')()['gs-sav'];
+        const noMinus = Object.entries(g('fundPortions')()['gs-sav']).every(([k, v]) => !k || v >= 0);
+        g('openDeposit')('gs-goal'); await wait(300);
+        const def = $('funds-from').value;
+        $('funds-amount').value = '1500'; g('submitFunds')(); await wait(200);
+        const goal = () => s().savings.find((x) => x.id === 'gs-goal');
+        const fromFund = goal().saved === 1500 && bal() === 4000;
+        g('openDeposit')('gs-goal'); await wait(300);
+        $('funds-amount').value = '3000'; const tooMuch = g('submitFunds')() !== true;
+        const bank = st.accounts.find((a) => g('accountFreeMoney')(a.id) >= 300);
+        $('funds-from').value = 'acc:' + bank.id; $('funds-amount').value = '300'; g('submitFunds')(); await wait(200);
+        const m = (s().config.sectionMoves || []).find((x) => x.to === 'gs-sav' && x.amount === 300);
+        const fromBank = goal().saved === 1800 && bal() === 4300 && m && m.accountId === bank.id;
+        const sheetOpen = document.querySelector('#modal-funds.active, #modal-funds[aria-hidden="false"]');
+        if (sheetOpen) g('closeSheet')('modal-funds');
+        const t = s();
+        t.config.sections = JSON.parse(keep.secs); t.config.sectionMoves = JSON.parse(keep.moves); t.savings = JSON.parse(keep.goals);
+        t.transactions = t.transactions.filter((x) => x.id !== 'gs-t1');
+        g('saveState')();
+        return (noMinus && def === 'fund' && fromFund && tooMuch && fromBank) || `no bank in minus ${noMinus}, starts on Savings ${def}, from Savings only set aside ${fromFund}, more than ready refused ${tooMuch}, from bank moved in and tied ${fromBank}`;
     });
 
     await T('Bill number read from the SMS itself: phone number of a phone bill / reload, CEB account; shown, saved, learned by the bill', async () => {
