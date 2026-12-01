@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.66.0';
+const APP_VERSION = '4.66.1';
 const STORAGE_KEY = 'VELA_STATE';
 const RATE_URL = 'https://open.er-api.com/v6/latest/USD';
 const JSPDF_CDN = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
@@ -5356,7 +5356,7 @@ const planBudgetsHtml = () => {
     }
 
     return `${toggle}
-    <article class="card glow" style="--glow:var(--pal-violet)">
+    <article class="card hero-card budget-hero">
         <div class="card-head"><h2 class="card-title">Monthly budget</h2><button type="button" class="btn btn-secondary btn-xs" data-edit-budget="__overall">${icon('i-edit', 'ic ic-sm')} Edit</button></div>
         <div class="big-number ${left < 0 ? 'text-expense' : ''}">${escapeHtml(formatCurrency(Math.abs(left), cur))}</div>
         <div class="card-sub" style="margin-bottom:var(--sp-3)">${left >= 0 ? `left of ${escapeHtml(formatCurrency(s.budget, cur))}. That's about ${escapeHtml(formatCurrency(perDay, cur))} a day for the next ${plural(daysLeft, 'day')}.` : `over your ${escapeHtml(formatCurrency(s.budget, cur))} budget`}</div>
@@ -5467,7 +5467,7 @@ const planGoalsHtml = () => {
         </article>`;
     }).join('');
     return `
-    <article class="card glow" style="--glow:var(--pal-green)">
+    <article class="card hero-card">
         <div class="card-head" style="margin-bottom:var(--sp-1)"><span class="card-sub">Total saved</span><button type="button" class="btn btn-primary btn-xs" data-action="add-goal">${icon('i-plus', 'ic ic-sm')} New goal</button></div>
         <div class="big-number">${escapeHtml(formatCurrency(saved, cur))}</div>
         <div style="margin-top:var(--sp-3)">${meterHtml(pct, pct >= 100 ? 'done' : null, 'All goals progress')}</div>
@@ -5937,6 +5937,22 @@ let txBefore = false;
 let txBeforeTouched = false;
 let txInBudget = null; // null = the usual rule for its kind of income
 let txParts = 0; // a new expense paid in parts: how many parts (0 = not a plan)
+// A typed payment for a plan you already pay in parts (Koko, Mintpay...): that plan's next part, not a new purchase.
+// Same kind of plan by name (Koko, or the same shop) and the same amount (3% for rounding), due within about six weeks.
+const planForTyped = (desc, amount, currency, accountId, date) => {
+    const amt = toDisplay(amount, currency);
+    if (!(amt > 0) || !desc) return null;
+    const bnpl = (BNPL_RE.exec(desc) || [])[1];
+    const word = merchantWord(desc);
+    return state.recurring.find((b) => b.type === 'expense' && b.parts && partsLeft(b) > 0 && b.nextDate
+        && (!b.accountId || !accountId || b.accountId === accountId)
+        && Math.abs(daysBetween(parseDate(date), parseDate(b.nextDate))) <= 45
+        && Math.abs(toDisplay(billDue(b), b.currency) - amt) <= Math.max(1, amt * 0.03)
+        && ((bnpl && new RegExp(`\\b${bnpl}\\b`, 'i').test(b.name)) || (word && merchantWord(b.name) === word))) || null;
+};
+const typedPlan = () => (txType === 'expense' && !$('tx-id').value
+    ? planForTyped($('tx-desc').value.trim(), toNumber($('tx-amount').value, 0), normCur($('tx-currency').value), $('tx-account') ? $('tx-account').value : null, $('tx-date').value || todayISO())
+    : null);
 const updatePartsRow = () => {
     const show = txType === 'expense' && !$('tx-id').value;
     $('tx-parts-row').hidden = !show;
@@ -5944,6 +5960,8 @@ const updatePartsRow = () => {
     // Koko and Mintpay can be paid in one go too: it is one payment until you pick the number of parts.
     setPressed('[data-tx-parts]', (b) => Number(b.dataset.txParts) === txParts);
     const amt = toNumber($('tx-amount').value, 0);
+    const plan = !txParts && typedPlan();
+    if (plan) { $('tx-parts-desc').textContent = `Counts as part ${plan.parts.done + 1} of ${plan.parts.count} of ${plan.name}. A new purchase in parts? Pick how many.`; return; }
     $('tx-parts-desc').textContent = txParts ? `This is part 1 of ${txParts}. The other ${txParts - 1} (${formatCurrency(amt * (txParts - 1), normCur($('tx-currency').value))}) are expected every month, then the plan ends.` : (BNPL_RE.test($('tx-desc').value) ? 'Paid in one go? Leave it on No. Paid in parts? Pick how many: this amount is the first part.' : 'Koko, Mintpay or a card plan: pick how many parts, this amount is the first part.');
 };
 // Someone paying their share of a bill (a sister or friend chipping in for Netflix): the money goes into the fund
@@ -6295,6 +6313,13 @@ const submitTx = async () => {
             const plan = makePlan({ name: desc, amount: saveAmount, currency: saveCurrency, category, accountId, firstDate: date, count: txParts, done: 1 });
             if (plan) { record.recurringId = plan.id; record.note = [record.note, `Part 1 of ${txParts}`].filter(Boolean).join(' · '); setTimeout(() => showToast(`${desc}: part 1 of ${txParts} saved. The next part is expected ${shortDate(plan.nextDate)}.`, 'success'), 450); }
         }
+        // Paid one part of a plan you already have: it counts as that part (the plan moves on, or ends after the last one).
+        const partOf = txType === 'expense' && txParts < 2 && !record.pending && !record.fixed ? planForTyped(desc, saveAmount, saveCurrency, accountId, date) : null;
+        if (partOf) {
+            const left = partsLeft(partOf);
+            const settled = settleExpectedWith(record, [], partOf.id);
+            if (settled) setTimeout(() => showToast(left <= 1 ? `${partOf.name}: last part paid, the plan is finished.` : `${desc}: counted as part ${partOf.parts.done} of ${partOf.parts.count}.`, 'success'), 450);
+        }
         if (fx) record.fx = fx;
         if (txType === 'expense' && txTripId) record.tripId = txTripId;
         if (txType === 'expense' && txSectionId && secById(txSectionId) && (txSectionTouched || (sectionBalances()[txSectionId] || 0) + 0.004 >= toDisplay(saveAmount, saveCurrency))) record.sectionId = txSectionId;
@@ -6302,7 +6327,7 @@ const submitTx = async () => {
         if (record.pending) setTimeout(scheduleReminders, 0);
         // A new fixed entry that repeats becomes a monthly fixed payment; this entry is its first one.
         // Fixed income is only expected each month: it counts when you tap Received (never on its own, never twice).
-        if (record.fixed && isOn($('tx-repeat'))) {
+        if (record.fixed && !partOf && isOn($('tx-repeat'))) {
             const day = parseDate(date).getDate();
             const bill = { id: generateId(), type: txType, name: desc, amount, currency, category, frequency: 'monthly', nextDate: advanceDate(date, 'monthly', day), anchorDay: day, autoLog: txType === 'expense', accountId, createdAt: Date.now() };
             state.recurring.push(bill);

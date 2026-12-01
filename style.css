@@ -5146,3 +5146,37 @@ body.approve-waiting { overflow: hidden; }
 .bubble-tile-amt { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .bubble, .act-pill, .act-round { transition: none; } }
 .hero-stack .meter-row { font-size: 12px; }
+
+/* ---- v4 everywhere: the same shapes on every screen ---- */
+:root { --r-lg: 24px; --r-xl: 30px; }
+/* The one gradient card of each screen (Home balance, Activity totals, Plan budget and savings, Settings profile).
+   Its children use the usual tokens, so they turn white and glassy here by themselves. */
+.hero-card, .card.hero-card {
+    --text: #ffffff; --text-2: rgba(255, 255, 255, 0.84); --text-3: rgba(255, 255, 255, 0.72);
+    --primary: #ffffff; --surface-2: rgba(255, 255, 255, 0.14); --surface-pressed: rgba(255, 255, 255, 0.22);
+    --border: rgba(255, 255, 255, 0.18); --income: #6bffb6; --expense: #ff9ab5; --hero-track: rgba(255, 255, 255, 0.18);
+    color: #fff; background: var(--hero-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 28px; box-shadow: var(--hero-shadow);
+}
+.hero-card .meter { background: rgba(255, 255, 255, 0.18); }
+.hero-card .meter-fill { background: #fff; box-shadow: 0 0 10px rgba(255, 255, 255, 0.45); }
+.hero-card .btn-primary { background: #fff; color: #4a148c; box-shadow: none; }
+.hero-card .btn-secondary { background: rgba(255, 255, 255, 0.14); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
+.hero-card .big-number { font-weight: 700; }
+.hero-card .big-number.text-expense { color: #ffb3c4; }
+/* Activity totals: the three numbers on the gradient, glass boxes. */
+.summary-strip.hero-card { padding: 6px; gap: 6px; }
+.summary-strip.hero-card .summary-item { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.12); border-radius: 20px; padding: 12px; }
+.summary-strip.hero-card .summary-item:last-child { background: rgba(255, 255, 255, 0.2); }
+.summary-strip.hero-card .summary-item .amount { color: #fff; }
+.summary-strip.hero-card .summary-item .text-income { color: #6bffb6; }
+.summary-strip.hero-card .summary-item .text-expense { color: #ffb3c4; }
+/* Settings profile on the gradient. */
+.profile-card.hero-card .badge { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.profile-card.hero-card .input { background: rgba(0, 0, 0, 0.18); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
+.profile-card.hero-card .input::placeholder { color: rgba(255, 255, 255, 0.6); }
+/* Pill buttons and round list icons everywhere, like Home. */
+.btn { border-radius: 999px; }
+.tx-list .cat-badge, .tx-list .brand-badge, .tx-list .brand-badge img { border-radius: 50%; }
+.section-head h2, .card-title { letter-spacing: -0.015em; }
+/* Sheets: rounder top like the cards. */
+@media (max-width: 639px) { .sheet { border-radius: 28px 28px 0 0; } }

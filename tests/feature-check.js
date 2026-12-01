@@ -2948,6 +2948,30 @@ export async function run() {
         return (autoPicked && made && started && shows && two && ended) || `one payment by default ${startsNo}, No stays picked ${noStays}, saved once with no plan ${once}, 3 picked ${autoPicked}, plan made ${made}, started last month ${started}, shows part 2 of 3 ${shows}, part 2 counted ${two}, ended after part 3 ${ended}`;
     });
 
+    await T('Koko part typed by hand: it counts as the plan\'s next part (no new plan), the form says so, and the last part ends the plan', async () => {
+        const st = s();
+        st.recurring.push({ id: 'kk-plan', type: 'expense', name: 'Koko - Shoes', amount: 4000, currency: 'LKR', category: 'Shopping', frequency: 'monthly', nextDate: iso(addDays(new Date(), 2)), anchorDay: addDays(new Date(), 2).getDate(), autoLog: false, accountId: st.accounts[0].id, parts: { count: 3, done: 1 }, createdAt: 1 });
+        g('saveState')();
+        const typeIt = async () => {
+            g('openAddTx')('expense'); await wait(300);
+            $('tx-amount').value = '4000'; $('tx-desc').value = 'Koko';
+            $('tx-desc').dispatchEvent(new Event('change', { bubbles: true })); await wait(100);
+            const says = /part 2 of 3|part 3 of 3/i.test($('tx-parts-desc').textContent);
+            await g('submitTx')(); await wait(400);
+            return says;
+        };
+        const says2 = await typeIt();
+        const plan = s().recurring.find((b) => b.name === 'Koko - Shoes');
+        const counted = plan && plan.parts.done === 2 && !s().recurring.some((b) => b !== plan && /^Koko/.test(b.name));
+        const linked = !!plan && s().transactions.some((t) => t.desc === 'Koko' && t.recurringId === plan.id && /Part 2 of 3/.test(t.note || ''));
+        const says3 = await typeIt();
+        const ended = !s().recurring.some((b) => b.name === 'Koko - Shoes');
+        st.recurring = st.recurring.filter((b) => b.name !== 'Koko - Shoes');
+        st.transactions = st.transactions.filter((t) => !/^Koko/.test(t.desc));
+        g('saveState')();
+        return (says2 && counted && linked && says3 && ended) || `form says part 2 ${says2}, counted (no new plan) ${counted}, entry linked as part 2 ${linked}, form says part 3 ${says3}, plan ended ${ended}`;
+    });
+
     await T('Bill number read from the SMS itself: phone number of a phone bill / reload, CEB account; shown, saved, learned by the bill', async () => {
         const st = s();
         st.accounts.push({ id: 'acc-br', name: 'Ref Bank', kind: 'bank', currency: 'LKR', opening: 50000, createdAt: 0 });

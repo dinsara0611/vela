@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.66.0">
+    <link rel="stylesheet" href="style.css?v=4.66.1">
 </head>
 <body data-view="dashboard">
 
@@ -335,7 +335,7 @@
                             <button type="button" data-activity-view="calendar" aria-pressed="false" aria-label="Calendar"><svg class="ic ic-sm"><use href="#i-calendar"/></svg></button>
                         </div>
                     </div>
-                    <div class="summary-strip">
+                    <div class="summary-strip hero-card">
                         <div class="summary-item"><span>Income</span><span class="amount text-income" id="act-income">$0.00</span></div>
                         <div class="summary-item"><span>Spent</span><span class="amount text-expense" id="act-spent">$0.00</span></div>
                         <div class="summary-item"><span>Net</span><span class="amount" id="act-net">$0.00</span></div>
@@ -434,7 +434,7 @@
 
                 <!-- ================= SETTINGS ================= -->
                 <section class="view" id="tab-settings">
-                    <article class="card profile profile-card glow" id="settings-profile-card">
+                    <article class="card profile profile-card hero-card" id="settings-profile-card">
                         <div class="profile-top">
                             <button class="avatar-btn" type="button" id="profile-avatar-click-zone" aria-label="Change profile photo">
                                 <span class="avatar" data-avatar id="profile-avatar"></span>
@@ -2077,7 +2077,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.66.0"></script>
+    <script src="app.js?v=4.66.1"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
