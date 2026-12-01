@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.67.3';
+const APP_VERSION = '4.67.5';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1841,7 +1841,58 @@ const initSnow = (main) => {
     let w = 0;
     let h = 0;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const make = (y) => ({ x: Math.random() * w, y: y === undefined ? Math.random() * h : y, r: 0.8 + Math.random() * 1.8, s: 9 + Math.random() * 16, d: Math.random() * Math.PI * 2, a: 0.35 + Math.random() * 0.45 });
+    // Three depths, like real snow seen through a window: far flakes tiny, dim and slow; near ones bigger, softer
+    // and faster. A few near flakes are real six-armed crystals that turn slowly. The wind changes now and then and
+    // pushes near flakes more than far ones. Flakes melt away softly at the bottom of the panel.
+    const LAYERS = [
+        { share: 0.5, r: [0.5, 1.1], speed: [7, 12], alpha: [0.22, 0.42], sway: 3, wind: 0.35 },
+        { share: 0.35, r: [1.1, 2], speed: [13, 22], alpha: [0.4, 0.66], sway: 6, wind: 0.7 },
+        { share: 0.15, r: [2, 3.4], speed: [24, 36], alpha: [0.55, 0.85], sway: 10, wind: 1 },
+    ];
+    const rnd = ([a, b]) => a + Math.random() * (b - a);
+    // Soft round flake: a bright middle fading out (drawn once, then stamped).
+    const sprite = (() => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 64;
+        const g = c.getContext('2d');
+        const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0, 'rgba(255,255,255,1)');
+        grad.addColorStop(0.35, 'rgba(255,255,255,0.85)');
+        grad.addColorStop(0.7, 'rgba(235,245,255,0.25)');
+        grad.addColorStop(1, 'rgba(235,245,255,0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 64, 64);
+        return c;
+    })();
+    // A six-armed crystal with small side branches.
+    const crystal = (() => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 64;
+        const g = c.getContext('2d');
+        g.translate(32, 32);
+        g.strokeStyle = 'rgba(255,255,255,0.95)';
+        g.lineCap = 'round';
+        g.shadowColor = 'rgba(200,230,255,0.9)';
+        g.shadowBlur = 4;
+        for (let i = 0; i < 6; i += 1) {
+            g.lineWidth = 2.6;
+            g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -26); g.stroke();
+            g.lineWidth = 1.8;
+            [[-12, 7], [-19, 5]].forEach(([y, l]) => {
+                g.beginPath(); g.moveTo(0, y); g.lineTo(-l, y - l); g.moveTo(0, y); g.lineTo(l, y - l); g.stroke();
+            });
+            g.rotate(Math.PI / 3);
+        }
+        return c;
+    })();
+    const make = (top) => {
+        const pick = Math.random();
+        const L = pick < LAYERS[0].share ? LAYERS[0] : pick < LAYERS[0].share + LAYERS[1].share ? LAYERS[1] : LAYERS[2];
+        const r = rnd(L.r);
+        return { L, x: Math.random() * w, y: top ? -r * 3 - Math.random() * 20 : Math.random() * h, r, s: rnd(L.speed), a: rnd(L.alpha),
+            d: Math.random() * Math.PI * 2, ds: 0.6 + Math.random() * 0.9, rot: Math.random() * Math.PI, spin: (Math.random() - 0.5) * 0.6,
+            star: L === LAYERS[2] && Math.random() < 0.35 };
+    };
     const size = () => {
         const nw = main.clientWidth;
         const nh = Math.max(0, parseFloat(getComputedStyle(main).getPropertyValue('--panel-h')) || 0);
@@ -1850,30 +1901,43 @@ const initSnow = (main) => {
         canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
         canvas.style.height = `${h}px`;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const want = Math.round(Math.min(40, Math.max(14, (w * h) / 9000)));
-        while (flakes.length < want) flakes.push(make());
+        const want = Math.round(Math.min(70, Math.max(24, (w * h) / 5200)));
+        while (flakes.length < want) flakes.push(make(false));
         flakes.length = want;
     };
     const wanted = () => new Date().getMonth() === 11 && snowOn() && !lessMotion() && !document.hidden
         && window.innerWidth < 960 && main.classList.contains('has-panel');
+    let clock = Math.random() * 100;
     const frame = (now) => {
         raf = 0;
         if (!wanted()) { stop(); return; }
         const dt = Math.min(0.05, (now - (last || now)) / 1000);
         last = now;
+        clock += dt;
         size();
         ctx.clearRect(0, 0, w, h);
-        ctx.fillStyle = '#ffffff';
+        // The wind: a slow drift that sometimes gusts one way, then the other.
+        const wind = Math.sin(clock * 0.11) * 7 + Math.sin(clock * 0.37 + 1.3) * 4 + Math.max(0, Math.sin(clock * 0.05)) * 6;
+        const melt = Math.min(36, h * 0.12);
         for (const f of flakes) {
-            f.d += dt * 0.8;
+            f.d += dt * f.ds;
             f.y += f.s * dt;
-            f.x += Math.sin(f.d) * 6 * dt;
-            if (f.y - f.r > h) Object.assign(f, make(-4));
-            if (f.x < -4) f.x = w + 4; else if (f.x > w + 4) f.x = -4;
-            ctx.globalAlpha = f.a;
-            ctx.beginPath();
-            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-            ctx.fill();
+            f.x += (Math.sin(f.d) * f.L.sway + wind * f.L.wind) * dt;
+            f.rot += f.spin * dt;
+            if (f.y - f.r * 3 > h) Object.assign(f, make(true));
+            if (f.x < -10) f.x = w + 10; else if (f.x > w + 10) f.x = -10;
+            const fade = f.y > h - melt ? Math.max(0, (h - f.y) / melt) : 1;
+            if (fade <= 0) continue;
+            ctx.globalAlpha = f.a * fade;
+            if (f.star) {
+                const sz = f.r * 4.2;
+                ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
+                ctx.drawImage(crystal, -sz / 2, -sz / 2, sz, sz);
+                ctx.restore();
+            } else {
+                const sz = f.r * 3.4;
+                ctx.drawImage(sprite, f.x - sz / 2, f.y - sz / 2, sz, sz);
+            }
         }
         ctx.globalAlpha = 1;
         raf = requestAnimationFrame(frame);
