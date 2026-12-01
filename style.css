@@ -5180,3 +5180,25 @@ body.approve-waiting { overflow: hidden; }
 .section-head h2, .card-title { letter-spacing: -0.015em; }
 /* Sheets: rounder top like the cards. */
 @media (max-width: 639px) { .sheet { border-radius: 28px 28px 0 0; } }
+
+/* ---- v4 pass 2: no more neon cards anywhere ---- */
+/* Cards that used a coloured neon border and glow are now clean surfaces; the colour stays only in their icon. */
+.glow, :root[data-theme="light"] .glow {
+    border-color: var(--border);
+    background: var(--surface-glass), var(--surface);
+    box-shadow: none;
+}
+/* Small number tiles (Saved, Debts, Insights numbers): label on the left, a round colour dot on the right, like the
+   category tiles under the bubbles. */
+.metric.glow, .tile.glow { border-radius: 22px; }
+.metric.glow::after { content: ''; position: absolute; top: 16px; right: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--glow); }
+.metric.glow .metric-label { padding-right: 18px; }
+.tile-icon { border-radius: 50%; box-shadow: none; }
+/* Round icons everywhere (lists, pickers, the Add menu), like Home. */
+.cat-badge { border-radius: 50%; }
+.brand-badge, .brand-badge img { border-radius: 50%; }
+.account-icon, .account-icon img { border-radius: 50%; }
+/* Lighter, smoother: fewer big shadows to paint while scrolling. */
+.card { box-shadow: none; }
+.fx-card.glow { border-color: var(--border); }
+.action-tile .cat-badge, .cat-badge.brand-badge.is-mini, .cat-badge.brand-badge.is-field, .cat-badge.brand-badge.is-acc, .cat-badge.brand-badge.is-row, .cat-badge.brand-badge.is-pick, .brand-choice .cat-badge, .brand-pick .cat-badge.is-mini, .sec-line .cat-badge, .sec-chip .cat-badge, .sec-pick .cat-badge, .sec-badge.is-mini { border-radius: 50%; }
