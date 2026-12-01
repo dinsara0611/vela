@@ -5405,3 +5405,50 @@ html.is-december .brand-mark::after, html.is-december .auth-logo::after {
     filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
 }
 html.is-december .auth-hero .auth-card-sail { overflow: visible; }
+
+/* ---- v4 pass 6 ---- */
+/* Light mode: a calmer violet for the gradient panel (less neon, easier on the eyes; white text still clear). */
+:root[data-theme="light"] {
+    --hero-bg:
+        radial-gradient(110% 80% at 100% 0%, rgba(236, 72, 153, 0.22), transparent 55%),
+        radial-gradient(90% 80% at 0% 100%, rgba(167, 139, 250, 0.35), transparent 60%),
+        linear-gradient(160deg, #5b44c2, #3b2d8f 60%, #31266f);
+    --hero-shadow: 0 14px 30px -18px rgba(49, 38, 111, 0.55);
+}
+@media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+        --hero-bg:
+            radial-gradient(110% 80% at 100% 0%, rgba(236, 72, 153, 0.22), transparent 55%),
+            radial-gradient(90% 80% at 0% 100%, rgba(167, 139, 250, 0.35), transparent 60%),
+            linear-gradient(160deg, #5b44c2, #3b2d8f 60%, #31266f);
+    }
+}
+/* Light mode bubbles: lighter glass inside, so they don't look like dark holes on the panel. */
+:root[data-theme="light"] .bubble::before { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c, #6a1fe0) 40%, #4a3aa8), color-mix(in srgb, var(--c, #6a1fe0) 18%, #2e2470) 80%); }
+
+/* Lock screen fingerprint / face button on the gradient: glass, not a white disc. */
+.lock-head { --surface: rgba(255, 255, 255, 0.1); --surface-2: rgba(255, 255, 255, 0.18); --text: #fff; }
+.lock-head .fp-scanner { background: radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06) 70%); border-color: rgba(255, 255, 255, 0.35); box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.06), 0 0 30px -8px rgba(255, 255, 255, 0.5); }
+.lock-head .fp-label { color: rgba(255, 255, 255, 0.85); }
+
+/* No line under the header when scrolling: a soft shadow instead. */
+.appbar.is-scrolled { border-bottom-color: transparent; box-shadow: 0 8px 18px -14px rgba(0, 0, 0, 0.55); }
+
+/* Every selector the same way: a pill on a soft track, the chosen one filled. No glows. */
+.segmented button[aria-pressed="true"] { box-shadow: none; }
+.type-switch button[data-type="expense"][aria-pressed="true"] { background: linear-gradient(135deg, #e0174f, #b0103c); box-shadow: none; }
+.type-switch button[data-type="income"][aria-pressed="true"] { background: linear-gradient(135deg, #12a45c, #086b3a); box-shadow: none; }
+.chip[aria-pressed="true"], .chip.active { box-shadow: none; }
+
+/* Category picker in the entry form: round icons, softer tiles, the chosen one ringed in its colour. */
+.cat-option-box { border-radius: 20px; background: var(--surface-2); border-color: transparent; padding: 12px 4px 10px; }
+.cat-option-box .cat-badge { width: 40px; height: 40px; border-radius: 50%; }
+.cat-option input:checked + .cat-option-box { background: color-mix(in srgb, var(--cat) 14%, var(--surface-2)); box-shadow: inset 0 0 0 2px var(--cat); }
+
+/* Switching screens: the panel takes its new height at once (no empty gradient flashing while it glides) and the
+   cards come in quickly, so a screen is readable right away. */
+.main.has-panel::before { transition: none !important; }
+.view.active > * { animation-duration: 0.3s !important; }
+.view.active > *:nth-child(n+2) { animation-delay: 30ms !important; }
+.view.active > *:nth-child(n+4) { animation-delay: 60ms !important; }
+.on-panel, .hero-card, .lock-head { --warning: #ffd27a; --danger: #ffb3c4; }

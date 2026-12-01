@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.66.5';
+const APP_VERSION = '4.66.6';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11281,7 +11281,10 @@ const initEvents = () => {
             document.querySelectorAll('.on-panel').forEach((el) => { if (!want.has(el)) el.classList.remove('on-panel'); });
             want.forEach((el) => { if (!el.classList.contains('on-panel')) el.classList.add('on-panel'); });
             if (!want.size) { if (main) main.classList.remove('has-panel'); return; }
-            const h = Math.round(end.getBoundingClientRect().bottom - main.getBoundingClientRect().top + 12);
+            // Measured from the layout (offsets), not from the screen: cards sliding in (animations) don't count.
+            let top = 0;
+            for (let el = end; el && el !== main; el = el.offsetParent) top += el.offsetTop;
+            const h = Math.round(top + end.offsetHeight + 12);
             if (main.style.getPropertyValue('--panel-h') !== `${Math.max(0, h)}px`) main.style.setProperty('--panel-h', `${Math.max(0, h)}px`);
             main.classList.add('has-panel');
         });
