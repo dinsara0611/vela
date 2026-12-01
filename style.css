@@ -5663,3 +5663,90 @@ html.is-december:not(.no-snow) .hero-amount.is-masked {
 @media (max-width: 959px) {
     .appbar.is-scrolled { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* ---- December: the main balance as real ice ----
+   Letters of clear ice: fine frost grain inside, a lighter band where light passes through (like a block of ice),
+   a crisp white edge, deeper blue at the bottom, and a few short icicles under the number that grow after it
+   freezes. Still white and easy to read. */
+html.is-december:not(.no-snow) .hero .hero-amount:not(.is-masked):not(.is-negative) {
+    display: block; width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto;
+    position: relative; padding-bottom: 12px; margin-bottom: calc(var(--sp-3) - 4px);
+    background:
+        linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.95) 50%, transparent 60%) var(--glint-x) 0 / 250% 100% no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 2.2 -1.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 140px 140px repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.6' stroke-width='0.6'%3E%3Cpath d='M2 18 L10 14 L14 19'/%3E%3Cpath d='M36 40 L44 36 L49 41'/%3E%3Cpath d='M30 6 L33 12'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 60px 60px repeat,
+        linear-gradient(180deg, #ffffff 0%, #ffffff 58%, #f6fcff 61.5%, #e2f4ff 68%, #c4e6ff 75%, #f3fbff 79%, #b4dcff 87%, #8cc6f6 94%, #76b4ec 100%) 0 var(--frost-y) / 100% 260% no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    -webkit-text-stroke: 0.6px rgba(240, 250, 255, 0.85);
+    filter: drop-shadow(0 0 9px rgba(160, 215, 255, 0.4)) drop-shadow(0 1px 0 rgba(70, 130, 200, 0.45));
+}
+/* Icicles: a few short, uneven ones hanging under the number. */
+html.is-december:not(.no-snow) .hero .hero-amount:not(.is-masked):not(.is-negative)::after {
+    content: ''; position: absolute; left: 6%; right: 6%; bottom: 0; height: 12px; pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='i' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff' stop-opacity='0.95'/%3E%3Cstop offset='1' stop-color='%23a8d8ff' stop-opacity='0.25'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23i)'%3E%3Cpath d='M8 0 L11 0 L9.6 9 Z'/%3E%3Cpath d='M31 0 L33 0 L32 5 Z'/%3E%3Cpath d='M58 0 L62 0 L60 11 Z'/%3E%3Cpath d='M90 0 L92 0 L91 6 Z'/%3E%3Cpath d='M118 0 L122 0 L120 8 Z'/%3E%3Cpath d='M147 0 L149 0 L148 4 Z'/%3E%3Cpath d='M172 0 L176 0 L174 10 Z'/%3E%3Cpath d='M192 0 L194 0 L193 5 Z'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+    transform-origin: top; transform: scaleY(1);
+    filter: drop-shadow(0 0 3px rgba(170, 220, 255, 0.6));
+    animation: iciclesGrow 1.2s 1.5s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+@keyframes iciclesGrow { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+html.is-december:not(.no-snow) .hero .hero-amount:not(.is-masked):not(.is-negative) .cents {
+    background: linear-gradient(180deg, #eef8ff, #a8d6ff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    -webkit-text-stroke: 0.5px rgba(240, 250, 255, 0.6);
+}
+@media (prefers-reduced-motion: reduce) {
+    html.is-december .hero .hero-amount::after { animation: none !important; }
+}
+
+/* ---- December ice, pass 3: how water really freezes ----
+   The number appears as plain white, then ice spreads across it from the bottom-left corner like frost on a
+   window: a bright front line runs ahead, behind it the letters turn clear blue ice with frost grain, a band of
+   light sits inside the ice, and short icicles grow at the end. Then, now and then, light glints across it. */
+@property --freeze { syntax: '<percentage>'; inherits: false; initial-value: 130%; }
+html.is-december:not(.no-snow) .hero .hero-amount:not(.is-masked):not(.is-negative) {
+    background:
+        linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.95) 50%, transparent 58%) var(--glint-x) 0 / 250% 100% no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 2.2 -1.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 140px 140px repeat,
+        linear-gradient(172deg, rgba(255, 255, 255, 0) 28%, rgba(255, 255, 255, 0.6) 44%, rgba(255, 255, 255, 0) 53%),
+        radial-gradient(ellipse 150% 190% at 0% 115%, #6fb0ea 0%, #9ccffb calc(var(--freeze) * 0.3), #cfe9ff calc(var(--freeze) * 0.62), #e9f7ff calc(var(--freeze) - 7%), #ffffff calc(var(--freeze) - 2%), #ffffff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    animation: iceSpread 2.6s 0.35s cubic-bezier(0.42, 0.05, 0.3, 1) both, iceGlint 9s 3.4s ease-in-out infinite;
+}
+@keyframes iceSpread { from { --freeze: 0%; } to { --freeze: 130%; } }
+html.is-december:not(.no-snow) .hero .hero-amount:not(.is-masked):not(.is-negative)::after { animation-delay: 2.5s; }
+
+/* Hiding the balance: a cold fog fills the block first, then it clears into see-through ice and cracks run
+   across it from the left; light catches the top edge last. */
+html.is-december:not(.no-snow) .hero-amount.is-masked {
+    background:
+        radial-gradient(var(--frost-r) 90% at 0% 0%, rgba(255, 255, 255, 0.55), transparent 60%),
+        radial-gradient(var(--frost-r) 80% at 100% 100%, rgba(255, 255, 255, 0.38), transparent 60%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -0.95'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 140px 140px repeat,
+        linear-gradient(160deg, rgba(232, 248, 255, 0.42), rgba(150, 205, 255, 0.14) 50%, rgba(205, 238, 255, 0.3));
+    animation: iceFog 1.1s cubic-bezier(0.22, 1, 0.36, 1) both, frostGrow 1.4s 0.3s ease-out both;
+}
+@keyframes iceFog {
+    0% { filter: blur(7px); opacity: 0.25; transform: scale(1.07);
+        box-shadow: inset 0 0 0 200px rgba(236, 248, 255, 0.92), 0 12px 28px -12px rgba(140, 205, 255, 0.75); }
+    45% { filter: blur(1px); opacity: 1; transform: scale(0.985);
+        box-shadow: inset 0 0 0 200px rgba(236, 248, 255, 0.45), 0 12px 28px -12px rgba(140, 205, 255, 0.75); }
+    100% { filter: none; opacity: 1; transform: none;
+        box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.8), inset 0 -2px 0 rgba(120, 180, 235, 0.35), inset 0 0 22px rgba(190, 230, 255, 0.35), 0 12px 28px -12px rgba(140, 205, 255, 0.75); }
+}
+html.is-december:not(.no-snow) .hero-amount.is-masked::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 80' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.55' stroke-width='0.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 66 L18 60 L34 52 L40 58 L62 40 L70 44 L88 31'/%3E%3Cpath d='M34 52 L30 40 L36 30'/%3E%3Cpath d='M62 40 L58 28'/%3E%3Cpath d='M112 80 L120 66 L136 60 L150 64'/%3E%3Cpath d='M136 60 L140 48'/%3E%3Cpath d='M150 8 L166 22 L161 30 L184 44 L200 40'/%3E%3Cpath d='M166 22 L178 16'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    clip-path: inset(0 0 0 0);
+    animation: iceCracks 0.9s 0.55s cubic-bezier(0.5, 0, 0.2, 1) both;
+}
+@keyframes iceCracks { from { clip-path: inset(0 100% 0 0); opacity: 0.4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+html.is-december:not(.no-snow) .hero-amount.is-masked::after { animation-delay: 1.2s; }
+
+@media (prefers-reduced-motion: reduce) {
+    html.is-december .hero .hero-amount, html.is-december .hero .hero-amount::before, html.is-december .hero .hero-amount::after { animation: none !important; }
+}
