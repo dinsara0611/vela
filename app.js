@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.65.8';
+const APP_VERSION = '4.66.0';
 const STORAGE_KEY = 'VELA_STATE';
 const RATE_URL = 'https://open.er-api.com/v6/latest/USD';
 const JSPDF_CDN = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
@@ -5023,6 +5023,11 @@ const shrinkToFit = (el) => {
     const size = parseFloat(getComputedStyle(el).fontSize);
     el.style.fontSize = `${Math.max(18, Math.floor((size / over) * 0.98))}px`;
 };
+// "Rs. 227,950.00" -> the ".00" in its own span, shown dimmer on the big amounts (data-cents).
+const putMoneyText = (el, text) => {
+    if (el.hasAttribute('data-cents')) el.innerHTML = escapeHtml(text).replace(/([.,]\d{2})(\D*)$/, '<span class="cents">$1</span>$2');
+    else el.textContent = text;
+};
 const countUp = (el, to, cur) => {
     if (!el) return;
     const from = el.dataset.v === undefined ? 0 : Number(el.dataset.v);
@@ -5031,20 +5036,20 @@ const countUp = (el, to, cur) => {
     el.dataset.cur = cur;
     cancelAnimationFrame(el._raf);
     clearTimeout(el._done);
-    if (reduceMotion() || document.hidden || !sameCur || !isFinite(from) || from === to) { el.textContent = formatCurrency(to, cur); shrinkToFit(el); return; }
+    if (reduceMotion() || document.hidden || !sameCur || !isFinite(from) || from === to) { putMoneyText(el, formatCurrency(to, cur)); shrinkToFit(el); return; }
     const t0 = performance.now();
     const dur = 750;
     const step = (now) => {
         const p = Math.min(1, (now - t0) / dur);
         const e = 1 - Math.pow(1 - p, 3);
-        el.textContent = formatCurrency(p < 1 ? from + (to - from) * e : to, cur);
+        putMoneyText(el, formatCurrency(p < 1 ? from + (to - from) * e : to, cur));
         if (p < 1) el._raf = requestAnimationFrame(step);
         else shrinkToFit(el);
     };
     el._raf = requestAnimationFrame(step);
     // If the browser pauses animation frames, still land on the right number.
     clearTimeout(el._done);
-    el._done = setTimeout(() => { cancelAnimationFrame(el._raf); el.textContent = formatCurrency(to, cur); shrinkToFit(el); }, dur + 150);
+    el._done = setTimeout(() => { cancelAnimationFrame(el._raf); putMoneyText(el, formatCurrency(to, cur)); shrinkToFit(el); }, dur + 150);
 };
 
 /* =========================================================================
@@ -5756,12 +5761,44 @@ const renderHistoryChart = (list, start, end) => {
     cashFlowChart('analytics-history-chart', 'analytics-history-empty', bucketize(list, start, end, byMonth), 'history');
 };
 
+// Where each bubble sits (centre x, y and largest size, as parts of the panel's width), biggest category first.
+const BUBBLE_SLOTS = [[0.68, 0.55, 0.44], [0.28, 0.25, 0.40], [0.30, 0.86, 0.34], [0.19, 0.555, 0.24], [0.75, 0.17, 0.26], [0.75, 0.90, 0.24]];
+const renderBubbles = (entries, total) => {
+    const box = $('spend-bubbles');
+    if (!box) return;
+    const cur = dcur();
+    const top = entries.slice(0, BUBBLE_SLOTS.length);
+    const first = top.length ? top[0][1] : 0;
+    box.innerHTML = top.length ? top.map(([catId, v], i) => {
+        const cat = catById(catId, 'expense');
+        const share = total > 0 ? (v / total) * 100 : 0;
+        const [x, y, max] = BUBBLE_SLOTS[i];
+        const d = max * (0.68 + 0.32 * Math.sqrt(first > 0 ? v / first : 0));
+        const iconId = ICON_CHOICES.includes(cat.icon) ? cat.icon : 'c-Other';
+        const pct = share < 1 && share > 0 ? '<1' : share >= 10 ? share.toFixed(1) : share.toFixed(1);
+        return `<button type="button" class="bubble${i === 0 ? ' is-top' : ''}" style="--x:${x};--y:${y};--d:${d.toFixed(3)};--share:${share.toFixed(2)}" data-bd-cat="${escapeHtml(catId)}" data-bd-type="expense" aria-label="${escapeHtml(cat.name)}: ${escapeHtml(formatCurrency(v, cur))}, ${Math.round(share)}% of spending. See its entries">
+            ${icon(iconId)}<span class="bubble-name">${escapeHtml(cat.name)}</span><span class="bubble-pct">${pct}%</span>
+        </button>`;
+    }).join('') : `<p class="bubbles-empty">No spending in this period yet. Add an expense and it shows up here.</p>`;
+    box.classList.toggle('is-empty', !top.length);
+    // As tall as the bubbles need (two categories need less room than six).
+    const sizes = top.map(([, v], i) => BUBBLE_SLOTS[i][2] * (0.68 + 0.32 * Math.sqrt(first > 0 ? v / first : 0)));
+    box.style.setProperty('--h', top.length ? Math.max(...top.map((_, i) => BUBBLE_SLOTS[i][1] + sizes[i] / 2)).toFixed(3) * 1 + 0.11 : 1.05);
+    const totalEl = $('bubbles-total');
+    if (totalEl) countUp(totalEl, total, cur);
+    const tiles = $('bubbles-top');
+    if (tiles) tiles.innerHTML = entries.slice(0, 2).map(([catId, v]) => {
+        const cat = catById(catId, 'expense');
+        return `<button type="button" class="bubble-tile" data-bd-cat="${escapeHtml(catId)}" data-bd-type="expense"><span class="bubble-tile-head"><span>${escapeHtml(cat.name)}</span>${icon(ICON_CHOICES.includes(cat.icon) ? cat.icon : 'c-Other', 'ic ic-sm')}</span><span class="bubble-tile-amt amount" data-cents>${escapeHtml(formatCurrency(v, cur)).replace(/([.,]\d{2})(\D*)$/, '<span class="cents">$1</span>$2')}</span></button>`;
+    }).join('');
+};
 const renderCategoryChart = (out, total) => {
     destroyChart('category');
     const cur = dcur();
     const byCat = {};
     out.forEach((e) => { byCat[e.category] = (byCat[e.category] || 0) + toDisplay(e.amount, e.currency); });
     const entries = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+    renderBubbles(entries, total);
     $('donut-total').textContent = formatCompact(total, cur);
     $('category-breakdown').innerHTML = entries.length ? breakdownHtml(entries, total, 'expense') : '<li style="display:block" class="faint">No spending in this period.</li>';
     if (!chartsReady()) return;

@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.65.8">
+    <link rel="stylesheet" href="style.css?v=4.66.0">
 </head>
 <body data-view="dashboard">
 
@@ -229,10 +229,11 @@
                         <svg class="hero-sail" aria-hidden="true"><use href="#sail-outline"/></svg>
                         <div class="hero-top">
                             <span class="hero-label-row"><span class="hero-label" id="dash-month-label">This month's balance</span><span class="hero-minus" id="dash-minus" hidden>Minus balance</span><button type="button" class="hero-eye" id="btn-hide-balance" data-hide-balance="" aria-pressed="false" aria-label="Hide balance" hidden></button></span>
-                            <span class="pill" id="dash-spend-trend" data-trend="flat"><svg class="ic"><use href="#i-arrow-up"/></svg><span id="dash-spend-trend-text">—</span></span>
                         </div>
-                        <div class="hero-amount amount" id="dash-balance">$0.00</div>
+                        <div class="hero-amount amount" id="dash-balance" data-cents>$0.00</div>
+                        <span class="pill" id="dash-spend-trend" data-trend="flat"><svg class="ic"><use href="#i-arrow-up"/></svg><span id="dash-spend-trend-text">—</span></span>
                         <div class="hero-sub" id="dash-balance-sub">Income minus spending</div>
+                        <div class="hero-stack">
                         <div class="flow-row">
                             <button class="flow flow-in" type="button" data-goto-activity="income">
                                 <span class="flow-icon"><svg class="ic"><use href="#i-arrow-down"/></svg></span>
@@ -247,7 +248,26 @@
                             <div class="meter" role="progressbar" aria-label="Monthly budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dash-budget-meter"><div class="meter-fill" id="dash-budget-fill"></div></div>
                             <div class="meter-row"><span id="dash-budget-desc">0% of budget</span><span id="dash-budget-left"><strong>$0.00</strong> left</span></div>
                         </div>
+                        </div>
                     </article>
+
+                    <div class="home-actions">
+                        <button class="act-pill" type="button" data-action="add-income"><svg class="ic"><use href="#i-arrow-down"/></svg>Income</button>
+                        <button class="act-round" type="button" data-action="add-transfer" aria-label="Move money between accounts"><svg class="ic"><use href="#i-swap"/></svg></button>
+                        <button class="act-pill" type="button" data-action="add-expense"><svg class="ic"><use href="#i-arrow-up"/></svg>Expense</button>
+                    </div>
+
+                    <section class="card card-list recent-card">
+                        <div class="card-head" style="margin-bottom:0">
+                            <h2 class="card-title">Recent transactions</h2>
+                            <button class="link-btn" type="button" data-goto="activity">View all <svg class="ic ic-sm"><use href="#i-chevron"/></svg></button>
+                        </div>
+                        <div class="segmented segmented-full recent-scope" id="recent-scope" role="group" aria-label="Show entries of" hidden>
+                            <button type="button" data-recent-all="0" aria-pressed="true">This account</button>
+                            <button type="button" data-recent-all="1" aria-pressed="false">All accounts</button>
+                        </div>
+                        <ul class="tx-list" id="recent-list"></ul>
+                    </section>
 
                     <div id="dash-trip"></div>
                     <div id="dash-sections"></div>
@@ -302,17 +322,6 @@
                         </div>
                     </section>
 
-                    <section class="card card-list recent-card">
-                        <div class="card-head" style="margin-bottom:0">
-                            <h2 class="card-title">Recent</h2>
-                            <button class="link-btn" type="button" data-goto="activity">See all <svg class="ic ic-sm"><use href="#i-chevron"/></svg></button>
-                        </div>
-                        <div class="segmented segmented-full recent-scope" id="recent-scope" role="group" aria-label="Show entries of" hidden>
-                            <button type="button" data-recent-all="0" aria-pressed="true">This account</button>
-                            <button type="button" data-recent-all="1" aria-pressed="false">All accounts</button>
-                        </div>
-                        <ul class="tx-list" id="recent-list"></ul>
-                    </section>
                 </section>
 
                 <!-- ================= ACTIVITY ================= -->
@@ -376,6 +385,15 @@
                         <button type="button" class="range-btn" data-analytics-range="12m" aria-pressed="false">12 months</button>
                         <button type="button" class="range-btn" data-analytics-range="all" aria-pressed="false">All time</button>
                     </div>
+                    <section class="bubbles-card" id="spend-bubbles-card" aria-labelledby="spend-bubbles-title">
+                        <h2 class="sr-only" id="spend-bubbles-title">Where your money went</h2>
+                        <div class="bubbles" id="spend-bubbles"></div>
+                        <div class="bubbles-sheet">
+                            <div class="bubbles-head"><span class="bubbles-title">Expenses</span><button class="link-btn" type="button" data-goto-activity="expense">View all <svg class="ic ic-sm"><use href="#i-chevron"/></svg></button></div>
+                            <div class="bubbles-total amount" id="bubbles-total" data-cents>$0.00</div>
+                            <div class="bubbles-top" id="bubbles-top"></div>
+                        </div>
+                    </section>
                     <div class="metric-grid">
                         <div class="card metric glow" style="--glow:var(--pal-green)"><span class="metric-label">Income</span><span class="metric-value text-income" id="metric-income">$0.00</span><span class="metric-sub" id="metric-income-sub">0 entries</span></div>
                         <div class="card metric glow" style="--glow:var(--pal-pink)"><span class="metric-label">Spent</span><span class="metric-value text-expense" id="metric-total">$0.00</span><span class="metric-sub" id="metric-total-items">0 expenses</span></div>
@@ -2059,7 +2077,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.65.8"></script>
+    <script src="app.js?v=4.66.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
