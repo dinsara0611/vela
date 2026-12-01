@@ -5499,7 +5499,7 @@ html.is-december .auth-hero .auth-card-sail { overflow: visible; }
 /* Header when scrolling: frosted glass (the gradient shows softly through), not a hard black bar. */
 @media (max-width: 959px) {
     .appbar.is-scrolled {
-        background: color-mix(in srgb, var(--bg) 80%, transparent);
+        background: color-mix(in srgb, var(--bg) 94%, transparent);
         -webkit-backdrop-filter: saturate(1.4) blur(16px);
         backdrop-filter: saturate(1.4) blur(16px);
     }
@@ -5511,3 +5511,10 @@ html.is-december .auth-hero .auth-card-sail { overflow: visible; }
 .chip[aria-pressed="true"] .chip-count, .chip.active .chip-count { background: rgba(255, 255, 255, 0.22); color: #fff; }
 #activity-search { border-color: transparent; background: var(--surface-2); }
 .segmented:not(.on-panel), .type-switch { border-color: transparent; }
+
+/* Sheets: what scrolls up fades out softly under the title, no hard cut line. */
+.sheet-body {
+    padding-top: 12px;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 16px);
+}

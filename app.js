@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.66.7';
+const APP_VERSION = '4.66.8';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1806,7 +1806,6 @@ const viewBalanceHidden = () => (scopeAll || !viewAccountObj() ? hideAll : balan
 const toggleHideAll = () => {
     hideAll = !hideAll;
     try { localStorage.setItem(HIDE_ALL_KEY, hideAll ? '1' : '0'); } catch (e) { /* storage blocked */ }
-    showToast(hideAll ? 'Total of all accounts hidden. Each account still shows.' : 'Total shown', 'info');
     haptic();
     renderActive();
     if (isSheetOpen('modal-accounts')) renderAccountManager();
@@ -1817,8 +1816,8 @@ const toggleBalanceHidden = (id) => {
     if (hiddenBalances.has(id)) hiddenBalances.delete(id); else hiddenBalances.add(id);
     try { localStorage.setItem(HIDE_KEY, JSON.stringify([...hiddenBalances])); } catch (e) { /* storage blocked */ }
     const a = state.accounts.find((x) => x.id === id);
-    showToast(hiddenBalances.has(id) ? `${a ? a.name : 'Balance'} balance hidden` : `${a ? a.name : 'Balance'} balance shown`, 'info');
-    haptic();
+    // No message: the amount turning into dots (or back) already shows it.
+    if (a) haptic();
     renderActive();
     if (isSheetOpen('modal-accounts')) renderAccountManager();
 };
@@ -8907,7 +8906,14 @@ const planSectionsHtml = () => {
         const b = bal[x.id] || 0;
         const m = mo[x.id];
         const tgt = x.target ? toDisplay(x.target, x.currency) : 0;
-        const p = tgt ? Math.max(0, (b / tgt) * 100) : m.in > 0 ? (m.spent / m.in) * 100 : (m.spent > 0 ? 100 : 0);
+        // No target and nothing this month: the bar shows how much of everything put into the fund is used (never empty).
+        const life = !tgt && !m.in && !m.spent ? (() => {
+            let added = 0; let used = 0;
+            secMoves().forEach((mv) => { const v = toDisplay(mv.amount, mv.currency); if (mv.to === x.id) added += v; if (mv.from === x.id) used += v; });
+            state.transactions.forEach((t) => { if (t.type === 'expense' && t.sectionId === x.id && !isUpcoming(t)) used += toDisplay(t.amount, t.currency); });
+            return added > 0 ? Math.max(0, (used / added) * 100) : null;
+        })() : null;
+        const p = tgt ? Math.max(0, (b / tgt) * 100) : life !== null ? life : m.in > 0 ? (m.spent / m.in) * 100 : (m.spent > 0 ? 100 : 0);
         const accs = fundAccs(x).map((id) => state.accounts.find((a) => a.id === id)).filter(Boolean);
         const where = accs.length === 1 ? accs[0].name : accs.length > 1 ? `${accs.length} accounts` : '';
         const rule = x.mode === 'amount' ? `${formatCompact(toDisplay(x.value, x.currency), cur)} ${x.once ? 'once' : 'per income'}` : secPlanLabelBase(x);
@@ -8918,7 +8924,7 @@ const planSectionsHtml = () => {
         return `<article class="card row-card plan-half fund-card${b < 0 ? ' is-below' : ''}">
             <button type="button" class="sec-open" data-sec-view="${escapeHtml(x.id)}" aria-label="${escapeHtml(x.name)}: ${escapeHtml(formatCurrency(b, cur))}">
                 <span class="row-top">${secBadge(x)}<span class="row-main"><span class="row-title">${escapeHtml(x.name)}</span><span class="row-sub">${escapeHtml([rule, where].filter(Boolean).join(' · '))}</span></span>${b < 0 ? '<span class="goal-pct is-short">Short</span>' : total > 0 ? `<span class="goal-pct">${Math.round((Math.max(0, b) / total) * 100)}%</span>` : ''}</span>
-                <span class="goal-figures"><span class="amount ${b < 0 ? 'text-expense' : ''}" data-countup="${b}">${escapeHtml(formatCurrency(b, cur))}</span><span>${tgt ? `of ${escapeHtml(formatCurrency(tgt, cur))}` : m.in && m.spent ? `${Math.round(Math.min(999, p))}% spent` : ''}</span></span>
+                <span class="goal-figures"><span class="amount ${b < 0 ? 'text-expense' : ''}" data-countup="${b}">${escapeHtml(formatCurrency(b, cur))}</span><span>${tgt ? `of ${escapeHtml(formatCurrency(tgt, cur))}` : m.in && m.spent ? `${Math.round(Math.min(999, p))}% spent` : life !== null ? `${Math.round(Math.min(999, life))}% used` : ''}</span></span>
                 ${meterHtml(Math.min(100, p), b < 0 ? 'over' : tgt && p >= 100 ? 'done' : !tgt ? budgetState(p) : null, `${x.name} progress`)}
                 <span class="goal-hint">${hint}</span>
             </button>
