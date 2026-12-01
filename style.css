@@ -5552,7 +5552,7 @@ button.fund-check-row:active { background: rgba(255, 255, 255, 0.06); }
 html.is-december .snow-setting { display: block; }
 /* A hidden balance freezes into an ice cube (December only, when snow is on). */
 html.is-december:not(.no-snow) .hero-amount.is-masked {
-    display: inline-block; position: relative; padding: 2px 18px 4px; border-radius: 20px;
+    display: block; width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; position: relative; padding: 2px 18px 4px; border-radius: 20px;
     color: #eef9ff; text-shadow: 0 0 14px rgba(170, 220, 255, 0.75), 0 1px 0 rgba(255, 255, 255, 0.6);
     background: linear-gradient(150deg, rgba(225, 246, 255, 0.34), rgba(150, 205, 255, 0.12) 55%, rgba(200, 235, 255, 0.24));
     border: 1px solid rgba(235, 250, 255, 0.5);
