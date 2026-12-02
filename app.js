@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.67.8';
+const APP_VERSION = '4.67.9';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1703,7 +1703,7 @@ const widgetData = () => {
         budget.subHidden = budget.sub; bills.subHidden = bills.sub;
         goals.subHidden = goalsList.length ? `${goalsList.length} goal${goalsList.length === 1 ? '' : 's'}` : goals.sub;
         recent.subHidden = 'spent today';
-        return { balances, budget, bills, goals, recent, updated: `Updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` };
+        return { balances, budget, bills, goals, recent, snow: snowOn(), updated: `Updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` };
     } finally { scopeAll = keep; }
 };
 const pushWidget = () => {
@@ -11786,6 +11786,7 @@ const initEvents = () => {
             try { localStorage.setItem(SNOW_KEY, on ? '1' : '0'); } catch (err) { /* storage blocked */ }
             document.documentElement.classList.toggle('no-snow', !on);
             if (snowCtl) snowCtl.refresh();
+            pushWidget();
         });
     }
     $('switch-sms').addEventListener('click', (e) => enableSmsTracking(!isOn(e.currentTarget)));

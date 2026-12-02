@@ -66,6 +66,34 @@ public class BalanceWidget extends AppWidgetProvider {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(hiddenKey(kind), true);
     }
 
+    /**
+     * December snow: flakes fall slowly behind the widget's figures. Only in December, only while the app's
+     * "Snow in December" switch is on, and never when the phone's animations are turned off.
+     */
+    static boolean snowWanted(Context c) {
+        if (java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) != java.util.Calendar.DECEMBER) return false;
+        try {
+            if (android.provider.Settings.Global.getFloat(c.getContentResolver(), android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) return false;
+        } catch (Exception e) { /* setting missing: keep the snow */ }
+        try {
+            String raw = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_DATA, null);
+            return raw == null || new JSONObject(raw).optBoolean("snow", true);
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    /** Puts the falling snow into a widget (or takes it out after December). */
+    static void addSnow(Context c, RemoteViews v) {
+        v.removeAllViews(R.id.w_snow);
+        if (!snowWanted(c)) return;
+        RemoteViews s = new RemoteViews(c.getPackageName(), R.layout.widget_snow);
+        // Start both layers moving at once, so the whole widget has snow from the first moment.
+        s.showNext(R.id.w_snow_far);
+        s.showNext(R.id.w_snow_near);
+        v.addView(R.id.w_snow, s);
+    }
+
     /** Redraws every Vela widget on the home screen. */
     static void refreshAll(Context c) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(c);
@@ -231,6 +259,7 @@ public class BalanceWidget extends AppWidgetProvider {
     private RemoteViews build(Context c, int size) {
         boolean small = size == 1;
         RemoteViews v = new RemoteViews(c.getPackageName(), size == 0 ? shortLayout() : small ? smallLayout() : size == 3 ? tallLayout() : bigLayout());
+        addSnow(c, v);
         String kind = kind();
         boolean hidden = isHidden(c, kind);
         JSONObject d = null;

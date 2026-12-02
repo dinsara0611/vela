@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- December snow on the widgets: a tile of flakes that repeats with no seam. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/widget_snow_near" android:tileMode="repeat" android:antialias="true" android:filter="true" />

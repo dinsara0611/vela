@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- December only: snow falling slowly behind the widget's figures (never over them, never takes a tap). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="noHideDescendants">
+    <ViewFlipper android:id="@+id/w_snow_far" android:layout_width="520dp" android:layout_height="420dp" android:layout_marginStart="-50dp"
+        android:autoStart="true" android:flipInterval="20000" android:animateFirstView="false"
+        android:inAnimation="@anim/widget_snow_far_in" android:outAnimation="@anim/widget_snow_far_out">
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_snow_far_tile" android:importantForAccessibility="no" android:contentDescription="@null" />
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_snow_far_tile" android:importantForAccessibility="no" android:contentDescription="@null" />
+    </ViewFlipper>
+    <ViewFlipper android:id="@+id/w_snow_near" android:layout_width="520dp" android:layout_height="420dp" android:layout_marginStart="-50dp"
+        android:autoStart="true" android:flipInterval="12000" android:animateFirstView="false"
+        android:inAnimation="@anim/widget_snow_near_in" android:outAnimation="@anim/widget_snow_near_out">
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_snow_near_tile" android:importantForAccessibility="no" android:contentDescription="@null" />
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_snow_near_tile" android:importantForAccessibility="no" android:contentDescription="@null" />
+    </ViewFlipper>
+</FrameLayout>
