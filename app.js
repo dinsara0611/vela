@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.68.1';
+const APP_VERSION = '4.68.2';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -141,6 +141,9 @@ let activityAccount = 'all'; // set to the switched account at start (see init)
 let activityView = 'list';
 let activityDay = null;
 let activityMonth = { y: new Date().getFullYear(), m: new Date().getMonth() };
+// Opened from Insights' "View all": Activity shows that period (last 30 days, 12 months, all time) instead of one
+// month, with the same accounts. The month arrows go back to months.
+let activityRange = null; // { start, end, label, all }
 let dashboardRange = '30';
 let analyticsRange = '30';
 let deferredInstallPrompt = null;
@@ -1542,6 +1545,7 @@ const fetchLiveExchangeRate = async ({ manual = false } = {}) => {
 const switchTab = (tab, { fromHistory = false } = {}) => {
     setTimeout(() => { if (window.velaLayoutPanel) window.velaLayoutPanel(); }, 0);
     if (!TAB_TITLES[tab]) tab = 'dashboard';
+    if (tab !== 'activity') activityRange = null; // the Insights period is only for the trip from Insights
     if (!fromHistory) {
         const st = history.state || {};
         if (tab === currentTab) {
@@ -1754,9 +1758,11 @@ const goToPlan = (sub) => {
     else switchTab('plan');
 };
 
-const goToActivity = (type, keepAccount = false) => {
+const goToActivity = (type, keepAccount = false, range = null) => {
     activityType = type || 'all';
     activityCategory = 'all';
+    activityRange = range;
+    if (range) { activityStatus = 'all'; activityView = 'list'; if ($('activity-search')) $('activity-search').value = ''; }
     if (!keepAccount) activityAccount = viewId();
     const now = new Date();
     activityMonth = { y: now.getFullYear(), m: now.getMonth() };
@@ -5323,11 +5329,13 @@ const renderActivity = () => {
     const query = $('activity-search').value.trim().toLowerCase();
     const isCurrent = y === now.getFullYear() && m === now.getMonth();
 
+    const range = query ? null : activityRange;
     $('month-label').innerHTML = query
         ? 'Search results<small>across all months</small>'
+        : range ? `${escapeHtml(range.label)}<small>${range.start > '0001' ? `${escapeHtml(shortDate(range.start))} – ${escapeHtml(shortDate(range.end))}` : 'Every entry'}${range.all ? ' · all accounts' : ''}</small>`
         : `${escapeHtml(monthName(y, m))}${isCurrent ? '<small>This month</small>' : ''}`;
-    $('month-next').disabled = isCurrent || !!query;
-    $('month-next').style.opacity = isCurrent || query ? '0.35' : '';
+    $('month-next').disabled = (isCurrent && !range) || !!query;
+    $('month-next').style.opacity = (isCurrent && !range) || query ? '0.35' : '';
     $('month-prev').disabled = !!query;
     $('month-prev').style.opacity = query ? '0.35' : '';
 
@@ -5343,10 +5351,10 @@ const renderActivity = () => {
         .concat(chipCats.map((c) => `<button type="button" class="chip" data-filter-category="${escapeHtml(c.id)}" aria-pressed="${activityCategory === c.id}" style="--cat:${catColor(c)}"><span class="chip-dot"></span>${escapeHtml(c.name)}</button>`))
         .join('');
 
-    const scoped = activityAccount === scopeId() ? viewTx() : state.transactions.filter((t) => inAccount(t, activityAccount));
+    const scoped = range && range.all ? state.transactions : activityAccount === scopeId() ? viewTx() : state.transactions.filter((t) => inAccount(t, activityAccount));
     // Unpaid, upcoming, overdue and bank filters look across all months.
     const allMonths = ['unpaid', 'upcoming', 'overdue', 'bank'].includes(activityStatus);
-    const monthOnly = scoped.filter((t) => inMonth(t, y, m));
+    const monthOnly = range ? scoped.filter((t) => t.date >= range.start && t.date <= range.end) : scoped.filter((t) => inMonth(t, y, m));
     const base = query || allMonths ? scoped : monthOnly;
     // The Expenses / Income choice, the category and the search apply to the list and to the chip counts alike,
     // so a chip never says 2 while the list under it is empty.
@@ -5376,7 +5384,7 @@ const renderActivity = () => {
     });
     $('activity-status').innerHTML = [['all', 'All'], ['paid', 'Paid'], ['unpaid', 'Unpaid'], ['upcoming', 'Upcoming'], ['overdue', 'Overdue'], ['bank', 'From bank']]
         .map(([v, label]) => `<button type="button" class="chip" data-activity-status="${v}" aria-pressed="${activityStatus === v}">${label}${v !== 'all' && v !== 'paid' ? ` <span class="chip-count">${counts[v]}</span>` : ''}</button>`).join('');
-    if (allMonths && !query) $('month-label').innerHTML = `${escapeHtml({ unpaid: 'Unpaid', upcoming: 'Upcoming', overdue: 'Overdue', bank: 'From your bank' }[activityStatus])}<small>All months</small>`;
+    if (allMonths && !query && !range) $('month-label').innerHTML = `${escapeHtml({ unpaid: 'Unpaid', upcoming: 'Upcoming', overdue: 'Overdue', bank: 'From your bank' }[activityStatus])}<small>All months</small>`;
     list = sortByNewest(list.filter(matches));
 
     // The Income / Spent / Net cards: what the search found, otherwise this month (also while a status chip
@@ -5389,7 +5397,7 @@ const renderActivity = () => {
     setMoney($('act-net'), inc - out, cur, 11, true);
     $('act-net').className = `amount ${inc - out >= 0 ? 'text-income' : 'text-expense'}`;
 
-    const showCalendar = activityView === 'calendar' && !query;
+    const showCalendar = activityView === 'calendar' && !query && !range;
     renderCalendar(showCalendar ? base.filter((t) => (activityType === 'all' || t.type === activityType) && (activityCategory === 'all' || t.category === activityCategory)) : null, y, m);
     if (showCalendar) {
         if (activityDay && activityDay.slice(0, 7) === `${y}-${pad2(m + 1)}`) list = list.filter((t) => t.date === activityDay);
@@ -5411,6 +5419,7 @@ const renderActivity = () => {
         const emptyText = query ? 'No entries match your search.'
             : showCalendar ? `Nothing logged on ${escapeHtml(relativeDayLabel(activityDay))}.`
             : allMonths ? (activityStatus === 'bank' ? `No ${what} from your bank yet.` : `No ${statusWord} ${what}.`)
+            : range ? `No ${statusWord ? `${statusWord} ` : ''}${what} in ${escapeHtml(range.label.toLowerCase().replace('all time', 'any month'))}.`
             : `No ${statusWord ? `${statusWord} ` : ''}${what} in ${escapeHtml(monthName(y, m, { month: 'long' }))}.`;
         container.innerHTML = `<div class="card"><div class="empty"><span class="empty-icon">${icon('i-search')}</span><span class="empty-title">Nothing here</span><span class="empty-text">${emptyText}</span>${(activityType !== 'all' || activityCategory !== 'all' || activityAccount !== 'all' || activityStatus !== 'all' || query) ? '<button type="button" class="btn btn-secondary btn-sm" data-clear-filters>Clear filters</button>' : ''}</div></div>`;
         return;
@@ -11252,7 +11261,15 @@ const initEvents = () => {
         if (d.tab) { switchTab(d.tab); return; }
         if (d.goto) { switchTab(d.goto); return; }
         if (d.gotoPlan) { goToPlan(d.gotoPlan); return; }
-        if (d.gotoActivity) { goToActivity(d.gotoActivity); return; }
+        if (d.gotoActivity) {
+            // From Insights: open the same period and accounts it shows, not only this month.
+            if (currentTab === 'analytics') {
+                const all = insightsAll();
+                const { start, end } = rangeBounds(analyticsRange);
+                goToActivity(d.gotoActivity, false, { start: analyticsRange === 'all' ? '0000-01-01' : toISODate(start), end: toISODate(end), label: RANGE_LABELS[analyticsRange], all });
+            } else goToActivity(d.gotoActivity);
+            return;
+        }
         if (d.planTab) { planTab = d.planTab; renderPlan(); return; }
         if (d.editTx) { openEditTx(d.editTx); if (d.focus && $(d.focus)) setTimeout(() => { $(d.focus).scrollIntoView({ block: 'center' }); $(d.focus).focus(); }, 380); return; }
         if (d.editGoal) { openEditGoal(d.editGoal); return; }
@@ -11643,11 +11660,13 @@ const initEvents = () => {
     let searchTimer = null;
     $('activity-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(renderActivity, 140); });
     $('month-prev').addEventListener('click', () => {
+        if (activityRange) { activityRange = null; const n = new Date(); activityMonth = { y: n.getFullYear(), m: n.getMonth() }; renderActivity(); return; }
         const d = new Date(activityMonth.y, activityMonth.m - 1, 1);
         activityMonth = { y: d.getFullYear(), m: d.getMonth() };
         renderActivity();
     });
     $('month-next').addEventListener('click', () => {
+        if (activityRange) { activityRange = null; const n = new Date(); activityMonth = { y: n.getFullYear(), m: n.getMonth() }; renderActivity(); return; }
         const d = new Date(activityMonth.y, activityMonth.m + 1, 1);
         if (d > new Date()) return;
         activityMonth = { y: d.getFullYear(), m: d.getMonth() };

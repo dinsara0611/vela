@@ -84,10 +84,17 @@ public class BalanceWidget extends AppWidgetProvider {
     }
 
     /** Puts the falling snow into a widget (or takes it out after December). */
-    static void addSnow(Context c, RemoteViews v) {
+    static void addSnow(Context c, RemoteViews v, int seed) {
         v.removeAllViews(R.id.w_snow);
         if (!snowWanted(c)) return;
         RemoteViews s = new RemoteViews(c.getPackageName(), R.layout.widget_snow);
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            // Each widget gets its own flakes (the same pattern, shifted), so two widgets side by side never match.
+            int k = seed & 0x7FFFFFFF;
+            s.setViewLayoutMargin(R.id.w_snow_far, RemoteViews.MARGIN_TOP, -(k % 70), android.util.TypedValue.COMPLEX_UNIT_DIP);
+            s.setViewLayoutMargin(R.id.w_snow_near, RemoteViews.MARGIN_TOP, -((k / 70) % 100), android.util.TypedValue.COMPLEX_UNIT_DIP);
+            s.setViewLayoutMargin(R.id.w_snow_near, RemoteViews.MARGIN_START, -(20 + (k / 7000) % 60), android.util.TypedValue.COMPLEX_UNIT_DIP);
+        }
         // Start both layers moving at once, so the whole widget has snow from the first moment.
         s.showNext(R.id.w_snow_far);
         s.showNext(R.id.w_snow_near);
@@ -259,7 +266,7 @@ public class BalanceWidget extends AppWidgetProvider {
     private RemoteViews build(Context c, int size) {
         boolean small = size == 1;
         RemoteViews v = new RemoteViews(c.getPackageName(), size == 0 ? shortLayout() : small ? smallLayout() : size == 3 ? tallLayout() : bigLayout());
-        addSnow(c, v);
+        addSnow(c, v, kind().hashCode() * 31 + size);
         String kind = kind();
         boolean hidden = isHidden(c, kind);
         JSONObject d = null;

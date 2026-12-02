@@ -1179,6 +1179,24 @@ export async function run() {
         return ok || `button ${!!btn}, on ${on}, pool ${pool}, one fund ${JSON.stringify(one)}, ${full}, back to split ${JSON.stringify(again)} vs ${JSON.stringify(split)}`;
     });
 
+    await T('Insights "View all" opens Activity on the same period (30 days, 12 months, all time) with the same expenses total; the arrows go back to months', async () => {
+        const res = {};
+        for (const r of ['30', '12m', 'all']) {
+            g('switchTab')('analytics'); await wait(250);
+            (0, eval)(`analyticsRange = '${r}'`); g('renderAnalytics')(); await wait(150);
+            const want = g('sumDisplay')((0, eval)('insightsList').filter((t) => t.type === 'expense'));
+            document.querySelector('[data-goto-activity="expense"]').click(); await wait(350);
+            const shown = (0, eval)('activityRange');
+            const got = Number($('act-spent').textContent.replace(/^[^\d]+/, '').replace(/[^\d.]/g, '')) * (/\dK/.test($('act-spent').textContent) ? 1000 : /\dM/.test($('act-spent').textContent) ? 1e6 : 1);
+            res[r] = { ok: !!shown && $('month-label').textContent.startsWith((0, eval)('RANGE_LABELS')[r]) && Math.abs(got - want) <= Math.max(1, want * 0.01), label: $('month-label').textContent, spent: $('act-spent').textContent, want };
+        }
+        $('month-prev').click(); await wait(150);
+        const back = !(0, eval)('activityRange') && /This month/.test($('month-label').textContent);
+        g('switchTab')('dashboard'); await wait(100);
+        const bad = Object.entries(res).filter(([, v]) => !v.ok);
+        return (!bad.length && back) || `${JSON.stringify(bad)}, back to months ${back}`;
+    });
+
     await T('Delete entry (with confirm)', async () => {
         g('deleteTx')(find('Spotify').id); await confirmOk(); await close('modal-tx');
         return !find('Spotify') || 'still there';
