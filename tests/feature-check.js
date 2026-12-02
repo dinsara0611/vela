@@ -1121,6 +1121,31 @@ export async function run() {
             || `upcoming ${up}, overdue ${od}, unpaid ${un.length}, bank ${bk.length}, paid has old ${pd.includes('Old unpaid')}`;
     });
 
+    await T('Activity filter counts follow Expenses / Income: a waiting income is not counted under Expenses, the empty text says what is missing', async () => {
+        s().transactions.push({ id: 'fc-inc', type: 'income', desc: 'Salary coming', amount: 5000, currency: 'LKR', category: 'Salary', date: iso(addDays(new Date(), 20)), note: '', createdAt: 1, recurringId: null, accountId: 'acc-cash', receipt: null, pending: true });
+        g('switchTab')('activity'); await wait(300);
+        const count = (v) => { const c = document.querySelector(`[data-activity-status="${v}"] .chip-count`); return c ? Number(c.textContent) : NaN; };
+        const titles = () => [...document.querySelectorAll('#activity-entries .tx-title')].map((e) => e.textContent);
+        const mismatches = [];
+        for (const type of ['all', 'expense', 'income']) {
+            (0, eval)(`activityType = '${type}'`);
+            for (const v of ['unpaid', 'upcoming', 'overdue']) {
+                (0, eval)(`activityStatus = '${v}'`); g('renderActivity')(); await wait(80);
+                const shown = titles().length;
+                if (count(v) !== shown) mismatches.push(`${type}/${v}: chip ${count(v)}, list ${shown}`);
+            }
+        }
+        (0, eval)("activityType = 'expense'; activityStatus = 'upcoming'"); g('renderActivity')(); await wait(80);
+        const expUp = titles().includes('Salary coming');
+        const emptyText = (document.querySelector('#activity-entries .empty-text') || {}).textContent || '';
+        (0, eval)("activityType = 'income'"); g('renderActivity')(); await wait(80);
+        const incUp = titles().includes('Salary coming');
+        (0, eval)("activityType = 'all'; activityStatus = 'all'"); g('renderActivity')(); await wait(80);
+        s().transactions = s().transactions.filter((t) => t.id !== 'fc-inc');
+        const textOk = !emptyText || /upcoming expenses/.test(emptyText);
+        return (!mismatches.length && !expUp && incUp && textOk) || `mismatches ${mismatches.join('; ')}, salary under expenses ${expUp}, under income ${incUp}, empty text "${emptyText}"`;
+    });
+
     await T('Delete entry (with confirm)', async () => {
         g('deleteTx')(find('Spotify').id); await confirmOk(); await close('modal-tx');
         return !find('Spotify') || 'still there';

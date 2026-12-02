@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.67.9';
+const APP_VERSION = '4.68.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -5346,7 +5346,13 @@ const renderActivity = () => {
     const scoped = activityAccount === scopeId() ? viewTx() : state.transactions.filter((t) => inAccount(t, activityAccount));
     // Unpaid, upcoming, overdue and bank filters look across all months.
     const allMonths = ['unpaid', 'upcoming', 'overdue', 'bank'].includes(activityStatus);
-    const base = query || allMonths ? scoped : scoped.filter((t) => inMonth(t, y, m));
+    const monthOnly = scoped.filter((t) => inMonth(t, y, m));
+    const base = query || allMonths ? scoped : monthOnly;
+    // The Expenses / Income choice, the category and the search apply to the list and to the chip counts alike,
+    // so a chip never says 2 while the list under it is empty.
+    const matches = (t) => (activityType === 'all' || t.type === activityType)
+        && (activityCategory === 'all' || t.category === activityCategory)
+        && (!query || t.desc.toLowerCase().includes(query) || (t.note && t.note.toLowerCase().includes(query)) || catById(t.category, t.type).name.toLowerCase().includes(query));
     let list = base;
     const today = todayISO();
     const STATUS_TEST = {
@@ -5360,6 +5366,7 @@ const renderActivity = () => {
     // The counts on the filter chips, in one pass over the entries.
     const counts = { unpaid: 0, upcoming: 0, overdue: 0, bank: 0 };
     scoped.forEach((t) => {
+        if (!matches(t)) return;
         if (t.bank) counts.bank++;
         if (t.pending === true) {
             if (t.type !== 'transfer') counts.unpaid++;
@@ -5370,16 +5377,11 @@ const renderActivity = () => {
     $('activity-status').innerHTML = [['all', 'All'], ['paid', 'Paid'], ['unpaid', 'Unpaid'], ['upcoming', 'Upcoming'], ['overdue', 'Overdue'], ['bank', 'From bank']]
         .map(([v, label]) => `<button type="button" class="chip" data-activity-status="${v}" aria-pressed="${activityStatus === v}">${label}${v !== 'all' && v !== 'paid' ? ` <span class="chip-count">${counts[v]}</span>` : ''}</button>`).join('');
     if (allMonths && !query) $('month-label').innerHTML = `${escapeHtml({ unpaid: 'Unpaid', upcoming: 'Upcoming', overdue: 'Overdue', bank: 'From your bank' }[activityStatus])}<small>All months</small>`;
-    if (activityType !== 'all') list = list.filter((t) => t.type === activityType);
-    if (activityCategory !== 'all') list = list.filter((t) => t.category === activityCategory);
-    if (query) {
-        list = list.filter((t) => t.desc.toLowerCase().includes(query)
-            || (t.note && t.note.toLowerCase().includes(query))
-            || catById(t.category, t.type).name.toLowerCase().includes(query));
-    }
-    list = sortByNewest(list);
+    list = sortByNewest(list.filter(matches));
 
-    const summarySrc = (query ? list : base).filter((t) => !isUpcoming(t));
+    // The Income / Spent / Net cards: what the search found, otherwise this month (also while a status chip
+    // looks across all months, so the cards never jump to all-time totals).
+    const summarySrc = (query ? list : monthOnly).filter((t) => !isUpcoming(t));
     const inc = sumDisplay(summarySrc.filter((t) => t.type === 'income'));
     const out = sumDisplay(summarySrc.filter((t) => t.type === 'expense'));
     setMoney($('act-income'), inc, cur, 11);
@@ -5405,7 +5407,12 @@ const renderActivity = () => {
     }
     if (!list.length) {
         const what = activityType === 'all' ? 'entries' : activityType === 'income' ? 'income' : 'expenses';
-        container.innerHTML = `<div class="card"><div class="empty"><span class="empty-icon">${icon('i-search')}</span><span class="empty-title">Nothing here</span><span class="empty-text">${query ? 'No entries match your search.' : showCalendar ? `Nothing logged on ${escapeHtml(relativeDayLabel(activityDay))}.` : `No ${what} in ${escapeHtml(monthName(y, m, { month: 'long' }))}.`}</span>${(activityType !== 'all' || activityCategory !== 'all' || activityAccount !== 'all' || query) ? '<button type="button" class="btn btn-secondary btn-sm" data-clear-filters>Clear filters</button>' : ''}</div></div>`;
+        const statusWord = { paid: 'paid', unpaid: 'unpaid', upcoming: 'upcoming', overdue: 'overdue', bank: 'bank' }[activityStatus];
+        const emptyText = query ? 'No entries match your search.'
+            : showCalendar ? `Nothing logged on ${escapeHtml(relativeDayLabel(activityDay))}.`
+            : allMonths ? (activityStatus === 'bank' ? `No ${what} from your bank yet.` : `No ${statusWord} ${what}.`)
+            : `No ${statusWord ? `${statusWord} ` : ''}${what} in ${escapeHtml(monthName(y, m, { month: 'long' }))}.`;
+        container.innerHTML = `<div class="card"><div class="empty"><span class="empty-icon">${icon('i-search')}</span><span class="empty-title">Nothing here</span><span class="empty-text">${emptyText}</span>${(activityType !== 'all' || activityCategory !== 'all' || activityAccount !== 'all' || activityStatus !== 'all' || query) ? '<button type="button" class="btn btn-secondary btn-sm" data-clear-filters>Clear filters</button>' : ''}</div></div>`;
         return;
     }
 
@@ -11447,6 +11454,7 @@ const initEvents = () => {
             activityType = 'all';
             activityCategory = 'all';
             activityAccount = 'all';
+            activityStatus = 'all';
             $('activity-search').value = '';
             renderActivity();
             return;
