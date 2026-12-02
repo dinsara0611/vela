@@ -1146,6 +1146,39 @@ export async function run() {
         return (!mismatches.length && !expUp && incUp && textOk) || `mismatches ${mismatches.join('; ')}, salary under expenses ${expUp}, under income ${incUp}, empty text "${emptyText}"`;
     });
 
+    await T('Allocate: the small All button on a fund puts the whole amount in that fund; tapping it again brings back the split', async () => {
+        const st = s();
+        const cur = g('dcur')();
+        const keep = { secs: JSON.stringify(st.config.sections || []), moves: JSON.stringify(st.config.sectionMoves || []) };
+        st.config.sections = [
+            { id: 'ca-a', name: 'Fund A', mode: 'manual', value: 0, currency: cur, color: 'pink', icon: 'i-wallet' },
+            { id: 'ca-b', name: 'Fund B', mode: 'manual', value: 0, currency: cur, color: 'green', icon: 'i-wallet' },
+            { id: 'ca-c', name: 'Fund C', mode: 'rest', value: 0, currency: cur, color: 'blue', icon: 'i-wallet' }];
+        st.config.sectionMoves = [{ id: 'ca-m1', to: 'ca-a', amount: 300, currency: cur, date: iso(new Date()) }, { id: 'ca-m2', to: 'ca-b', amount: 200, currency: cur, date: iso(new Date()) }];
+        st.transactions.push({ id: 'ca-inc', type: 'income', desc: 'Pay', amount: 1000, currency: cur, category: 'Salary', date: iso(new Date()), note: '', createdAt: 1, recurringId: null, accountId: g('viewId')() === 'all' ? (st.accounts[0] || {}).id : g('viewId')(), receipt: null });
+        g('saveState')();
+        g('openDivide')('ca-inc'); await wait(400);
+        const vals = () => Object.fromEntries([...document.querySelectorAll('[data-sec-alloc]')].map((el) => [el.dataset.secAlloc, Number(el.value || 0)]));
+        const pool = g('divideNumbers')().pool;
+        const split = vals();
+        const btn = document.querySelector('[data-sec-all="ca-b"]');
+        if (btn) btn.click();
+        await wait(150);
+        const one = vals();
+        const on = btn && document.querySelector('[data-sec-all="ca-b"]').getAttribute('aria-pressed') === 'true';
+        const full = $('divide-left').textContent;
+        if (btn) document.querySelector('[data-sec-all="ca-b"]').click();
+        await wait(150);
+        const again = vals();
+        g('closeSheet')('modal-divide'); await wait(200);
+        const t = s();
+        t.config.sections = JSON.parse(keep.secs); t.config.sectionMoves = JSON.parse(keep.moves);
+        t.transactions = t.transactions.filter((x) => x.id !== 'ca-inc');
+        g('saveState')();
+        const ok = !!btn && on && one['ca-b'] === pool && one['ca-a'] === 0 && one['ca-c'] === 0 && /Fully allocated/.test(full) && JSON.stringify(again) === JSON.stringify(split);
+        return ok || `button ${!!btn}, on ${on}, pool ${pool}, one fund ${JSON.stringify(one)}, ${full}, back to split ${JSON.stringify(again)} vs ${JSON.stringify(split)}`;
+    });
+
     await T('Delete entry (with confirm)', async () => {
         g('deleteTx')(find('Spotify').id); await confirmOk(); await close('modal-tx');
         return !find('Spotify') || 'still there';

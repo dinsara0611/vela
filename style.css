@@ -5750,3 +5750,11 @@ html.is-december:not(.no-snow) .hero-amount.is-masked::after { animation-delay: 
 @media (prefers-reduced-motion: reduce) {
     html.is-december .hero .hero-amount, html.is-december .hero .hero-amount::before, html.is-december .hero .hero-amount::after { animation: none !important; }
 }
+
+/* Allocate: a small "All" button on each fund puts the whole amount in that one fund. */
+.sec-all-btn {
+    flex: none; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border);
+    background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer;
+}
+.sec-all-btn[aria-pressed="true"] { background: var(--primary-grad); border-color: transparent; color: #fff; }
+.sec-all-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

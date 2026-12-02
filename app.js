@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.68.0';
+const APP_VERSION = '4.68.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -8455,9 +8455,12 @@ const renderDivide = () => {
         <div class="sec-line">${secBadge(x, ' is-mini')}<span class="sec-line-name"><span>${escapeHtml(x.name)}</span><span class="text-expense">deficit ${escapeHtml(formatCurrency(-n.after[x.id], cur))}</span></span><span class="amount">+${escapeHtml(formatCurrency(f.amount, cur))}</span></div>`; }).join('')}` : '';
     $('divide-split').innerHTML = `<div class="section-head"><h2>${n.fills.length ? 'Allocate the rest' : 'Allocation'}</h2><span class="card-sub">${escapeHtml(formatCurrency(n.pool, cur))}</span></div>${divFunds().map((x) => `
         <div class="sec-line">${secBadge(x, ' is-mini')}<span class="sec-line-name"><span>${escapeHtml(x.name)}</span><span>${escapeHtml(secPlanLabel(x))}</span></span>
+            <button type="button" class="sec-all-btn" data-sec-all="${escapeHtml(x.id)}" aria-pressed="${divideAllIn(x.id, n.pool)}" aria-label="Put all ${escapeHtml(formatCurrency(n.pool, cur))} in ${escapeHtml(x.name)}">All</button>
             <input type="text" inputmode="decimal" class="input sec-amount" data-sec-alloc="${escapeHtml(x.id)}" value="${job.alloc[x.id] ? round2(job.alloc[x.id]) : ''}" placeholder="0" aria-label="Amount for ${escapeHtml(x.name)}"></div>`).join('')}`;
     updateDivideLeft();
 };
+// True when the whole amount goes to this one fund (its "All" button is then on).
+const divideAllIn = (id, pool) => !!divideJob && pool > 0 && Object.entries(divideJob.alloc || {}).every(([k, v]) => (k === id ? Math.abs((v || 0) - pool) < 0.005 : !(v > 0)));
 const updateDivideLeft = () => {
     const job = divideJob;
     if (!job) return;
@@ -11722,6 +11725,16 @@ const initEvents = () => {
         if (a && divideJob) { divideJob.alloc[a] = Math.max(0, toNumber(e.target.value, 0)); updateDivideLeft(); }
     });
     $('divide-keep').addEventListener('click', () => { divideKeepRest = !divideKeepRest; updateDivideLeft(); });
+    // "All" on a fund: the whole amount goes to that one fund. Tap it again for the plan's split.
+    $('modal-divide').addEventListener('click', (e) => {
+        const b = e.target.closest && e.target.closest('[data-sec-all]');
+        if (!b || !divideJob) return;
+        const pool = divideNumbers().pool;
+        const id = b.dataset.secAll;
+        if (divideAllIn(id, pool)) divideJob.alloc = planSplit(pool).split;
+        else { divideJob.alloc = {}; divFunds().forEach((x) => { divideJob.alloc[x.id] = x.id === id ? pool : 0; }); }
+        renderDivide();
+    });
     $('divide-custom').addEventListener('input', () => { if (!divideJob) return; divideJob.base = Math.min(divideJob.total, Math.max(0, toNumber($('divide-custom').value, 0))); divideJob.alloc = planSplit(divideNumbers().pool).split; const keep = $('divide-custom').value; renderDivide(); $('divide-custom').value = keep; });
     $('modal-divide').addEventListener('change', (e) => {
         const c = e.target.dataset.secCarry;
