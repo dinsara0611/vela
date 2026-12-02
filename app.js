@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.68.2';
+const APP_VERSION = '4.68.3';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1731,7 +1731,7 @@ const runWidgetAction = (what) => {
     if (what === 'add-expense') openAddTx('expense');
     else if (what === 'add-income') openAddTx('income');
     else if (what === 'add-transfer') openTransfer();
-    else if (what === 'activity') goToActivity('all');
+    else if (what === 'activity') openAllEntries();
     else if (what === 'budget' || what === 'bills' || what === 'goals') goToPlan(what === 'budget' ? 'budgets' : what);
     else switchTab('dashboard');
 };
@@ -1768,6 +1768,12 @@ const goToActivity = (type, keepAccount = false, range = null) => {
     activityMonth = { y: now.getFullYear(), m: now.getMonth() };
     if (currentTab === 'activity') renderActivity();
     else switchTab('activity');
+};
+// Home's Recent "View all" (and the Recent widget): every entry, newest first, in the same accounts Recent shows.
+const openAllEntries = () => {
+    let all = viewId() === 'all';
+    try { if (localStorage.getItem('VELA_RECENT_ALL') === '1' && state.accounts.length > 1) all = true; } catch (e) { /* storage blocked */ }
+    goToActivity('all', false, { start: '0000-01-01', end: toISODate(new Date()), label: 'All time', all });
 };
 
 /* =========================================================================
@@ -11259,6 +11265,7 @@ const initEvents = () => {
         if (d.smsFee) { const [sid, pick] = d.smsFee.split(':'); smsFeePick[sid] = pick; renderSmsSheet(); return; }
         if (d.pinKey) { onPinKey(d.pinKey); return; }
         if (d.tab) { switchTab(d.tab); return; }
+        if (d.recentViewAll !== undefined) { openAllEntries(); return; }
         if (d.goto) { switchTab(d.goto); return; }
         if (d.gotoPlan) { goToPlan(d.gotoPlan); return; }
         if (d.gotoActivity) {

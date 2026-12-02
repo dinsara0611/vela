@@ -1197,6 +1197,24 @@ export async function run() {
         return (!bad.length && back) || `${JSON.stringify(bad)}, back to months ${back}`;
     });
 
+    await T('Home Recent "View all" opens every entry (all time, same accounts as Recent), not only this month', async () => {
+        const res = {};
+        for (const all of ['0', '1']) {
+            try { localStorage.setItem('VELA_RECENT_ALL', all); } catch (e) { /* */ }
+            g('switchTab')('dashboard'); await wait(250);
+            const ids = [...document.querySelectorAll('#recent-list [data-edit-tx]')].map((b) => b.dataset.editTx);
+            document.querySelector('[data-recent-view-all]').click(); await wait(400);
+            const shown = new Set([...document.querySelectorAll('#activity-list [data-edit-tx]')].map((b) => b.dataset.editTx));
+            const missing = ids.filter((id) => !shown.has(id));
+            const r = (0, eval)('activityRange');
+            res[all] = { ok: ids.length > 0 && !missing.length && !!r && r.start === '0000-01-01', ids: ids.length, missing: missing.length, label: $('month-label').textContent };
+        }
+        try { localStorage.removeItem('VELA_RECENT_ALL'); } catch (e) { /* */ }
+        g('switchTab')('dashboard'); await wait(100);
+        const bad = Object.entries(res).filter(([, v]) => !v.ok);
+        return !bad.length || JSON.stringify(bad);
+    });
+
     await T('Delete entry (with confirm)', async () => {
         g('deleteTx')(find('Spotify').id); await confirmOk(); await close('modal-tx');
         return !find('Spotify') || 'still there';
