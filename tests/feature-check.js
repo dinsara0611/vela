@@ -190,6 +190,12 @@ export async function run() {
             { type: 'expense', kind: 'online', amount: 12.99, currency: 'USD', last4: '4321' }],
         ['ATM withdrawal', 'ATM Cash Withdrawal LKR 10,000.00 from A/C ...1234 at COMBANK ATM KOLLUPITIYA on 16/11/2026 11:02',
             { type: 'atm', kind: 'atm', amount: 10000, desc: 'ATM withdrawal' }],
+        ['HNB card issue charge (not cash out)', 'LKR 750.00 debited to Ac No:50002XXXXX66 on 02/12/26 18:31:06 Reason:ATM Card Issue Chgs Bal:LKR 1,230.22 Protect from scams *DO NOT SHARE ACCOUNT DETAILS /OTP* Hotline 0112462462',
+            { type: 'expense', kind: 'fee', amount: 750, date: '2026-12-02', time: '18:31' }, 'HNB', new Date(2026, 11, 2, 18, 31).getTime()],
+        ['HNB SMS alert charge', 'A Transaction for LKR 25.00 has been debit ed to Ac No:50002XXXXX66 on 22/11/26 07:28:49 . Remarks :Finacle Alert Charges.Bal: LKR 1,976.67',
+            { type: 'expense', kind: 'fee', amount: 25, date: '2026-11-22' }, 'HNB', new Date(2026, 10, 22, 7, 56).getTime()],
+        ['HNB interest', 'LKR 3.55 credited to Ac No:50002XXXXX66 on 29/11/26 21:04:30 Reason:50002XXXXX66:Int.Pd:25-10-2026 to 29-11-2026 Bal:LKR 1,980.22 Protect from scams *DO NOT SHARE ACCOUNT DETAILS /OTP* Hotline 0112462462',
+            { type: 'income', kind: 'interest', amount: 3.55, date: '2026-11-29', category: 'Investment' }, 'HNB', new Date(2026, 10, 30, 4, 58).getTime()],
         ['transfer out', 'CEFT transfer of LKR 25,000.00 to NIMAL PERERA from A/C ...1234 successful on 16/11/2026. Ref 778899',
             { type: 'expense', kind: 'transfer_out', amount: 25000, desc: 'Nimal Perera', ref: '778899' }],
         ['transfer in', 'Fund transfer LKR 20,000.00 received from KAMAL SILVA via CEFT to A/C ...1234 on 16/11/2026 Ref:FT123456',
@@ -291,8 +297,8 @@ export async function run() {
 
     await T('SMS accuracy: transaction formats read correctly', () => {
         const bad = [];
-        smsCases.forEach(([name, body, want, address]) => {
-            const r = P(body, address || 'COMBANK');
+        smsCases.forEach(([name, body, want, address, at]) => {
+            const r = P(body, address || 'COMBANK', at ? { date: at } : {});
             if (!r) { bad.push(`${name}: not read (${g('smsLastReason')})`); return; }
             Object.entries(want).forEach(([k, v]) => { if (r[k] !== v) bad.push(`${name}: ${k} = ${JSON.stringify(r[k])}, want ${JSON.stringify(v)}`); });
         });

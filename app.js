@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.68.3';
+const APP_VERSION = '4.68.4';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2752,7 +2752,8 @@ const smsKindOf = (t) => {
     const cr = t.search(/\b(credited|credit (for|of)|(transfer|ceft|slips|fund|funds|inward|direct|online|ib) credit|credit (rs|lkr|usd|inr)\b)/);
     const dr = t.search(/\b(debited|debit (for|of)|deducted|charged|withdrawn|(transfer|ceft|slips|fund|funds|outward|direct|online|ib) debit|debit (rs|lkr|usd|inr)\b)/);
     const dir = cr >= 0 && (dr < 0 || cr < dr) ? 'in' : dr >= 0 ? 'out' : null;
-    if (/\b((service|annual|sms|alert|ledger|maintenance|card|stamp|commission|bank|atm)[ -]?(fee|fees|charge|charges)|charges? (of|debited|levied)|fee (of|debited))\b/.test(t)) return SMS_KIND.fee;
+    // "Reason:ATM Card Issue Chgs" (HNB) is the fee for a new card, not cash taken out: fees come before the ATM check.
+    if (/\b((service|annual|sms|alert|ledger|maintenance|card|stamp|commission|bank|atm|issue|issuance|renewal|replacement|joining|handling|processing|penalty|late)[ -]?(fee|fees|charge|charges|chg|chgs|chrg|chrgs)|charges? (of|debited|levied)|fee (of|debited))\b|\b(chgs|chrgs)\b/.test(t)) return SMS_KIND.fee;
     if (dir !== 'out' && /\b(int\.? ?pd|interest (paid|credited|credit|payment))\b/.test(t)) return SMS_KIND.interest;
     if (dir !== 'out' && /\bsalary\b/.test(t)) return SMS_KIND.salary;
     if (dir !== 'out' && /\b(cash deposit|deposited|deposit (of|to|at|in)|cdm)\b/.test(t)) return SMS_KIND.deposit;
@@ -2772,6 +2773,18 @@ const smsKindOf = (t) => {
     if (dir === 'in') return SMS_KIND.credit;
     return null;
 };
+// Cards read before 4.68.4 took a bank fee that mentions an ATM ("ATM Card Issue Chgs") for cash taken out.
+// The kept text (numbers hidden) still says what it was, so such a waiting card becomes a bank charge.
+(() => {
+    let changed = false;
+    smsQueue.forEach((i) => {
+        if (i.type !== 'atm' || !i.masked || smsKindOf(smsNorm(i.masked)) !== SMS_KIND.fee) return;
+        Object.assign(i, { type: 'expense', kind: 'fee', kindLabel: SMS_KIND.fee.label, desc: `${i.bank} charges`, category: 'Other' });
+        delete i.feeKind; delete i.feeWhere; delete i.feeInSms;
+        changed = true;
+    });
+    if (changed) saveSmsQueue();
+})();
 const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
 const titleCase = (s) => s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
 
