@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.68.4">
+    <link rel="stylesheet" href="style.css?v=4.68.5">
 </head>
 <body data-view="dashboard">
 
@@ -1912,10 +1912,14 @@
                         <span class="field-hint" id="account-fee-hint"></span>
                     </div>
                     <div class="duo" id="account-bankfees">
+                        <div class="field"><label class="field-label" for="account-atm-own-fee">Own bank's ATM (Rs)</label><input type="text" id="account-atm-own-fee" class="input" inputmode="decimal" autocomplete="off"></div>
                         <div class="field"><label class="field-label" for="account-atm-fee">Other bank's ATM (Rs)</label><input type="text" id="account-atm-fee" class="input" inputmode="decimal" autocomplete="off"></div>
-                        <div class="field"><label class="field-label" for="account-ceft-fee">Transfer to other bank (Rs)</label><input type="text" id="account-ceft-fee" class="input" inputmode="decimal" autocomplete="off"></div>
                     </div>
-                    <span class="field-hint" id="account-bankfees-hint">Automatic: Rs. 30 at another bank's ATM (LankaPay) and Rs. 25 for an online transfer to another bank, the usual charges. Your own bank's ATM is free. Leave them empty; when your bank's SMS shows a fee, Vela uses that.</span>
+                    <div class="duo">
+                        <div class="field"><label class="field-label" for="account-ceft-fee">Transfer to other bank (Rs)</label><input type="text" id="account-ceft-fee" class="input" inputmode="decimal" autocomplete="off"></div>
+                        <div class="field"><label class="field-label" for="account-interest-tax">Tax on interest (%)</label><input type="text" id="account-interest-tax" class="input" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+                    </div>
+                    <span class="field-hint" id="account-bankfees-hint">Automatic: your own bank's ATM is free (Commercial Bank: Rs. 5), Rs. 30 at another bank's ATM (LankaPay) and Rs. 25 for an online transfer to another bank. Tax on interest: 10% if your bank takes advance income tax (AIT), empty if you gave it a self-declaration. When your bank's SMS shows the amount, Vela uses that.</span>
                     <div class="field">
                         <label class="field-label" for="account-balance-date">Balance correct on</label>
                         <input type="date" id="account-balance-date" class="input">
@@ -2103,7 +2107,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.68.4"></script>
+    <script src="app.js?v=4.68.5"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

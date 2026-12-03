@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.68.4';
+const APP_VERSION = '4.68.5';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -846,6 +846,8 @@ const normalizeAccount = (a) => {
         ...(cleanTime(a.balanceTime) ? { balanceTime: cleanTime(a.balanceTime) } : {}),
         ...(Number.isFinite(Number(a.atmFee)) && a.atmFee !== null && a.atmFee !== '' ? { atmFee: round2(Math.max(0, Number(a.atmFee))) } : {}),
         ...(Number.isFinite(Number(a.ceftFee)) && a.ceftFee !== null && a.ceftFee !== '' ? { ceftFee: round2(Math.max(0, Number(a.ceftFee))) } : {}),
+        ...(Number.isFinite(Number(a.atmOwnFee)) && a.atmOwnFee !== null && a.atmOwnFee !== '' ? { atmOwnFee: round2(Math.max(0, Number(a.atmOwnFee))) } : {}),
+        ...(Number.isFinite(Number(a.interestTax)) && a.interestTax !== null && a.interestTax !== '' ? { interestTax: round2(Math.min(30, Math.max(0, Number(a.interestTax)))) } : {}),
         ...(Number.isFinite(Number(a.fxFee)) && a.fxFee !== null && a.fxFee !== '' ? { fxFee: round2(Number(a.fxFee)) } : {})
     };
 };
@@ -2718,6 +2720,7 @@ const SMS_KIND = {
     refund: { kind: 'refund', dir: 'in', label: 'Refund' },
     card_payment: { kind: 'card_payment', dir: 'card', label: 'Card payment' },
     fee: { kind: 'fee', dir: 'out', label: 'Bank charge' },
+    tax: { kind: 'tax', dir: 'out', label: 'Tax on interest' },
     interest: { kind: 'interest', dir: 'in', label: 'Interest' },
     salary: { kind: 'salary', dir: 'in', label: 'Salary' },
     deposit: { kind: 'deposit', dir: 'in', label: 'Deposit' },
@@ -2752,6 +2755,8 @@ const smsKindOf = (t) => {
     const cr = t.search(/\b(credited|credit (for|of)|(transfer|ceft|slips|fund|funds|inward|direct|online|ib) credit|credit (rs|lkr|usd|inr)\b)/);
     const dr = t.search(/\b(debited|debit (for|of)|deducted|charged|withdrawn|(transfer|ceft|slips|fund|funds|outward|direct|online|ib) debit|debit (rs|lkr|usd|inr)\b)/);
     const dir = cr >= 0 && (dr < 0 || cr < dr) ? 'in' : dr >= 0 ? 'out' : null;
+    // Advance income tax (AIT, 10% since April 2025) or withholding tax the bank takes from interest.
+    if (dir !== 'in' && /\b(ait|wht|advance income tax|adv\.? ?inc(ome)?\.? ?tax|with ?holding tax|w\/h ?tax|tax on interest)\b/.test(t)) return SMS_KIND.tax;
     // "Reason:ATM Card Issue Chgs" (HNB) is the fee for a new card, not cash taken out: fees come before the ATM check.
     if (/\b((service|annual|sms|alert|ledger|maintenance|card|stamp|commission|bank|atm|issue|issuance|renewal|replacement|joining|handling|processing|penalty|late)[ -]?(fee|fees|charge|charges|chg|chgs|chrg|chrgs)|charges? (of|debited|levied)|fee (of|debited))\b|\b(chgs|chrgs)\b/.test(t)) return SMS_KIND.fee;
     if (dir !== 'out' && /\b(int\.? ?pd|interest (paid|credited|credit|payment))\b/.test(t)) return SMS_KIND.interest;
@@ -2773,7 +2778,7 @@ const smsKindOf = (t) => {
     if (dir === 'in') return SMS_KIND.credit;
     return null;
 };
-// Cards read before 4.68.4 took a bank fee that mentions an ATM ("ATM Card Issue Chgs") for cash taken out.
+// Cards read before 4.68.5 took a bank fee that mentions an ATM ("ATM Card Issue Chgs") for cash taken out.
 // The kept text (numbers hidden) still says what it was, so such a waiting card becomes a bank charge.
 (() => {
     let changed = false;
@@ -3726,6 +3731,7 @@ const parseBankSms = (msg) => {
     const type = { in: 'income', out: 'expense', move: 'atm', rev: 'reversal', card: 'cardpay' }[kind.dir];
     const desc = kind.kind === 'atm' ? 'ATM withdrawal'
         : kind.kind === 'fee' ? `${bankName} charges`
+        : kind.kind === 'tax' ? `${bankName} tax on interest`
         : kind.kind === 'card_payment' ? 'Card payment'
         : kind.kind === 'interest' ? `${bankName} interest`
         : kind.kind === 'refund' ? `Refund${merchant ? `: ${merchant}` : ''}`
@@ -3735,7 +3741,7 @@ const parseBankSms = (msg) => {
         : merchant || (kind.kind === 'salary' ? 'Salary' : `${bankName} ${kind.label.toLowerCase()}`);
     let category = type === 'income'
         ? (kind.kind === 'salary' || /\bsalary\b/i.test(body) ? 'Salary' : kind.kind === 'interest' ? 'Investment' : 'OtherIncome')
-        : kind.kind === 'fee' ? 'Other' : subName && expenseCatExists('Subscriptions') ? 'Subscriptions' : (brandCategory(brand) || guessCategory(merchant) || (kind.kind === 'bill' ? 'Utilities' : 'Other'));
+        : kind.kind === 'fee' || kind.kind === 'tax' ? 'Other' : subName && expenseCatExists('Subscriptions') ? 'Subscriptions' : (brandCategory(brand) || guessCategory(merchant) || (kind.kind === 'bill' ? 'Utilities' : 'Other'));
     const catType = type === 'income' ? 'income' : 'expense';
     if (!state.categories.some((c) => c.id === category && c.type === catType)) category = FALLBACK_CATEGORY[catType];
     const dedupe = ref ? `ref:${bankName}:${ref.toUpperCase()}` : `sig:${bankName}:${kind.dir}:${amt.cur}:${amt.value}:${when.date}:${when.time || ''}:${last4 || ''}`;
@@ -3749,6 +3755,13 @@ const parseBankSms = (msg) => {
         shape: hashToInt(body.toLowerCase().replace(/\d+/g, '#')), // the wording without its numbers
         arrivedAt: Number(msg.date) || Date.now(), fromMessage: when.fromMessage || !shared,
         ...smsFeeFacts(type, kind.kind, t, body, bankName),
+        // "Interest LKR 3.03 credited ... AIT LKR 0.30": the tax written next to the interest.
+        ...(() => {
+            if (kind.kind !== 'interest') return {};
+            const m = t.match(/\b(?:ait|wht|advance income tax|with ?holding tax|tax)\b\s*(?:of|:|-|deducted|debited)?\s*(?:rs\.?|lkr)\s*([\d,]+(?:\.\d{1,2})?)/);
+            const v = m ? round2(toNumber(m[1].replace(/,/g, ''), 0)) : 0;
+            return v > 0 && v < amt.value ? { taxInSms: v } : {};
+        })(),
         ...(smsBillRef(type, kind.kind, t, body) ? { billRef: smsBillRef(type, kind.kind, t, body) } : {}),
         ...(last4 && smsBillRef(type, kind.kind, t, body) && smsBillRef(type, kind.kind, t, body).replace(/\D/g, '').endsWith(last4) ? { last4: null } : {}),
         refKeys: [...new Set((body.match(/\d[\d -]{4,18}\d/g) || []).map((n) => refDigits(n)).filter((n) => n.length >= 6 && n.length <= 16).map((n) => hashToInt(n)))].slice(0, 8)
@@ -3761,6 +3774,11 @@ const parseBankSms = (msg) => {
 //   Visa/Mastercard); online CEFT transfer to another bank: at most Rs. 25 (Central Bank cap, March 2025); same bank: free.
 const ATM_FEE_TYPICAL = 30;
 const CEFT_FEE_TYPICAL = 25;
+// Some banks charge at their own ATMs too (Commercial Bank: Rs. 5 a withdrawal, its published tariff).
+const ATM_OWN_FEE_BY_BANK = { 'Commercial Bank': 5 };
+// Banks take 10% advance income tax (AIT) from interest since 1 April 2025, unless you gave the bank a
+// self-declaration (income under Rs. 1.8 million). So each account says whether its bank takes it.
+const INTEREST_TAX_TYPICAL = 10;
 const smsFeeFacts = (type, kind, t, body, bankName) => {
     if (!(type === 'atm' || kind === 'transfer_out')) return {};
     const m = t.match(/\b(?:charges?|fee|commission|service charge)\s*(?:of|:|-|is)?\s*(?:rs\.?|lkr)\s*([\d,]+(?:\.\d{1,2})?)/) || t.match(/(?:rs\.?|lkr)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:as\s+)?(?:charges?|fee)\b/);
@@ -3781,14 +3799,37 @@ const smsFeeFacts = (type, kind, t, body, bankName) => {
 const smsFeePick = {};
 const feeChoice = (i) => smsFeePick[i.id] || i.feeWhere || (i.feeKind === 'transfer' ? 'other' : 'own');
 const accountFee = (acc, kind) => {
+    if (kind === 'atmOwn') {
+        if (acc && typeof acc.atmOwnFee === 'number' && acc.atmOwnFee >= 0) return acc.atmOwnFee;
+        return (acc && ATM_OWN_FEE_BY_BANK[accountBankName(acc)]) || 0;
+    }
     const v = acc && (kind === 'atm' ? acc.atmFee : acc.ceftFee);
     return typeof v === 'number' && v >= 0 ? v : kind === 'atm' ? ATM_FEE_TYPICAL : CEFT_FEE_TYPICAL;
 };
 const smsFeeFor = (i, acc) => {
     if (!i || !i.feeKind) return null;
     if (i.feeInSms > 0) return { amount: i.feeInSms, exact: true };
-    if (feeChoice(i) !== 'other') return { amount: 0, exact: false };
+    if (feeChoice(i) !== 'other') return { amount: i.feeKind === 'atm' ? accountFee(acc, 'atmOwn') : 0, exact: false, own: true };
     return { amount: accountFee(acc, i.feeKind), exact: false };
+};
+// Tax taken from interest: written in the SMS, or what you picked on the card (remembered for the account).
+const smsTaxPick = {};
+const taxRateFor = (i, acc) => (smsTaxPick[i.id] !== undefined ? smsTaxPick[i.id] : acc && typeof acc.interestTax === 'number' ? acc.interestTax : 0);
+const addInterestTax = (i, acc, forId) => {
+    if (!(i.type === 'income' && i.kind === 'interest') || !acc) return null;
+    const rate = taxRateFor(i, acc);
+    if (smsTaxPick[i.id] !== undefined && acc.interestTax !== rate) { acc.interestTax = rate; queueSync('account', acc.id, 'upsert', false); }
+    const exact = i.taxInSms > 0;
+    const amount = exact ? i.taxInSms : round2(i.amount * rate / 100);
+    if (!(amount > 0)) return null;
+    // The tax SMS already came in: don't add it twice.
+    if (state.transactions.some((t) => t.type === 'expense' && t.accountId === acc.id && t.bank && t.bank.kind === 'tax' && Math.abs(daysBetween(parseDate(t.date), parseDate(i.date))) <= 3 && Math.abs(t.amount - amount) < 0.01)) return null;
+    const rec = quickSaveTx({ type: 'expense', desc: `${i.bank} tax on interest`, amount, currency: acc.currency, category: 'Other', date: i.date, time: i.time, accountId: acc.id,
+        note: exact ? 'Advance income tax taken from interest (in the bank SMS)' : `Advance income tax (${rate}%) taken from interest. Estimated: your bank's SMS didn't show it; edit if the bank took a different amount.` });
+    rec.feeFor = forId;
+    rec.feeKind = 'tax';
+    if (!exact) rec.feeEstimated = true;
+    return rec;
 };
 // Adds the charge as its own expense (so it shows as a bank charge, not inside the cash or the transfer).
 const addBankFee = (i, acc, forId) => {
@@ -3797,22 +3838,24 @@ const addBankFee = (i, acc, forId) => {
     // A charge SMS for it already came in: don't add it twice.
     const dup = state.transactions.find((t) => t.type === 'expense' && t.accountId === acc.id && t.bank && t.bank.kind === 'fee' && Math.abs(daysBetween(parseDate(t.date), parseDate(i.date))) <= 2 && Math.abs(t.amount - f.amount) < 0.01);
     if (dup) return null;
-    const what = i.feeKind === 'atm' ? 'cash from another bank\'s ATM' : 'transfer to another bank';
+    const what = i.feeKind === 'atm' ? (f.own ? 'cash from your own bank\'s ATM' : 'cash from another bank\'s ATM') : 'transfer to another bank';
     const rec = quickSaveTx({ type: 'expense', desc: `${i.bank} charges`, amount: f.amount, currency: acc.currency, category: 'Other', date: i.date, time: i.time, accountId: acc.id,
         note: f.exact ? `Charge for ${what} (in the bank SMS)` : `Estimated charge for ${what}. Your bank's SMS didn't show it; edit if your bank charged differently.` });
     rec.feeFor = forId;
+    rec.feeKind = i.feeKind;
     if (!f.exact) rec.feeEstimated = true;
     return rec;
 };
 // A charge SMS that arrives later replaces Vela's estimate instead of being added again.
 const replaceEstimatedFee = (i, accountId) => {
-    if (!(i.kind === 'fee' && i.type === 'expense')) return null;
-    const est = state.transactions.find((t) => t.feeEstimated && t.accountId === accountId && Math.abs(daysBetween(parseDate(t.date), parseDate(i.date))) <= 3);
+    if (!((i.kind === 'fee' || i.kind === 'tax') && i.type === 'expense')) return null;
+    // A tax SMS replaces only an estimated tax, a charge SMS only an estimated charge.
+    const est = state.transactions.find((t) => t.feeEstimated && t.accountId === accountId && (t.feeKind === 'tax') === (i.kind === 'tax') && Math.abs(daysBetween(parseDate(t.date), parseDate(i.date))) <= 3);
     if (!est) return null;
     est.amount = i.amount;
     est.currency = i.currency;
     delete est.feeEstimated;
-    est.note = 'Bank charge (from the bank SMS)';
+    est.note = i.kind === 'tax' ? 'Advance income tax taken from interest (from the bank SMS)' : 'Bank charge (from the bank SMS)';
     est.bank = bankMeta(i);
     queueSync('transaction', est.id, 'upsert');
     saveState();
@@ -4087,7 +4130,16 @@ const smsCardHtml = (i) => {
             const fee = accountFee(acc, i.feeKind);
             const own = i.feeKind === 'atm' ? 'My bank\'s ATM' : 'Same bank';
             const other = i.feeKind === 'atm' ? 'Another bank\'s ATM' : 'Another bank';
-            return [['Bank charge', `<span class="fee-pick" role="group" aria-label="Bank charge"><button type="button" class="chip-btn" data-sms-fee="${escapeHtml(i.id)}:own" aria-pressed="${ch === 'own'}">${own} · free</button><button type="button" class="chip-btn" data-sms-fee="${escapeHtml(i.id)}:other" aria-pressed="${ch === 'other'}">${other} · ${escapeHtml(formatCurrency(fee, acc ? acc.currency : i.currency))}</button></span>`]];
+            const ownFee = i.feeKind === 'atm' ? accountFee(acc, 'atmOwn') : 0;
+            return [['Bank charge', `<span class="fee-pick" role="group" aria-label="Bank charge"><button type="button" class="chip-btn" data-sms-fee="${escapeHtml(i.id)}:own" aria-pressed="${ch === 'own'}">${own} · ${ownFee > 0 ? escapeHtml(formatCurrency(ownFee, acc ? acc.currency : i.currency)) : 'free'}</button><button type="button" class="chip-btn" data-sms-fee="${escapeHtml(i.id)}:other" aria-pressed="${ch === 'other'}">${other} · ${escapeHtml(formatCurrency(fee, acc ? acc.currency : i.currency))}</button></span>`]];
+        })() : []),
+        ...(i.type === 'income' && i.kind === 'interest' ? (() => {
+            const acc = state.accounts.find((a) => a.id === smsAccountMatch(i).id) || state.accounts.find((a) => a.id === state.config.lastAccount);
+            if (i.taxInSms > 0) return [['Tax taken', `${escapeHtml(formatCurrency(i.taxInSms, i.currency))} <span class="faint">(in the SMS, added as tax on interest)</span>`]];
+            const rate = taxRateFor(i, acc);
+            const r = acc && typeof acc.interestTax === 'number' && acc.interestTax > 0 ? acc.interestTax : INTEREST_TAX_TYPICAL;
+            const cur = acc ? acc.currency : i.currency;
+            return [['Tax taken (AIT)', `<span class="fee-pick" role="group" aria-label="Tax taken from interest"><button type="button" class="chip-btn" data-sms-tax="${escapeHtml(i.id)}:0" aria-pressed="${!(rate > 0)}">No tax</button><button type="button" class="chip-btn" data-sms-tax="${escapeHtml(i.id)}:${r}" aria-pressed="${rate > 0}">${r}% · ${escapeHtml(formatCurrency(round2(i.amount * r / 100), cur))}</button></span><span class="faint sms-charged-note">Banks take ${INTEREST_TAX_TYPICAL}% advance income tax from interest unless you gave them a self-declaration. Vela remembers your pick for this account.</span>`]];
         })() : []),
         ...(() => {
             const bills = smsBillCandidates(i);
@@ -4293,6 +4345,7 @@ const smsApply = (i, accountId) => {
     rec.pending = false; // it already happened: the bank says so
     rec.bank = bankMeta(i);
     if (i.feeKind === 'transfer' && acc) addBankFee(i, acc, rec.id);
+    if (i.kind === 'interest' && acc) addInterestTax(i, acc, rec.id);
     if (i.billRef) rec.billRef = i.billRef;
     const matched = settleExpectedWith(rec, i.refKeys || [], smsBillPick[i.id] || null);
     // The bill it paid didn't know its number yet: learn it, so next month's SMS finds it by itself.
@@ -11276,6 +11329,7 @@ const initEvents = () => {
         if (d.smsParts) { const [sid, n] = d.smsParts.split(':'); smsPartsPick[sid] = Number(n); renderSmsSheet(); return; }
         if (d.smsBill) { const [sid, bid] = d.smsBill.split(':'); smsBillPick[sid] = bid; renderSmsSheet(); return; }
         if (d.smsFee) { const [sid, pick] = d.smsFee.split(':'); smsFeePick[sid] = pick; renderSmsSheet(); return; }
+        if (d.smsTax) { const k = d.smsTax.lastIndexOf(':'); smsTaxPick[d.smsTax.slice(0, k)] = toNumber(d.smsTax.slice(k + 1), 0); renderSmsSheet(); return; }
         if (d.pinKey) { onPinKey(d.pinKey); return; }
         if (d.tab) { switchTab(d.tab); return; }
         if (d.recentViewAll !== undefined) { openAllEntries(); return; }
@@ -12020,6 +12074,7 @@ const accountFeeHint = (a) => {
     const pub = bankFxFee(draft);
     const auto = pub ?? FX_FEE_TYPICAL[draft.currency] ?? 3;
     $('account-fee').placeholder = String(auto);
+    $('account-atm-own-fee').placeholder = String(ATM_OWN_FEE_BY_BANK[bank] || 0);
     $('account-fee-hint').textContent = a && fxFeeLearned(a) && String($('account-fee').value) === String(a.fxFee)
         ? `Set to ${a.fxFee}% (learned from what your bank charged, or typed in). Clear it to go back to automatic.`
         : pub !== undefined
@@ -12313,6 +12368,8 @@ const openAccountEditor = (id) => {
     $('account-balance-date').value = a ? (balanceDateOf(a) || todayISO()) : todayISO();
     $('account-fee').value = a && fxFeeLearned(a) ? a.fxFee : '';
     $('account-atm-fee').value = a && typeof a.atmFee === 'number' ? a.atmFee : '';
+    $('account-atm-own-fee').value = a && typeof a.atmOwnFee === 'number' ? a.atmOwnFee : '';
+    $('account-interest-tax').value = a && typeof a.interestTax === 'number' ? a.interestTax : '';
     $('account-ceft-fee').value = a && typeof a.ceftFee === 'number' ? a.ceftFee : '';
     $('account-atm-fee').placeholder = String(ATM_FEE_TYPICAL);
     $('account-ceft-fee').placeholder = String(CEFT_FEE_TYPICAL);
@@ -12368,11 +12425,11 @@ const submitAccount = () => {
             const n = reestimateFx(a);
             if (n) setTimeout(() => showToast(`${plural(n, 'estimated foreign purchase')} worked out again with the new charge`, 'success'), 400);
         }
-        for (const [field, key] of [['account-atm-fee', 'atmFee'], ['account-ceft-fee', 'ceftFee']]) {
+        for (const [field, key] of [['account-atm-own-fee', 'atmOwnFee'], ['account-atm-fee', 'atmFee'], ['account-ceft-fee', 'ceftFee'], ['account-interest-tax', 'interestTax']]) {
             const raw = $(field).value.trim();
             if (raw === '') { delete a[key]; continue; }
-            const v = toNumber(raw.replace(/,/g, ''), NaN);
-            if (!(v >= 0 && v <= 1000)) return fieldError($(field), 'Enter a charge between 0 and 1,000.');
+            const v = toNumber(raw.replace(/,/g, '').replace('%', ''), NaN);
+            if (key === 'interestTax' ? !(v >= 0 && v <= 30) : !(v >= 0 && v <= 1000)) return fieldError($(field), key === 'interestTax' ? 'Enter a tax between 0 and 30%.' : 'Enter a charge between 0 and 1,000.');
             a[key] = round2(v);
         }
         const before = accountBalance(a);

@@ -2813,6 +2813,46 @@ export async function run() {
         return (ownFree && otherFee && accFee && exact && ceftEst && replaced) || `own free ${ownFree} (${own.feeWhere}), other 30 ${otherFee} (${other.feeWhere}, ${f2.map((t) => t.amount)}), account 60 ${accFee}, in SMS ${exact} (${inSms.feeInSms}), CEFT 25 ${ceftEst}, replaced ${replaced}`;
     });
 
+    await T('Own bank ATM charge (Commercial Bank Rs. 5) and tax on interest: AIT SMS read as tax; 10% picked on the card is added, remembered and replaced by the real tax SMS', async () => {
+        const st = s();
+        st.accounts.push({ id: 'acc-cbt', name: 'Commercial Bank', kind: 'bank', currency: 'LKR', opening: 50000, createdAt: 0 });
+        g('saveState')();
+        const t0 = Date.now();
+        const acc = () => s().accounts.find((a) => a.id === 'acc-cbt');
+        const msg = (n, body) => g('parseBankSms')({ id: `sms-${t0}-cbt${n}`, source: 'sms', address: 'COMBANK', body, date: t0 + n * 1000 });
+        const mine = () => s().transactions.filter((t) => t.accountId === 'acc-cbt' && t.type === 'expense');
+        // 1. ComBank card at a ComBank ATM: Rs. 5 (its tariff), estimated.
+        const atm = msg(1, 'ATM Cash Withdrawal LKR 1,500.00 from A/C ...1234 at COMBANK ATM KOLLUPITIYA on 16/11/2026 11:02');
+        g('smsApply')(atm, 'acc-cbt'); await wait(150);
+        const own5 = atm.feeWhere === 'own' && mine().some((t) => t.amount === 5 && t.feeEstimated && /own bank/.test(t.note));
+        // ... at another bank's ATM: Rs. 30.
+        const boc = msg(2, 'ATM Cash Withdrawal LKR 2,000.00 from A/C ...1234 at BOC ATM MAHARAGAMA on 16/11/2026 12:02');
+        g('smsApply')(boc, 'acc-cbt'); await wait(150);
+        const other30 = mine().some((t) => t.amount === 30 && t.feeEstimated);
+        // 2. An AIT message is tax on interest, not income and not a card fee.
+        const ait = g('parseBankSms')({ id: `sms-${t0}-cbt9`, source: 'sms', address: 'COMBANK', body: 'Your A/C ...1234 has been debited LKR 0.30 for AIT on interest on 30/11/2026.', date: t0 + 9000 });
+        const aitOk = !!ait && ait.type === 'expense' && ait.kind === 'tax' && ait.amount === 0.3 && /tax on interest/.test(ait.desc);
+        // 3. Interest card: "No tax" by default; picking 10% adds Rs. 0.30 and remembers 10% for the account.
+        const int1 = msg(3, 'LKR 3.03 credited to A/C ...1234 Interest credit on 30/11/2026. Avl Bal LKR 47,000.00');
+        const noTaxFirst = int1.kind === 'interest' && g('taxRateFor')(int1, acc()) === 0;
+        (0, eval)('smsTaxPick')[int1.id] = 10;
+        g('smsApply')(int1, 'acc-cbt'); await wait(150);
+        const est = mine().find((t) => t.feeKind === 'tax');
+        const added = !!est && est.amount === 0.3 && est.feeEstimated === true && acc().interestTax === 10;
+        // 4. The bank's AIT SMS then replaces the estimate (not added twice).
+        const before = mine().length;
+        const aitReal = msg(4, 'Your A/C ...1234 has been debited LKR 0.30 for AIT on interest on 30/11/2026.');
+        g('smsApply')(aitReal, 'acc-cbt'); await wait(150);
+        const replaced = mine().length === before && !mine().find((t) => t.feeKind === 'tax').feeEstimated;
+        // 5. Next interest: 10% is already picked; tax written in the SMS is used exactly.
+        const int2 = msg(5, 'LKR 4.00 credited to A/C ...1234 Interest credit on 01/12/2026, AIT LKR 0.40. Avl Bal LKR 47,003.60');
+        const remembered = g('taxRateFor')(int2, acc()) === 10 && int2.taxInSms === 0.4;
+        st.transactions = st.transactions.filter((t) => t.accountId !== 'acc-cbt' && t.toAccountId !== 'acc-cbt');
+        st.accounts = st.accounts.filter((a) => a.id !== 'acc-cbt');
+        g('saveState')();
+        return (own5 && other30 && aitOk && noTaxFirst && added && replaced && remembered) || JSON.stringify({ own5, other30, aitOk, ait: ait && [ait.type, ait.kind, ait.amount], noTaxFirst, added, est: est && [est.amount, est.feeEstimated], tax: acc() && acc().interestTax, replaced, remembered, taxIn: int2.taxInSms, fees: mine().map((t) => [t.amount, t.feeKind, !!t.feeEstimated]) });
+    });
+
     await T('Reset funds: "Empty all funds" keeps them at Rs. 0, "Delete all funds" (after a confirm) removes them; balances unchanged', async () => {
         const st = s();
         const keep = { sections: st.config.sections, moves: st.config.sectionMoves, map: st.config.sectionCatMap, since: st.config.sectionSince };
