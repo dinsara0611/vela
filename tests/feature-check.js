@@ -2868,7 +2868,8 @@ export async function run() {
         const card = [...document.querySelectorAll('.fund-card')].find((c) => /Savings/.test(c.textContent));
         const text = card ? card.textContent.replace(/\s+/g, ' ') : '';
         const mo = g('sectionMonth')(new Date().getFullYear(), new Date().getMonth())['fm-s'];
-        const noFull = !/100% spent/.test(text);
+        // Used, all time: (6,000 taken out + 1.53 spent) of 13,000 added = 46%.
+        const noFull = !/% spent/.test(text) && /46% used/.test(text);
         const hint = /added/.test(text) && /taken out/.test(text) && /spent/.test(text) && !/-Rs/.test(text);
         const sums = mo.in === 1000 && mo.out === 6000 && Math.abs(mo.spent - 1.53) < 0.001;
         card.querySelector('[data-sec-view]').click(); await wait(300);

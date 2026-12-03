@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.68.6';
+const APP_VERSION = '4.68.7';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2778,7 +2778,7 @@ const smsKindOf = (t) => {
     if (dir === 'in') return SMS_KIND.credit;
     return null;
 };
-// Cards read before 4.68.6 took a bank fee that mentions an ATM ("ATM Card Issue Chgs") for cash taken out.
+// Cards read before 4.68.7 took a bank fee that mentions an ATM ("ATM Card Issue Chgs") for cash taken out.
 // The kept text (numbers hidden) still says what it was, so such a waiting card becomes a bank charge.
 (() => {
     let changed = false;
@@ -9269,14 +9269,14 @@ const planSectionsHtml = () => {
         const b = bal[x.id] || 0;
         const m = mo[x.id];
         const tgt = x.target ? toDisplay(x.target, x.currency) : 0;
-        // No target and no money in this month: the bar shows how much of everything put into the fund is used (never empty).
-        const life = !tgt && !m.in ? (() => {
+        // No target: the bar shows how much of everything put into the fund is used (taken out or spent), all time.
+        const life = !tgt ? (() => {
             let added = 0; let used = 0;
             secMoves().forEach((mv) => { const v = toDisplay(mv.amount, mv.currency); if (mv.to === x.id) added += v; if (mv.from === x.id) used += v; });
             state.transactions.forEach((t) => { if (t.type === 'expense' && t.sectionId === x.id && !isUpcoming(t)) used += toDisplay(t.amount, t.currency); });
             return added > 0 ? Math.max(0, (used / added) * 100) : null;
         })() : null;
-        const p = tgt ? Math.max(0, (b / tgt) * 100) : life !== null ? life : m.in > 0 ? (m.spent / m.in) * 100 : (m.spent > 0 ? 100 : 0);
+        const p = tgt ? Math.max(0, (b / tgt) * 100) : life !== null ? life : 0;
         const accs = fundAccs(x).map((id) => state.accounts.find((a) => a.id === id)).filter(Boolean);
         const where = accs.length === 1 ? accs[0].name : accs.length > 1 ? `${accs.length} accounts` : '';
         const rule = x.mode === 'amount' ? `${formatCompact(toDisplay(x.value, x.currency), cur)} ${x.once ? 'once' : 'per income'}` : secPlanLabelBase(x);
@@ -9287,7 +9287,7 @@ const planSectionsHtml = () => {
         return `<article class="card row-card plan-half fund-card${b < 0 ? ' is-below' : ''}">
             <button type="button" class="sec-open" data-sec-view="${escapeHtml(x.id)}" aria-label="${escapeHtml(x.name)}: ${escapeHtml(formatCurrency(b, cur))}">
                 <span class="row-top">${secBadge(x)}<span class="row-main"><span class="row-title">${escapeHtml(x.name)}</span><span class="row-sub">${escapeHtml([rule, where].filter(Boolean).join(' · '))}</span></span>${b < 0 ? '<span class="goal-pct is-short">Short</span>' : total > 0 ? `<span class="goal-pct">${Math.round((Math.max(0, b) / total) * 100)}%</span>` : ''}</span>
-                <span class="goal-figures"><span class="amount ${b < 0 ? 'text-expense' : ''}" data-countup="${b}">${escapeHtml(formatCurrency(b, cur))}</span><span>${tgt ? `of ${escapeHtml(formatCurrency(tgt, cur))}` : life !== null ? `${Math.round(Math.min(999, life))}% used` : m.in && m.spent ? `${Math.round(Math.min(999, p))}% spent` : life !== null ? `${Math.round(Math.min(999, life))}% used` : ''}</span></span>
+                <span class="goal-figures"><span class="amount ${b < 0 ? 'text-expense' : ''}" data-countup="${b}">${escapeHtml(formatCurrency(b, cur))}</span><span>${tgt ? `of ${escapeHtml(formatCurrency(tgt, cur))}` : life !== null ? `${Math.round(Math.min(999, life))}% used` : ''}</span></span>
                 ${meterHtml(Math.min(100, p), b < 0 ? 'over' : tgt && p >= 100 ? 'done' : !tgt ? budgetState(p) : null, `${x.name} progress`)}
                 <span class="goal-hint">${hint}</span>
             </button>
