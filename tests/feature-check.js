@@ -2853,6 +2853,34 @@ export async function run() {
         return (own5 && other30 && aitOk && noTaxFirst && added && replaced && remembered) || JSON.stringify({ own5, other30, aitOk, ait: ait && [ait.type, ait.kind, ait.amount], noTaxFirst, added, est: est && [est.amount, est.feeEstimated], tax: acc() && acc().interestTax, replaced, remembered, taxIn: int2.taxInSms, fees: mine().map((t) => [t.amount, t.feeKind, !!t.feeEstimated]) });
     });
 
+    await T('Fund card this month: taking out more than was added never shows "100% spent" or a minus "added"; added, taken out and spent are listed apart', async () => {
+        const st = s();
+        const keep = { sections: st.config.sections, moves: st.config.sectionMoves, map: st.config.sectionCatMap, since: st.config.sectionSince };
+        st.config.sections = [{ id: 'fm-s', name: 'Savings', mode: 'rest', value: 0, currency: 'LKR', color: 'green', icon: 'i-wallet', accountIds: [] }];
+        st.config.sectionMoves = [
+            { id: 'fm1', date: '2026-11-05', kind: 'add', from: null, to: 'fm-s', amount: 12000, currency: 'LKR' },
+            { id: 'fm2', date: today, kind: 'add', from: null, to: 'fm-s', amount: 1000, currency: 'LKR' },
+            { id: 'fm3', date: today, kind: 'out', from: 'fm-s', to: null, amount: 1000, currency: 'LKR' },
+            { id: 'fm4', date: today, kind: 'out', from: 'fm-s', to: null, amount: 5000, currency: 'LKR' }];
+        st.transactions.push({ id: 'fm-tax', type: 'expense', desc: 'Advance income tax', amount: 1.53, currency: 'LKR', category: 'Other', date: today, note: '', createdAt: 1, accountId: 'acc-cash', sectionId: 'fm-s' });
+        g('saveState')();
+        g('goToPlan')('sections'); await wait(300);
+        const card = [...document.querySelectorAll('.fund-card')].find((c) => /Savings/.test(c.textContent));
+        const text = card ? card.textContent.replace(/\s+/g, ' ') : '';
+        const mo = g('sectionMonth')(new Date().getFullYear(), new Date().getMonth())['fm-s'];
+        const noFull = !/100% spent/.test(text);
+        const hint = /added/.test(text) && /taken out/.test(text) && /spent/.test(text) && !/-Rs/.test(text);
+        const sums = mo.in === 1000 && mo.out === 6000 && Math.abs(mo.spent - 1.53) < 0.001;
+        card.querySelector('[data-sec-view]').click(); await wait(300);
+        const detail = (document.querySelector('.sec-month') || {}).textContent || '';
+        const det = /Added this month\s*Rs\.\s*1,000\.00/.test(detail) && /Taken out\s*Rs\.\s*6,000\.00/.test(detail) && !/-Rs|−Rs/.test(detail);
+        [...(0, eval)('openSheets')].reverse().forEach((id) => g('closeSheet')(id)); await wait(200);
+        st.transactions = st.transactions.filter((t) => t.id !== 'fm-tax');
+        Object.assign(st.config, { sections: keep.sections, sectionMoves: keep.moves, sectionCatMap: keep.map, sectionSince: keep.since });
+        g('saveState')();
+        return (noFull && hint && sums && det) || JSON.stringify({ noFull, hint, sums, mo, text: text.slice(0, 200), detail });
+    });
+
     await T('Reset funds: "Empty all funds" keeps them at Rs. 0, "Delete all funds" (after a confirm) removes them; balances unchanged', async () => {
         const st = s();
         const keep = { sections: st.config.sections, moves: st.config.sectionMoves, map: st.config.sectionCatMap, since: st.config.sectionSince };

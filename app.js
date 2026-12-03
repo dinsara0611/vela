@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.68.5';
+const APP_VERSION = '4.68.6';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2778,7 +2778,7 @@ const smsKindOf = (t) => {
     if (dir === 'in') return SMS_KIND.credit;
     return null;
 };
-// Cards read before 4.68.5 took a bank fee that mentions an ATM ("ATM Card Issue Chgs") for cash taken out.
+// Cards read before 4.68.6 took a bank fee that mentions an ATM ("ATM Card Issue Chgs") for cash taken out.
 // The kept text (numbers hidden) still says what it was, so such a waiting card becomes a bank charge.
 (() => {
     let changed = false;
@@ -8341,13 +8341,14 @@ const sectionBalances = () => {
 // What went in and out of each section in a month.
 const sectionMonth = (y, m) => {
     const out = {};
-    secList().forEach((x) => { out[x.id] = { in: 0, spent: 0 }; });
+    // in: money added this month; out: money taken out or moved away (kept apart, so taking out never shows as a minus "added").
+    secList().forEach((x) => { out[x.id] = { in: 0, out: 0, spent: 0 }; });
     secMoves().forEach((mv) => {
         const d = parseDate(mv.date);
         if (d.getFullYear() !== y || d.getMonth() !== m) return;
         const v = toDisplay(mv.amount, mv.currency);
         if (mv.to && out[mv.to]) out[mv.to].in += v;
-        if (mv.from && out[mv.from]) out[mv.from].in -= v;
+        if (mv.from && out[mv.from]) out[mv.from].out += v;
     });
     state.transactions.forEach((t) => { if (t.type === 'expense' && t.sectionId && out[t.sectionId] && !isUpcoming(t) && inMonth(t, y, m)) out[t.sectionId].spent += toDisplay(t.amount, t.currency); });
     return out;
@@ -9153,7 +9154,7 @@ const renderSectionView = () => {
             return `<div class="split-row">${a ? accountBadge(a, 'is-row', 'row-icon tint') : `<span class="row-icon tint">${icon('i-wallet')}</span>`}<span class="split-name"><span>${escapeHtml(a ? a.name : 'Not tied to one account')}</span>${a && fundShares(x)[acc] !== undefined ? `<span>Planned share ${fundShares(x)[acc]}%</span>` : ''}</span><strong class="amount ${v < 0 ? 'text-expense' : ''}">${escapeHtml(formatCurrency(v, cur))}</strong></div>`;
         }).join('')}</div>`;
     })()}
-        <div class="sec-month"><span>Allocated this month <strong class="text-income">${escapeHtml(formatCurrency(mo.in, cur))}</strong></span><span>Spent <strong class="text-expense">${escapeHtml(formatCurrency(mo.spent, cur))}</strong></span></div>
+        <div class="sec-month"><span>Added this month <strong class="text-income">${escapeHtml(formatCurrency(mo.in, cur))}</strong></span>${mo.out > 0.004 ? `<span>Taken out <strong>${escapeHtml(formatCurrency(mo.out, cur))}</strong></span>` : ''}<span>Spent <strong class="text-expense">${escapeHtml(formatCurrency(mo.spent, cur))}</strong></span></div>
         <div class="section-head"><h2>Transactions</h2></div>
         ${items.length ? `<ul class="sec-history">${items.slice(0, 80).map((i) => {
         const undo = i.incomeId && !seenIncome.has(i.incomeId) ? (seenIncome.add(i.incomeId), `<button type="button" class="link-btn faint" data-sec-undo="${escapeHtml(i.incomeId)}">Reverse</button>`) : '';
@@ -9281,7 +9282,7 @@ const planSectionsHtml = () => {
         const rule = x.mode === 'amount' ? `${formatCompact(toDisplay(x.value, x.currency), cur)} ${x.once ? 'once' : 'per income'}` : secPlanLabelBase(x);
         const hint = b < 0 ? `${icon('i-alert')} ${escapeHtml(formatCurrency(-b, cur))} short: paid from before money was put in.`
             : tgt ? (b >= tgt ? `${icon('i-check')} Target reached` : `${icon('i-target')} ${escapeHtml(formatCurrency(tgt - Math.max(0, b), cur))} to go`)
-                : m.in || m.spent ? `${icon('i-calendar')} This month: ${escapeHtml(formatCompact(m.in, cur))} in · ${escapeHtml(formatCompact(m.spent, cur))} spent`
+                : m.in || m.out || m.spent ? `${icon('i-calendar')} This month: ${escapeHtml([m.in > 0.004 ? `${formatCompact(m.in, cur)} added` : '', m.out > 0.004 ? `${formatCompact(m.out, cur)} taken out` : '', m.spent > 0.004 ? `${formatCompact(m.spent, cur)} spent` : ''].filter(Boolean).join(' · '))}`
                     : `${icon('i-info')} Nothing in or out this month`;
         return `<article class="card row-card plan-half fund-card${b < 0 ? ' is-below' : ''}">
             <button type="button" class="sec-open" data-sec-view="${escapeHtml(x.id)}" aria-label="${escapeHtml(x.name)}: ${escapeHtml(formatCurrency(b, cur))}">
