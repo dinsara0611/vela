@@ -234,6 +234,12 @@ export async function run() {
             { type: 'atm', amount: 20000, last4: '5370', bank: 'Commercial Bank', date: '2026-11-14' }],
         ['ComBank foreign purchase with the rupee figure', 'Purchase at NETFLIX.COM for USD 9.99 (LKR 3,312.45) on 16/11/26 from card ending #5370. Avl Bal LKR 80,000.00',
             { type: 'expense', amount: 3312.45, currency: 'LKR', desc: 'Netflix', category: 'Subscriptions' }],
+        ['Google Play charge is the app (TikTok), not Google', 'Dear Cardholder, Purchase at Google TikTok Videos 650-2530000 US for LKR 47.25 on 15/11/26 10:56 PM has been authorised on your debit card ending #5174.',
+            { type: 'expense', desc: 'TikTok', merchant: 'TikTok', via: 'Google Play', amount: 47.25, category: 'Entertainment' }],
+        ['GOOGLE * game is the game', 'Dear Cardholder, Purchase at GOOGLE *Monopoly GO g.co/helppay US for LKR 300.00 on 15/11/26 05:36 PM has been authorised on your debit card ending #5370.',
+            { desc: 'MONOPOLY GO!', via: 'Google Play' }],
+        ['App Store charge is the app', 'Dear Cardholder, Purchase at APPLE.COM/BILL *Bumble ITUNES.COM IE for LKR 999.00 on 15/11/26 01:54 PM has been authorised on your debit card ending #5174.',
+            { desc: 'Bumble', via: 'the App Store' }],
         ['ComBank shop with phone number and country', 'Dear Cardholder, Purchase at Google One 650-2530000 US for LKR 6,425.00 on 15/11/26 05:36 PM has been authorised on your debit card ending #5370.',
             { amount: 6425, desc: 'Google One', category: 'Subscriptions', time: '17:36' }],
         ['ComBank Google One through Google Play billing', 'Dear Cardholder, Purchase at GOOGLE *Google One g.co/helppay#US for LKR 1,600.00 on 27/11/26 09:46 AM has been authorised on your debit card ending #5174.',
@@ -2851,6 +2857,13 @@ export async function run() {
         st.accounts = st.accounts.filter((a) => a.id !== 'acc-cbt');
         g('saveState')();
         return (own5 && other30 && aitOk && noTaxFirst && added && replaced && remembered) || JSON.stringify({ own5, other30, aitOk, ait: ait && [ait.type, ait.kind, ait.amount], noTaxFirst, added, est: est && [est.amount, est.feeEstimated], tax: acc() && acc().interestTax, replaced, remembered, taxIn: int2.taxInSms, fees: mine().map((t) => [t.amount, t.feeKind, !!t.feeEstimated]) });
+    });
+
+    await T('Store charges name the app; new app logos are found; a hand-typed "door hinge" or "Medium" is no brand', async () => {
+        const name = (n) => { const b = g('storeBilled')(n); const nm = b ? b.name : n; const br = g('brandFor')(nm, true) || g('brandFor')(nm); return br ? `${br.name}:${g('logoSlug')(br.slug)}` : '-'; };
+        const want = { 'Google TikTok Videos': 'TikTok:tiktok', 'Google YouTube Music': 'YouTube Music:youtubemusic', 'Google Call of Duty Mobile': 'Call of Duty:codmobile', 'Subway Surfers': 'Subway Surfers:subwaysurfers', 'Subway': 'Subway:subway', 'Candy Crush Soda Saga': 'Candy Crush Soda:candycrushsoda', 'Genshin Impact': 'Genshin Impact:genshin', 'Google One': 'Google:google', 'door hinge': '-', 'Medium': '-' };
+        const bad = Object.entries(want).filter(([n, w]) => name(n) !== w).map(([n, w]) => `${n} = ${name(n)}, want ${w}`);
+        return !bad.length || bad.join(' | ');
     });
 
     await T('Fund card this month: taking out more than was added never shows "100% spent" or a minus "added"; added, taken out and spent are listed apart', async () => {

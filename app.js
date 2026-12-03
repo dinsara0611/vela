@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.68.7';
+const APP_VERSION = '4.68.8';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2778,7 +2778,7 @@ const smsKindOf = (t) => {
     if (dir === 'in') return SMS_KIND.credit;
     return null;
 };
-// Cards read before 4.68.7 took a bank fee that mentions an ATM ("ATM Card Issue Chgs") for cash taken out.
+// Cards read before 4.68.8 took a bank fee that mentions an ATM ("ATM Card Issue Chgs") for cash taken out.
 // The kept text (numbers hidden) still says what it was, so such a waiting card becomes a bank charge.
 (() => {
     let changed = false;
@@ -3249,8 +3249,8 @@ const BRANDS = [
     ['minecraft', 'minecraft', 'Minecraft', 'Entertainment', '#58A838', '#ffffff', 'M'],
     ['mobilelegends', 'mobile legends|mlbb', 'Mobile Legends', 'Entertainment', '#080808', '#ffffff', 'ML'],
     ['supercell', 'supercell|clash of clans|clash royale|brawl stars', 'Supercell', 'Entertainment', '#581878', '#ffffff', 'S'],
-    ['callofduty', 'call of duty|cod mobile', 'Call of Duty', 'Entertainment', '#5B5B66', '#ffffff', 'CO'],
-    ['hoyoverse', 'hoyoverse|genshin|honkai', 'HoYoverse', 'Entertainment', '#080808', '#ffffff', 'H'],
+    ['callofduty', 'call of duty|cod mobile|activision', 'Call of Duty', 'Entertainment', '#5B5B66', '#ffffff', 'CO'],
+    ['hoyoverse', 'hoyoverse|mihoyo|cognosphere', 'HoYoverse', 'Entertainment', '#080808', '#ffffff', 'H'],
     ['king', 'candy crush|king\\.com', 'Candy Crush', 'Entertainment', '#080808', '#ffffff', 'CC'],
     ['ubisoft', 'ubisoft', 'Ubisoft', 'Entertainment', '#5B5B66', '#ffffff', 'U'],
     ['blizzard', 'blizzard|battle\\.net', 'Blizzard', 'Entertainment', '#181818', '#ffffff', 'B'],
@@ -3355,7 +3355,57 @@ const BRANDS = [
     ['tecno', 'tecno mobile|tecno\\b', 'Tecno', 'Shopping', '#0868F8', '#ffffff', 'T'],
     ['skechers', 'skechers', 'Skechers', 'Shopping', '#080808', '#ffffff', 'S'],
     ['crocs', 'crocs\\b', 'Crocs', 'Shopping', '#78A848', '#ffffff', 'C'],
-    ['gymshark', 'gymshark', 'Gymshark', 'Shopping', '#080808', '#ffffff', 'G']
+    ['gymshark', 'gymshark', 'Gymshark', 'Shopping', '#080808', '#ffffff', 'G'],
+    // Apps people pay for through Google Play or the App Store (icons from each app's own Play listing, Dec 2026)
+    ['alightmotion', 'alight ?motion|alightcreative', 'Alight Motion', 'Entertainment', '#1A1A2E', '#ffffff', 'AM'],
+    ['amongus', 'among us|innersloth', 'Among Us', 'Entertainment', '#C51111', '#ffffff', 'AU'],
+    ['babbel', 'babbel', 'Babbel', 'Other', '#FF6400', '#ffffff', 'B'],
+    ['bigolive', 'bigo ?live|bigo\\b', 'Bigo Live', 'Entertainment', '#00D7C8', '#ffffff', 'B'],
+    ['brainly', 'brainly', 'Brainly', 'Other', '#000000', '#ffffff', 'B'],
+    ['bumble', 'bumble\\b', 'Bumble', 'Entertainment', '#FFC629', '#ffffff', 'B'],
+    ['candycrushsoda', 'candy crush soda', 'Candy Crush Soda', 'Entertainment', '#7B2FBE', '#ffffff', 'CS'],
+    ['characterai', 'character\\.?ai|character technologies', 'Character.AI', 'Other', '#000000', '#ffffff', 'C'],
+    ['chesscom', 'chess\\.com', 'Chess.com', 'Entertainment', '#312E2B', '#ffffff', 'C'],
+    ['coinmaster', 'coin ?master|moon active', 'Coin Master', 'Entertainment', '#4A2C8F', '#ffffff', 'CM'],
+    ['efootball', 'efootball|konami', 'eFootball', 'Entertainment', '#1B1F5E', '#ffffff', 'eF'],
+    ['eightballpool', '8 ?ball pool|miniclip', '8 Ball Pool', 'Entertainment', '#0A6E3C', '#ffffff', '8'],
+    ['faceapp', 'faceapp', 'FaceApp', 'Other', '#2B6CF6', '#ffffff', 'F'],
+    ['fcmobile', 'fc mobile|ea sports|electronic arts|ea\\.com', 'EA SPORTS FC Mobile', 'Entertainment', '#000000', '#ffffff', 'FC'],
+    ['gardenscapes', 'gardenscapes', 'Gardenscapes', 'Entertainment', '#3FA34D', '#ffffff', 'G'],
+    ['genshin', 'genshin', 'Genshin Impact', 'Entertainment', '#2A2D4F', '#ffffff', 'GI'],
+    ['googleplaygames', 'google play games', 'Google Play Games', 'Entertainment', '#ffffff', '#000000', 'G'],
+    ['hinge', 'hinge (?:dating|app)|hinge\\.co|^hinge$', 'Hinge', 'Entertainment', '#ffffff', '#000000', 'H'],
+    ['homescapes', 'homescapes|playrix', 'Homescapes', 'Entertainment', '#B0327A', '#ffffff', 'H'],
+    ['honkaisr', 'honkai', 'Honkai: Star Rail', 'Entertainment', '#1C1C3A', '#ffffff', 'HS'],
+    ['honorofkings', 'honor of kings', 'Honor of Kings', 'Entertainment', '#7A1F1F', '#ffffff', 'HK'],
+    ['inshot', 'inshot', 'InShot', 'Other', '#E5285B', '#ffffff', 'I'],
+    ['kinemaster', 'kinemaster', 'KineMaster', 'Other', '#F0353F', '#ffffff', 'K'],
+    ['lastwar', 'last war', 'Last War', 'Entertainment', '#2F6BD6', '#ffffff', 'LW'],
+    ['lightroom', 'lightroom', 'Lightroom', 'Other', '#001E36', '#ffffff', 'Lr'],
+    ['likee', 'likee', 'Likee', 'Entertainment', '#FF4F7B', '#ffffff', 'L'],
+    ['lordsmobile', 'lords mobile|igg\\.com', 'Lords Mobile', 'Entertainment', '#6B4A1E', '#ffffff', 'LM'],
+    ['medium', 'medium\\.com|medium corp', 'Medium', 'Other', '#000000', '#ffffff', 'M'],
+    ['monopolygo', 'monopoly go', 'MONOPOLY GO!', 'Entertainment', '#D7262B', '#ffffff', 'MG'],
+    ['myfitnesspal', 'my ?fitness ?pal', 'MyFitnessPal', 'Health', '#0070E0', '#ffffff', 'MF'],
+    ['peacock', 'peacock ?tv', 'Peacock', 'Entertainment', '#000000', '#ffffff', 'P'],
+    ['photomath', 'photomath', 'Photomath', 'Other', '#C8102E', '#ffffff', 'P'],
+    ['poe', 'poe\\.com|poe ai', 'Poe', 'Other', '#5D5CDE', '#ffffff', 'P'],
+    ['quora', 'quora', 'Quora', 'Other', '#B92B27', '#ffffff', 'Q'],
+    ['remini', 'remini|bending spoons', 'Remini', 'Other', '#C8102E', '#ffffff', 'R'],
+    ['riseofkingdoms', 'rise of kingdoms|lilith', 'Rise of Kingdoms', 'Entertainment', '#8A5A1E', '#ffffff', 'RK'],
+    ['royalmatch', 'royal match|dream games', 'Royal Match', 'Entertainment', '#1E5BC6', '#ffffff', 'RM'],
+    ['shazam', 'shazam', 'Shazam', 'Entertainment', '#0088FF', '#ffffff', 'S'],
+    ['stumbleguys', 'stumble guys', 'Stumble Guys', 'Entertainment', '#3FA9F5', '#ffffff', 'SG'],
+    ['subwaysurfers', 'subway surf|sybo', 'Subway Surfers', 'Entertainment', '#F2B705', '#ffffff', 'SS'],
+    ['threads', 'threads\\.net|threads app', 'Threads', 'Entertainment', '#000000', '#ffffff', '@'],
+    ['tumblr', 'tumblr', 'Tumblr', 'Entertainment', '#001935', '#ffffff', 't'],
+    ['vsco', 'vsco', 'VSCO', 'Other', '#ffffff', '#000000', 'V'],
+    ['wattpad', 'wattpad', 'Wattpad', 'Entertainment', '#FF500A', '#ffffff', 'W'],
+    ['webtoon', 'webtoon', 'WEBTOON', 'Entertainment', '#00DC64', '#ffffff', 'W'],
+    ['whiteoutsurvival', 'whiteout survival|century games', 'Whiteout Survival', 'Entertainment', '#1E3A6E', '#ffffff', 'WS'],
+    ['wutheringwaves', 'wuthering waves|kuro ?games?', 'Wuthering Waves', 'Entertainment', '#1A1A1A', '#ffffff', 'WW'],
+    ['youtubemusic', 'youtube music', 'YouTube Music', 'Entertainment', '#FF0000', '#ffffff', '▶'],
+    ['zepeto', 'zepeto', 'ZEPETO', 'Entertainment', '#6C4CF5', '#ffffff', 'Z']
 ].map(([slug, src, name, cat, bg, fg, mark]) => ({
     slug, name, cat, bg, fg, mark,
     // At the start of a name, optionally after "The" or a payment processor's prefix ("GOOGLE *YouTube", "PAYPAL *NETFLIX").
@@ -3419,6 +3469,18 @@ const cleanMerchant = (raw) => {
     // SHOUTED names are tidied; names the bank already wrote in mixed case are kept as they are.
     return s === s.toUpperCase() ? titleCase(s) : s;
 };
+// Paid through an app store or a payment company: "Google TikTok Videos", "GOOGLE *Candy Crush", "APPLE.COM/BILL *Tinder",
+// "PAYPAL *NETFLIX". The app or shop after it is who was paid; Google, Apple or PayPal only collected the money.
+// Google's own services ("Google One", "Google Cloud", "Google Storage") stay Google.
+const STORE_BILLER = /^(google(?:\s*play)?\s*\*|google\s+(?!one\b|storage\b|cloud\b|workspace\b|ads\b|fi\b|domains\b|store\b|play\b|payments?\b|services?\b|svcs\b|llc\b|ireland\b|asia\b|commerce\b|gsuite\b|g\s*suite\b)|apple\.com\/bill\s*\*?|apple\s*\*|itunes(?:\.com)?\s*\*|paypal\s*\*|pp\s*\*|dlocal\s*\*|2co\.com\s*\*|paddle\.net\s*\*)\s*/i;
+const storeBilled = (merchant) => {
+    const m = STORE_BILLER.exec(String(merchant || ''));
+    if (!m) return null;
+    const rest = String(merchant).slice(m[0].length).replace(/^[\s*#:\-]+/, '').trim();
+    if (rest.length < 2 || !/[a-z]/i.test(rest)) return null;
+    const via = /^google/i.test(m[1]) ? 'Google Play' : /^(apple|itunes)/i.test(m[1]) ? 'the App Store' : /^(paypal|pp)/i.test(m[1]) ? 'PayPal' : 'an online payment service';
+    return { name: rest, via };
+};
 // Entries added from bank SMS before shop names were cleaned ("Koko Colombo 03 Lk"): tidy the ones the user hasn't
 // renamed (name still equals the shop name Vela read). Runs on start; changes nothing it isn't sure about.
 const tidyBankEntryNames = () => {
@@ -3449,8 +3511,8 @@ const tidyBankEntryNames = () => {
 // Real logos bundled with the app in logos/: each brand's official Google Play app icon (or its site icon when it has
 // no app), fetched once by scripts/fetch-logos.mjs and checked by eye, so showing them never contacts anyone.
 // Brands without a verified logo get a badge in their colours.
-const LOGO_SLUGS = new Set(['abans', 'acca', 'accor', 'acer', 'adidas', 'adobe', 'agoda', 'aia', 'airasia', 'airbnb', 'airindia', 'airtel', 'alibaba', 'aliexpress', 'alliancefinance', 'allianz', 'amana', 'amanatakaful', 'amazon', 'amex', 'anghami', 'anker', 'apple', 'arpico', 'arpicoinsurance', 'asiri', 'asos', 'asus', 'atlassian', 'att', 'audi', 'audible', 'autodesk', 'avast', 'aws', 'barista', 'baskinrobbins', 'bata', 'bestbuy', 'binance', 'bitwarden', 'blizzard', 'bmw', 'boc', 'bolt', 'booking', 'bookmyshow', 'britishairways', 'britishcouncil', 'burgerking', 'busseat', 'bybit', 'cadbury', 'calmapp', 'calvinklein', 'canon', 'canva', 'capcut', 'caravanfresh', 'careem', 'cargills', 'cargillsbank', 'carlsjr', 'carnage', 'carrefour', 'casio', 'cathay', 'cdb', 'ceb', 'celltronics', 'centralfinance', 'ceylinco', 'ceypetco', 'chanel', 'chegg', 'chickfila', 'chipotle', 'cima', 'cinnabon', 'cinnamon', 'citibank', 'claude', 'cloudflare', 'codashop', 'coffeebean', 'coinbase', 'combank', 'commercialcredit', 'costa', 'costco', 'coursera', 'creperunner', 'crocs', 'crunchyroll', 'cryptocom', 'cursor', 'dairyqueen', 'damro', 'daraz', 'deepseek', 'deezer', 'delifrance', 'deliveroo', 'dell', 'dfcc', 'dhl', 'dialog', 'dialogpay', 'digitalocean', 'dilmah', 'dinemore', 'discord', 'disney', 'dominos', 'doordash', 'dropbox', 'dsi', 'dunkin', 'duolingo', 'durdans', 'ebay', 'edx', 'emirates', 'envato', 'epicgames', 'etihad', 'etisalat', 'etsy', 'evernote', 'expedia', 'expressvpn', 'facebook', 'fashionbug', 'fedex', 'figma', 'finagle', 'apiit', 'bcas', 'ccc', 'colombouni', 'domex', 'esoft', 'fabbakery', 'heritance', 'horizon', 'iit', 'ipay', 'janashakthi', 'jetwing', 'justpay', 'kdu', 'kiu', 'koombiyo', 'laptoplk', 'lolclife', 'metrobus', 'nanotek', 'nibm', 'ninewells', 'onegalleface', 'popeyes', 'promptxpress', 'pvr', 'railway', 'redline', 'saegis', 'slinsurance', 'thilakawardhana', 'unionchemists', 'wepay', 'yogo', 'elephanthouse', 'fairfirst', 'springsummer', 'fitsair', 'fiveguys', 'fiverr', 'flipkart', 'flydubai', 'foodpanda', 'ford', 'fossil', 'freefire', 'freepik', 'frimi', 'gallefacehotel', 'garena', 'gemini', 'github', 'gitlab', 'glomark', 'gloriajeans', 'godaddy', 'google', 'grab', 'grammarly', 'greencabin', 'gucci', 'gulfair', 'gymshark', 'hameedia', 'hardees', 'hbomax', 'hdfc', 'headspace', 'healthguard', 'helakuru', 'hemas', 'heroku', 'highland', 'hilton', 'hm', 'hnb', 'hnbassurance', 'hnbfinance', 'honda', 'hostinger', 'hotelscom', 'hotstar', 'houseoffashions', 'hoyoverse', 'hp', 'hsbc', 'huawei', 'hutch', 'hyundai', 'icbt', 'icici', 'ielts', 'ihg', 'ikea', 'ikman', 'imo', 'indigo', 'indrive', 'instagram', 'isso', 'javalounge', 'jbl', 'jetbrains', 'jio', 'jollibee', 'kangaroocabs', 'kapruka', 'keells', 'kellyfelder', 'kfc', 'kia', 'king', 'kingshospital', 'klook', 'koko', 'krispykreme', 'lacoste', 'lankahospitals', 'lankaioc', 'lassana', 'laugfs', 'laugfsgas', 'lazada', 'lbfinance', 'leco', 'lego', 'levis', 'lg', 'lidl', 'linkedin', 'litro', 'littlecaesars', 'lolc', 'louisvuitton', 'lufthansa', 'lyft', 'mailchimp', 'malaysiaairlines', 'maliban', 'marriott', 'mastercard', 'mazda', 'mcafee', 'mcash', 'mcb', 'mcdonalds', 'medihelp', 'mercantileinv', 'mercedes', 'meta', 'microsoft', 'midjourney', 'minecraft', 'miniso', 'ministryofcrab', 'mintpay', 'mobilelegends', 'mobitel', 'moneygram', 'muji', 'myntra', 'namecheap', 'nandos', 'nawaloka', 'ndb', 'nestle', 'netflix', 'netlify', 'newbalance', 'nike', 'nintendo', 'nissan', 'nokia', 'nolimit', 'noon', 'nordvpn', 'norton', 'notion', 'nsb', 'nsbm', 'ntb', 'nykaa', 'okx', 'ola', 'omanair', 'onepassword', 'ooredoo', 'openai', 'oppo', 'pabc', 'pandaexpress', 'papajohns', 'paramount', 'parisbaguette', 'patreon', 'payhere', 'payoneer', 'paypal', 'pelwatte', 'peoples', 'peoplesinsurance', 'peoplesleasing', 'peotv', 'pepsi', 'pereraandsons', 'perplexity', 'philips', 'pickme', 'pickmefood', 'picsart', 'pinterest', 'pizzahut', 'playstation', 'pret', 'prima', 'primevideo', 'proton', 'pubg', 'puma', 'qatarairways', 'quizlet', 'razer', 'rdb', 'realme', 'redbull', 'reddit', 'remitly', 'replit', 'revolut', 'riot', 'roblox', 'sampath', 'scb', 'scope', 'scribd', 'sdb', 'senkadagala', 'sephora', 'seylan', 'shakeshack', 'shangrila', 'shein', 'shell', 'shopee', 'shopify', 'shutterstock', 'singaporeair', 'singer', 'singerfinance', 'singhagiri', 'siyapatha', 'skechers', 'skillshare', 'skrill', 'skyscanner', 'slack', 'sliit', 'slt', 'snapchat', 'softlogic', 'softlogicfinance', 'softlogiclife', 'sonyliv', 'soundcloud', 'spaceylon', 'spar', 'spotify', 'squarespace', 'srilankan', 'standardchartered', 'starbucks', 'starlink', 'stc', 'steam', 'strava', 'stripe', 'subway', 'supercell', 'surfshark', 'swiggy', 'tacobell', 'taj', 'takas', 'talabat', 'tecno', 'telegram', 'temu', 'tesco', 'tesla', 'texaschicken', 'tidal', 'tiktok', 'tinder', 'tommy', 'toyota', 'trello', 'tripadvisor', 'tripcom', 'trivago', 'truecaller', 'turkish', 'tvs', 'twitch', 'twitter', 'uber', 'ubereats', 'udemy', 'unionassurance', 'unionbank', 'uniqlo', 'unityengine', 'upalis', 'upay', 'ups', 'upwork', 'vallibelfinance', 'vercel', 'verizon', 'viber', 'victoriassecret', 'vijithayapa', 'viu', 'volkswagen', 'vox', 'walmart', 'wasi', 'waterboard', 'wendys', 'westernunion', 'whatsapp', 'wise', 'wix', 'wordpress', 'xbox', 'xiaomi', 'yamaha', 'youtube', 'zara', 'zee5', 'zoho', 'zomato', 'zoom']);
-const LOGO_ALIAS = { pickmefood: 'pickme' };
+const LOGO_SLUGS = new Set(['alightmotion', 'amongus', 'babbel', 'bigolive', 'brainly', 'bumble', 'candycrushsoda', 'characterai', 'chesscom', 'codmobile', 'coinmaster', 'efootball', 'eightballpool', 'faceapp', 'fcmobile', 'gardenscapes', 'genshin', 'googleplaygames', 'hinge', 'homescapes', 'honkaisr', 'honorofkings', 'inshot', 'kinemaster', 'lastwar', 'lightroom', 'likee', 'lordsmobile', 'medium', 'monopolygo', 'myfitnesspal', 'peacock', 'photomath', 'poe', 'quora', 'remini', 'riseofkingdoms', 'royalmatch', 'shazam', 'stumbleguys', 'subwaysurfers', 'threads', 'tumblr', 'vsco', 'wattpad', 'webtoon', 'whiteoutsurvival', 'wutheringwaves', 'youtubemusic', 'zepeto', 'abans', 'acca', 'accor', 'acer', 'adidas', 'adobe', 'agoda', 'aia', 'airasia', 'airbnb', 'airindia', 'airtel', 'alibaba', 'aliexpress', 'alliancefinance', 'allianz', 'amana', 'amanatakaful', 'amazon', 'amex', 'anghami', 'anker', 'apple', 'arpico', 'arpicoinsurance', 'asiri', 'asos', 'asus', 'atlassian', 'att', 'audi', 'audible', 'autodesk', 'avast', 'aws', 'barista', 'baskinrobbins', 'bata', 'bestbuy', 'binance', 'bitwarden', 'blizzard', 'bmw', 'boc', 'bolt', 'booking', 'bookmyshow', 'britishairways', 'britishcouncil', 'burgerking', 'busseat', 'bybit', 'cadbury', 'calmapp', 'calvinklein', 'canon', 'canva', 'capcut', 'caravanfresh', 'careem', 'cargills', 'cargillsbank', 'carlsjr', 'carnage', 'carrefour', 'casio', 'cathay', 'cdb', 'ceb', 'celltronics', 'centralfinance', 'ceylinco', 'ceypetco', 'chanel', 'chegg', 'chickfila', 'chipotle', 'cima', 'cinnabon', 'cinnamon', 'citibank', 'claude', 'cloudflare', 'codashop', 'coffeebean', 'coinbase', 'combank', 'commercialcredit', 'costa', 'costco', 'coursera', 'creperunner', 'crocs', 'crunchyroll', 'cryptocom', 'cursor', 'dairyqueen', 'damro', 'daraz', 'deepseek', 'deezer', 'delifrance', 'deliveroo', 'dell', 'dfcc', 'dhl', 'dialog', 'dialogpay', 'digitalocean', 'dilmah', 'dinemore', 'discord', 'disney', 'dominos', 'doordash', 'dropbox', 'dsi', 'dunkin', 'duolingo', 'durdans', 'ebay', 'edx', 'emirates', 'envato', 'epicgames', 'etihad', 'etisalat', 'etsy', 'evernote', 'expedia', 'expressvpn', 'facebook', 'fashionbug', 'fedex', 'figma', 'finagle', 'apiit', 'bcas', 'ccc', 'colombouni', 'domex', 'esoft', 'fabbakery', 'heritance', 'horizon', 'iit', 'ipay', 'janashakthi', 'jetwing', 'justpay', 'kdu', 'kiu', 'koombiyo', 'laptoplk', 'lolclife', 'metrobus', 'nanotek', 'nibm', 'ninewells', 'onegalleface', 'popeyes', 'promptxpress', 'pvr', 'railway', 'redline', 'saegis', 'slinsurance', 'thilakawardhana', 'unionchemists', 'wepay', 'yogo', 'elephanthouse', 'fairfirst', 'springsummer', 'fitsair', 'fiveguys', 'fiverr', 'flipkart', 'flydubai', 'foodpanda', 'ford', 'fossil', 'freefire', 'freepik', 'frimi', 'gallefacehotel', 'garena', 'gemini', 'github', 'gitlab', 'glomark', 'gloriajeans', 'godaddy', 'google', 'grab', 'grammarly', 'greencabin', 'gucci', 'gulfair', 'gymshark', 'hameedia', 'hardees', 'hbomax', 'hdfc', 'headspace', 'healthguard', 'helakuru', 'hemas', 'heroku', 'highland', 'hilton', 'hm', 'hnb', 'hnbassurance', 'hnbfinance', 'honda', 'hostinger', 'hotelscom', 'hotstar', 'houseoffashions', 'hoyoverse', 'hp', 'hsbc', 'huawei', 'hutch', 'hyundai', 'icbt', 'icici', 'ielts', 'ihg', 'ikea', 'ikman', 'imo', 'indigo', 'indrive', 'instagram', 'isso', 'javalounge', 'jbl', 'jetbrains', 'jio', 'jollibee', 'kangaroocabs', 'kapruka', 'keells', 'kellyfelder', 'kfc', 'kia', 'king', 'kingshospital', 'klook', 'koko', 'krispykreme', 'lacoste', 'lankahospitals', 'lankaioc', 'lassana', 'laugfs', 'laugfsgas', 'lazada', 'lbfinance', 'leco', 'lego', 'levis', 'lg', 'lidl', 'linkedin', 'litro', 'littlecaesars', 'lolc', 'louisvuitton', 'lufthansa', 'lyft', 'mailchimp', 'malaysiaairlines', 'maliban', 'marriott', 'mastercard', 'mazda', 'mcafee', 'mcash', 'mcb', 'mcdonalds', 'medihelp', 'mercantileinv', 'mercedes', 'meta', 'microsoft', 'midjourney', 'minecraft', 'miniso', 'ministryofcrab', 'mintpay', 'mobilelegends', 'mobitel', 'moneygram', 'muji', 'myntra', 'namecheap', 'nandos', 'nawaloka', 'ndb', 'nestle', 'netflix', 'netlify', 'newbalance', 'nike', 'nintendo', 'nissan', 'nokia', 'nolimit', 'noon', 'nordvpn', 'norton', 'notion', 'nsb', 'nsbm', 'ntb', 'nykaa', 'okx', 'ola', 'omanair', 'onepassword', 'ooredoo', 'openai', 'oppo', 'pabc', 'pandaexpress', 'papajohns', 'paramount', 'parisbaguette', 'patreon', 'payhere', 'payoneer', 'paypal', 'pelwatte', 'peoples', 'peoplesinsurance', 'peoplesleasing', 'peotv', 'pepsi', 'pereraandsons', 'perplexity', 'philips', 'pickme', 'pickmefood', 'picsart', 'pinterest', 'pizzahut', 'playstation', 'pret', 'prima', 'primevideo', 'proton', 'pubg', 'puma', 'qatarairways', 'quizlet', 'razer', 'rdb', 'realme', 'redbull', 'reddit', 'remitly', 'replit', 'revolut', 'riot', 'roblox', 'sampath', 'scb', 'scope', 'scribd', 'sdb', 'senkadagala', 'sephora', 'seylan', 'shakeshack', 'shangrila', 'shein', 'shell', 'shopee', 'shopify', 'shutterstock', 'singaporeair', 'singer', 'singerfinance', 'singhagiri', 'siyapatha', 'skechers', 'skillshare', 'skrill', 'skyscanner', 'slack', 'sliit', 'slt', 'snapchat', 'softlogic', 'softlogicfinance', 'softlogiclife', 'sonyliv', 'soundcloud', 'spaceylon', 'spar', 'spotify', 'squarespace', 'srilankan', 'standardchartered', 'starbucks', 'starlink', 'stc', 'steam', 'strava', 'stripe', 'subway', 'supercell', 'surfshark', 'swiggy', 'tacobell', 'taj', 'takas', 'talabat', 'tecno', 'telegram', 'temu', 'tesco', 'tesla', 'texaschicken', 'tidal', 'tiktok', 'tinder', 'tommy', 'toyota', 'trello', 'tripadvisor', 'tripcom', 'trivago', 'truecaller', 'turkish', 'tvs', 'twitch', 'twitter', 'uber', 'ubereats', 'udemy', 'unionassurance', 'unionbank', 'uniqlo', 'unityengine', 'upalis', 'upay', 'ups', 'upwork', 'vallibelfinance', 'vercel', 'verizon', 'viber', 'victoriassecret', 'vijithayapa', 'viu', 'volkswagen', 'vox', 'walmart', 'wasi', 'waterboard', 'wendys', 'westernunion', 'whatsapp', 'wise', 'wix', 'wordpress', 'xbox', 'xiaomi', 'yamaha', 'youtube', 'zara', 'zee5', 'zoho', 'zomato', 'zoom']);
+const LOGO_ALIAS = { pickmefood: 'pickme', callofduty: 'codmobile' };
 const logoSlug = (slug) => { const k = LOGO_SLUGS.has(slug) ? slug : LOGO_ALIAS[slug]; return k && LOGO_SLUGS.has(k) ? k : null; };
 const logoImg = (slug, alt = '') => `<img src="logos/${slug}.webp" alt="${escapeHtml(alt)}" decoding="async" draggable="false" onerror="this.parentNode.classList.remove('has-logo');this.remove()">`;
 const brandBadge = (b, extra = '') => {
@@ -3704,6 +3766,8 @@ const parseBankSms = (msg) => {
         const rm = body.match(/\b(?:remarks?|narration|description|desc|details?|purpose)\s*[:\-]\s*([A-Za-z][A-Za-z0-9 &'.\-\/]{1,40}?)\s*(?:\.\s*(?:bal|avl|available)\b|[.;,]\s|[.;,]?$|\s+(?:bal|avl|available)\b)/i);
         if (rm && !/^(n\/?a|nil|none|-+)$/i.test(rm[1].trim())) merchant = titleCase(rm[1].trim().replace(/[.\-\/]+$/, '')).slice(0, 40);
     }
+    const billed = merchant ? storeBilled(merchant) : null;
+    if (billed) merchant = billed.name;
     let brand = merchant ? brandFor(merchant, true) : null;
     // "... from the ComBank Digital" / "via BOC Smart": the bank itself (its app) is how the money moved, not who it was.
     if (brand && bank && brand.slug === bank.logo) { merchant = ''; brand = null; }
@@ -3748,7 +3812,7 @@ const parseBankSms = (msg) => {
     if (type === 'cardpay') checks.push('a payment to your own card is a transfer, not income');
     return {
         id: String(msg.id), type, kind: kind.kind, kindLabel: kind.label, amount: amt.value, currency: amt.cur, fx,
-        bank: bankName, desc: desc.slice(0, 80), merchant, category, date: when.date, time: when.time, ref, last4, last4Card,
+        bank: bankName, desc: desc.slice(0, 80), merchant, ...(billed ? { via: billed.via } : {}), category, date: when.date, time: when.time, ref, last4, last4Card,
         confidence: checks.length ? 'medium' : 'high', checks, dedupe, masked: maskSms(body).slice(0, 400),
         cardSide: /\bdebited\b/.test(t) ? 'from' : 'to',
         source, sources: [source], sourceIds: [String(msg.id)], bodyKeys: [hashToInt(body.toLowerCase())],
@@ -4300,7 +4364,7 @@ const smsForeignCharge = (i, acc) => {
 };
 const smsApply = (i, accountId) => {
     if (i.type === 'cardpay' || i.type === 'reversal') return null; // never an entry of their own
-    const note = `From ${i.bank} (${sourceShort(i.sources)})${i.fx ? ` · ${formatCurrency(i.fx.amount, i.fx.currency)}` : ''}`;
+    const note = `From ${i.bank} (${sourceShort(i.sources)})${i.via ? ` · paid through ${i.via}` : ''}${i.fx ? ` · ${formatCurrency(i.fx.amount, i.fx.currency)}` : ''}`;
     if (i.type === 'atm') {
         const from = accountById(accountId);
         const hadWallet = !!cashWallet(from.id);
