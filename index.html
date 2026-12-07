@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.68.8">
+    <link rel="stylesheet" href="style.css?v=4.69.0">
 </head>
 <body data-view="dashboard">
 
@@ -475,6 +475,17 @@
                     </article>
 
                     <div class="settings-group">
+                        <h2 class="section-label">Vela Premium</h2>
+                        <div class="card list-card">
+                            <button class="row-btn" type="button" data-action="open-premium">
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-target"/></svg></span>
+                                <span class="row-label"><span>Vela Premium</span><span id="premium-desc">Rs. 200 a month. Try the demo, no money taken</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="settings-group">
                         <h2 class="section-label">Money</h2>
                         <div class="card list-card">
                             <button class="row-btn" type="button" data-action="open-currencies">
@@ -620,7 +631,7 @@
                             <div class="bank-options" id="bank-options">
                                 <div class="setting" id="sms-auto-row">
                                     <div class="setting-row">
-                                        <div class="setting-text"><span class="setting-title">Add confident ones automatically</span><span class="setting-desc">Off: Vela asks before every bank transaction. On: clear, complete ones are added straight away; anything unclear still asks.</span></div>
+                                        <div class="setting-text"><span class="setting-title">Add clear ones automatically</span><span class="setting-desc">Off: Vela asks before every bank transaction. On: a clear payment, money in or ATM withdrawal is added the moment the SMS or bank app alert arrives, even while Vela is closed, and Vela tells you with a notification. Anything unclear still asks.</span></div>
                                         <button class="switch" type="button" role="switch" aria-checked="false" id="switch-sms-auto" aria-label="Add confident bank transactions automatically"></button>
                                     </div>
                                 </div>
@@ -1746,6 +1757,18 @@
         </div>
     </div>
 
+    <!-- Vela Premium (demo: no payment is made) -->
+    <div class="sheet-overlay" id="modal-premium" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="premium-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="premium-title">Vela Premium</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body" id="premium-body"></div>
+        </div>
+    </div>
+
     <!-- Choose a brand logo for a name -->
     <div class="sheet-overlay" id="modal-brand-pick" aria-hidden="true">
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="brand-pick-title">
@@ -2107,7 +2130,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.68.8"></script>
+    <script src="app.js?v=4.69.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

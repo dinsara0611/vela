@@ -109,9 +109,8 @@ public class BankNotificationListener extends NotificationListenerService {
             item.put("body", body);
             item.put("date", postTime > 0 ? postTime : System.currentTimeMillis());
             boolean merged = SmsStore.alreadyNotified(this, item, info);
-            if (!SmsStore.add(this, item)) return;
-            if (SmsReaderPlugin.isForeground()) SmsReaderPlugin.emit(item);
-            else if (!merged) SmsStore.notify(this, item, info);
+            if (!SmsStore.add(this, item)) return; // already kept, added or ignored: an update or a repost
+            SmsStore.deliver(this, item, info, merged);
         } catch (Exception e) {
             // Never crash on an odd notification.
         }

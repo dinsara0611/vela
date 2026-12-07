@@ -34,8 +34,7 @@ public class SmsReceiver extends BroadcastReceiver {
             item.put("date", date);
             boolean merged = SmsStore.alreadyNotified(ctx, item, info);
             if (!SmsStore.add(ctx, item)) return;
-            if (SmsReaderPlugin.isForeground()) SmsReaderPlugin.emit(item);
-            else if (!merged) SmsStore.notify(ctx, item, info);
+            SmsStore.deliver(ctx, item, info, merged);
         } catch (Exception e) {
             // Never crash on an odd message.
         }

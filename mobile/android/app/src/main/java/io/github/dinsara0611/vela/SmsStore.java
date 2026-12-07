@@ -49,6 +49,146 @@ final class SmsStore {
     static boolean notifOn(Context ctx) { return prefs(ctx).getBoolean("notifEnabled", false) && !paused(ctx); }
     static final long SAME_WINDOW_MS = 15 * 60 * 1000L;
 
+    /** "Add clear bank transactions automatically" is on in Vela. */
+    static boolean autoOn(Context ctx) { return prefs(ctx).getBoolean("autoAdd", false); }
+
+    /** Banks that have a Vela account to record into (sent by Vela; without one a detection always asks). */
+    static Set<String> autoBanks(Context ctx) {
+        return new HashSet<>(prefs(ctx).getStringSet("autoBanks", new HashSet<>()));
+    }
+
+    /**
+     * Whether Vela will record this detection without asking: auto-add is on, the bank has an account in Vela, and it
+     * is a plain payment, money in or ATM withdrawal with an amount. Card payments, reversals and anything the other
+     * source already reported still go through review. Vela makes the final check when it records it.
+     */
+    static boolean recordsByItself(Context ctx, BankSms.Info info) {
+        if (info == null || !autoOn(ctx) || !autoBanks(ctx).contains(info.bank)) return false;
+        return "out".equals(info.direction) || "in".equals(info.direction) || "atm".equals(info.direction);
+    }
+
+    /**
+     * After a new detection is kept: tell Vela if it's running (open or in the background, so it records it now), and
+     * show Vela's own notification when Vela isn't on screen.
+     */
+    static void deliver(Context ctx, JSONObject item, BankSms.Info info, boolean merged) {
+        // Money out of one bank and the same money into another close together: a transfer between your own
+        // accounts. One "transfer" notification instead of an expense and an income.
+        JSONObject partner = merged ? null : movePartner(ctx, item, info);
+        if (partner != null) {
+            BankSms.Info other = infoOf(partner);
+            boolean out = "out".equals(info.direction);
+            boolean auto = autoOn(ctx) && autoBanks(ctx).contains(info.bank) && autoBanks(ctx).contains(other.bank);
+            try { item.put("auto", auto); } catch (Exception e) { /* ignore */ }
+            if (auto) updateStored(ctx, item);
+            if (SmsReaderPlugin.isAlive()) SmsReaderPlugin.emit(item);
+            if (!SmsReaderPlugin.isForeground()) {
+                NotificationManagerCompat.from(ctx).cancel(notificationId(partner.optString("id")));
+                notifyMove(ctx, item, out ? info : other, out ? other : info, auto);
+            }
+            return;
+        }
+        boolean auto = recordsByItself(ctx, info) && !merged;
+        try { item.put("auto", auto); } catch (Exception e) { /* ignore */ }
+        if (auto) updateStored(ctx, item);
+        if (SmsReaderPlugin.isAlive()) SmsReaderPlugin.emit(item);
+        if (!SmsReaderPlugin.isForeground() && !merged) notify(ctx, item, info, auto);
+    }
+
+    static BankSms.Info infoOf(JSONObject o) {
+        return "notification".equals(o.optString("source"))
+            ? BankSms.parse(null, o.optString("body"), o.optString("bank", null))
+            : BankSms.parse(o.optString("address"), o.optString("body"));
+    }
+
+    private static final java.util.regex.Pattern SHOP = java.util.regex.Pattern.compile("(?i)\\b(purchase|pos|card ending|debit card|credit card|merchant|salary|interest|refund)\\b");
+    private static final java.util.regex.Pattern MOVE_WORDS = java.util.regex.Pattern.compile("(?i)\\b(transfer(red)?|ceft|slips|fund|credited|debited|deposit(ed)?|received|sent|remittance)\\b");
+
+    /** A waiting detection from another bank going the other way, same amount and currency, within 3 hours. */
+    static synchronized JSONObject movePartner(Context ctx, JSONObject item, BankSms.Info info) {
+        if (info == null || !("out".equals(info.direction) || "in".equals(info.direction))) return null;
+        String body = item.optString("body");
+        if (SHOP.matcher(body).find() || !MOVE_WORDS.matcher(body).find()) return null;
+        JSONArray list = all(ctx);
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            if (o == null || o.optString("id").equals(item.optString("id"))) continue;
+            BankSms.Info other = infoOf(o);
+            if (other == null || other.bank.equals(info.bank) || other.direction.equals(info.direction)) continue;
+            if (!("out".equals(other.direction) || "in".equals(other.direction))) continue;
+            if (!other.currency.equals(info.currency) || Math.abs(other.value() - info.value()) >= 0.005) continue;
+            if (Math.abs(o.optLong("date") - item.optLong("date")) > 3 * 3600 * 1000L) continue;
+            String ob = o.optString("body");
+            if (SHOP.matcher(ob).find() || !MOVE_WORDS.matcher(ob).find()) continue;
+            return o;
+        }
+        return null;
+    }
+
+    /** "Transfer between your accounts": recorded (auto-add on) or to review. */
+    static void notifyMove(Context ctx, JSONObject item, BankSms.Info out, BankSms.Info in, boolean recorded) {
+        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return;
+        NotificationManager manager = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "Bank transactions to review", NotificationManager.IMPORTANCE_HIGH);
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+            manager.createNotificationChannel(ch);
+        }
+        String id = item.optString("id");
+        String money = ("USD".equals(out.currency) ? "$" : "LKR".equals(out.currency) ? "Rs. " : out.currency + " ") + out.amount;
+        String what = money + " moved from " + out.bank + " to " + in.bank;
+        Intent open = new Intent(ctx, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        open.putExtra(recorded ? "velaRecorded" : "velaReview", id);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+        Notification hidden = new NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_vela).setColor(0xFF9B51E0)
+            .setContentTitle("Vela").setContentText("Money moved between your accounts. Unlock to see it.").build();
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_vela)
+            .setColor(0xFF9B51E0)
+            .setContentTitle(recorded ? "Transfer recorded" : "Transfer between your accounts")
+            .setContentText(what + (recorded ? ". Added to Vela." : ". Tap to record it."))
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(what + ". It isn't spending or income"
+                + (recorded ? ": Vela recorded it as a transfer." : ". Tap to check and record it as a transfer.")
+                + (out.bank.equals(in.bank) ? "" : " " + out.bank + "'s transfer charge is added too.")))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(hidden)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(ctx, notificationId(id) + 4, open, flags));
+        try { manager.notify(notificationId(id), b.build()); } catch (SecurityException e) { /* notifications off */ }
+    }
+
+    private static synchronized void updateStored(Context ctx, JSONObject item) {
+        JSONArray list = all(ctx);
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            if (o != null && item.optString("id").equals(o.optString("id"))) {
+                try { list.put(i, item); } catch (Exception e) { return; }
+                save(ctx, list);
+                return;
+            }
+        }
+    }
+
+    /** Vela couldn't record an "auto" detection after all (it needs a check): show the review notification instead. */
+    static void askToReview(Context ctx, String id) {
+        JSONArray list = all(ctx);
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            if (o == null || !id.equals(o.optString("id"))) continue;
+            BankSms.Info info = "notification".equals(o.optString("source"))
+                ? BankSms.parse(null, o.optString("body"), o.optString("bank", null))
+                : BankSms.parse(o.optString("address"), o.optString("body"));
+            if (info != null) notify(ctx, o, info, false);
+            return;
+        }
+    }
+
     /** The bank apps the user picked in Vela (only these are read). */
     static Set<String> bankApps(Context ctx) {
         return new HashSet<>(prefs(ctx).getStringSet("bankApps", new HashSet<>()));
@@ -189,7 +329,10 @@ final class SmsStore {
     }
 
     /** Added or ignored in Vela: forget them, remember they're done, remove their notifications. */
-    static synchronized void remove(Context ctx, Set<String> ids) {
+    static synchronized void remove(Context ctx, Set<String> ids) { remove(ctx, ids, false); }
+
+    /** keepNotice: recorded automatically, so Vela's "recorded" notification stays until the user swipes it away. */
+    static synchronized void remove(Context ctx, Set<String> ids, boolean keepNotice) {
         JSONArray list = all(ctx);
         JSONArray out = new JSONArray();
         Set<String> doneText = new HashSet<>();
@@ -206,6 +349,7 @@ final class SmsStore {
         done.addAll(ids);
         done.addAll(doneText);
         prefs(ctx).edit().putStringSet(HANDLED, done).apply();
+        if (keepNotice) return;
         NotificationManagerCompat nm = NotificationManagerCompat.from(ctx);
         for (String id : ids) nm.cancel(notificationId(id));
     }
@@ -229,7 +373,9 @@ final class SmsStore {
      * "Bank transaction detected" notification. Respects the user's notification settings, shows no amounts on the
      * lock screen, opens the review screen when tapped, and can be swiped away (the detection stays in Vela).
      */
-    static void notify(Context ctx, JSONObject item, BankSms.Info info) {
+    static void notify(Context ctx, JSONObject item, BankSms.Info info) { notify(ctx, item, info, false); }
+
+    static void notify(Context ctx, JSONObject item, BankSms.Info info, boolean recorded) {
         if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return;
         NotificationManager manager = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null) return;
@@ -251,6 +397,34 @@ final class SmsStore {
             : "atm".equals(info.direction) ? money + " ATM withdrawal from " + info.bank + "."
             : "cardpay".equals(info.direction) ? money + " paid to your " + info.bank + " card."
             : money + " reversal at " + info.bank + ".";
+        if (recorded) {
+            // Recorded without asking: say so, with the amount and bank; tapping opens Vela. No amounts on the lock screen.
+            String kind = "out".equals(info.direction) ? "Expense recorded" : "in".equals(info.direction) ? "Income recorded" : "Cash withdrawal recorded";
+            String what = "out".equals(info.direction) ? money + " spent from " + info.bank
+                : "in".equals(info.direction) ? money + " received in " + info.bank
+                : money + " taken out at an ATM from " + info.bank;
+            Notification hidden = new NotificationCompat.Builder(ctx, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_vela).setColor(0xFF9B51E0)
+                .setContentTitle("Vela").setContentText("A bank transaction was recorded. Unlock to see it.").build();
+            Intent see = new Intent(ctx, MainActivity.class);
+            see.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            see.putExtra("velaRecorded", id);
+            NotificationCompat.Builder r = new NotificationCompat.Builder(ctx, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_vela)
+                .setColor(0xFF9B51E0)
+                .setContentTitle(kind)
+                .setContentText(what + ". Added to Vela.")
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(what + ". Vela added it to your " + info.bank + " account. Tap to see it, or to change or delete it."))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(hidden)
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(ctx, notificationId(id) + 3, see, flags));
+            try { manager.notify(notificationId(id), r.build()); } catch (SecurityException e) { /* notifications off */ }
+            return;
+        }
         Notification publicVersion = new NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_vela)
             .setColor(0xFF9B51E0)

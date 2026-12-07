@@ -5758,3 +5758,20 @@ html.is-december:not(.no-snow) .hero-amount.is-masked::after { animation-delay: 
 }
 .sec-all-btn[aria-pressed="true"] { background: var(--primary-grad); border-color: transparent; color: #fff; }
 .sec-all-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Vela Premium (demo) */
+.premium-lead { margin: 0 0 12px; color: var(--text-2, var(--text)); }
+.premium-features { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 10px; }
+.premium-features li, .premium-method { display: flex; gap: 12px; align-items: center; }
+.premium-features li > span:last-child, .premium-method > span:last-child { display: flex; flex-direction: column; min-width: 0; text-align: left; }
+.premium-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.premium-plan, .premium-method { font: inherit; color: var(--text); background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 16px; padding: 12px; cursor: pointer; }
+.premium-plan { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.premium-plan-name { font-weight: 600; }
+.premium-plan-price { font-size: 1.35rem; font-weight: 700; }
+.premium-plan[aria-checked="true"], .premium-method[aria-checked="true"] { border-color: var(--primary); background: var(--primary-soft); }
+.premium-methods { display: grid; gap: 8px; margin-bottom: 16px; }
+.premium-demo-note { display: flex; gap: 8px; align-items: flex-start; font-size: var(--fs-sm); margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.premium-active { padding: 14px; border-radius: 16px; background: var(--primary-soft); margin-bottom: 16px; }
+.premium-active p { margin: 0 0 6px; }
+.premium-badge { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; color: var(--primary); }

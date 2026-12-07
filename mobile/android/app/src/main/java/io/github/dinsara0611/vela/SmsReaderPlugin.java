@@ -52,6 +52,13 @@ public class SmsReaderPlugin extends Plugin {
 
     private void handleIntent(Intent intent) {
         if (intent == null) return;
+        String recorded = intent.getStringExtra("velaRecorded");
+        if (recorded != null) {
+            intent.removeExtra("velaRecorded");
+            JSObject o = new JSObject();
+            o.put("id", recorded);
+            notifyListeners("recordedOpened", o, true);
+        }
         String review = intent.getStringExtra("velaReview");
         if (review != null) {
             boolean add = intent.getBooleanExtra("velaAdd", false);
@@ -94,6 +101,12 @@ public class SmsReaderPlugin extends Plugin {
     @Override
     protected void handleOnPause() {
         foreground = false;
+    }
+
+    /** Vela's screen exists (open or in the background), so a detection can be recorded right away. */
+    static boolean isAlive() {
+        SmsReaderPlugin p = instance;
+        return p != null && p.getActivity() != null && !p.getActivity().isFinishing() && !p.getActivity().isDestroyed();
     }
 
     static boolean isForeground() {
@@ -455,7 +468,29 @@ public class SmsReaderPlugin extends Plugin {
         } catch (Exception e) {
             // nothing
         }
-        SmsStore.remove(getContext(), ids);
+        SmsStore.remove(getContext(), ids, Boolean.TRUE.equals(call.getBoolean("keepNotice", false)));
+        call.resolve();
+    }
+
+    /** "Add clear bank transactions automatically" on or off, and the banks that have an account in Vela. */
+    @PluginMethod
+    public void setAutoAdd(PluginCall call) {
+        Set<String> banks = new HashSet<>();
+        try {
+            JSArray arr = call.getArray("banks", new JSArray());
+            for (int i = 0; i < arr.length(); i++) banks.add(arr.getString(i));
+        } catch (Exception e) {
+            // keep empty
+        }
+        SmsStore.prefs(getContext()).edit().putBoolean("autoAdd", Boolean.TRUE.equals(call.getBoolean("enabled", false))).putStringSet("autoBanks", banks).apply();
+        call.resolve();
+    }
+
+    /** A detection Vela said it would record needs a check after all: replace its notification with the review one. */
+    @PluginMethod
+    public void needsReview(PluginCall call) {
+        String id = call.getString("id");
+        if (id != null) SmsStore.askToReview(getContext(), id);
         call.resolve();
     }
 }

@@ -480,7 +480,7 @@ export async function run() {
     const pasted = (id, body, at = NOW) => ({ id, address: 'Pasted', shared: true, body, date: at });
     const freshEngine = () => { localStorage.removeItem('VELA_SMS'); (0, eval)('smsQueue = []'); };
     const fakeBankPlugin = (status = {}, extra = {}) => {
-        const calls = { cleared: [], listeners: {}, opened: [], disconnected: 0, deleted: 0, paused: [], requested: 0 };
+        const calls = { cleared: [], kept: [], auto: [], review: [], listeners: {}, opened: [], disconnected: 0, deleted: 0, paused: [], requested: 0 };
         const st = { sdk: 37, smsAvailable: true, notifAvailable: false, smsPermission: 'granted', smsEnabled: true, paused: false, restrictedSettings: 'allowed', installSource: 'other', postNotifications: true, lastDetected: 0, pending: 0, ...status };
         window.Capacitor = { isNativePlatform: () => true, Plugins: {
             SmsReader: {
@@ -489,7 +489,8 @@ export async function run() {
                 disconnect: async () => { calls.disconnected++; st.smsEnabled = false; }, deleteDetections: async () => { calls.deleted++; },
                 openAppSettings: async () => { calls.opened.push('app'); },
                 getPending: async () => ({ messages: extra.pending || [] }), readInbox: async () => ({ messages: extra.inbox || [] }),
-                clearHandled: async ({ ids }) => { calls.cleared.push(...ids); }, addListener: (name, fn) => { calls.listeners[name] = fn; }
+                clearHandled: async ({ ids, keepNotice }) => { calls.cleared.push(...ids); if (keepNotice) calls.kept.push(...ids); },
+                setAutoAdd: async (o) => { calls.auto.push(o); }, needsReview: async ({ id }) => { calls.review.push(id); }, addListener: (name, fn) => { calls.listeners[name] = fn; }
             },
             LocalNotifications: { checkPermissions: async () => ({ display: 'granted' }), requestPermissions: async () => ({ display: 'granted' }) }
         } };
@@ -3322,6 +3323,128 @@ export async function run() {
         s().transactions = s().transactions.filter((t) => !(t.amount === 2345 && t.bank));
         g('saveState')();
         return (read && !stranger && one && added === 1 && !again) || `read ${read}, stranger app ignored ${!stranger}, one entry with both sources ${one} (${q.length}: ${q.map((x) => x.sources.join('+')).join(', ')}), added ${added}, offered again ${again}`;
+    });
+
+    await T('ePassbook alert while Vela is closed: recorded at once (balance, entry), the "recorded" notification kept, recorded only once; an unclear one asks instead', async () => {
+        const saved = window.Capacitor;
+        const { calls } = fakeBankPlugin({ notifAvailable: true });
+        const p0 = g('smsPrefs')(); const hadAuto = p0.autoAdd; p0.autoAdd = true; g('saveSmsPrefs')(p0);
+        // One Commercial Bank account (with two, Vela can't know which one, so nothing is recorded by itself).
+        const allAccs = s().accounts;
+        const cb = { ...(allAccs.find((a) => a.kind !== 'cash') || allAccs[0]), id: 'acc-auto-cb', name: 'Commercial Bank' };
+        s().accounts = [cb];
+        try {
+            g('syncAutoAdd')();
+            const sent = calls.auto[calls.auto.length - 1] || {};
+            const told = sent.enabled === true && (sent.banks || []).includes('Commercial Bank');
+            const acc = g('smsAccountFor')({ bank: 'Commercial Bank' });
+            const bal0 = g('accountBalance')(s().accounts.find((a) => a.id === acc));
+            const t0 = Date.now();
+            const body = 'Debit Alert. LKR 2,537.40 debited from A/C 8001XXXX559 for PIZZA HUT COLOMBO 07';
+            const raw = { id: `ntf-auto-${t0}`, source: 'notification', address: 'net.combank.passbook', bank: 'Commercial Bank', body, date: t0, auto: true };
+            g('smsTake')([raw]);
+            const rec = s().transactions.filter((t) => t.amount === 2537.4 && t.bank && (t.bank.sourceIds || []).includes(raw.id));
+            const bal1 = g('accountBalance')(s().accounts.find((a) => a.id === acc));
+            const kept = calls.kept.includes(raw.id);
+            // ePassbook updates or re-posts the same alert, or the app is opened later: not a second entry.
+            g('smsTake')([{ ...raw, id: `ntf-auto-${t0}-again`, date: t0 + 90000 }]);
+            g('smsTake')([raw]);
+            const count = s().transactions.filter((t) => t.amount === 2537.4 && t.bank && /pizza/i.test(t.bank.merchant || t.desc)).length;
+            // The word-for-word copy waits for a check (and the phone is told to ask), never a second entry.
+            const copyAsked = calls.review.includes(`ntf-auto-${t0}-again`);
+            // A card payment the phone can't record alone is never announced as recorded: when Vela finds an
+            // "auto" one it can't add (here: no account to put it in), it asks the phone to show the review instead.
+            const odd = { id: `ntf-auto-${t0}-odd`, source: 'notification', address: 'net.combank.passbook', bank: 'Commercial Bank', body: 'Debit Alert. LKR 3,100.00 debited from A/C 8001XXXX559 for SPAR MARKET', date: t0 + 200000, auto: true };
+            s().accounts = [cb, { ...cb, id: 'acc-auto-cb2', name: 'Commercial Bank 2' }];
+            g('smsTake')([odd]);
+            s().accounts = [cb];
+            const asked = calls.review.includes(odd.id) && !s().transactions.some((t) => t.amount === 3100 && t.bank);
+            return (told && rec.length === 1 && Math.abs(bal0 - bal1 - 2537.4) < 0.01 && kept && count === 1 && copyAsked && asked)
+                || `queue ${JSON.stringify(g('smsQueue').filter((i) => i.amount === 2537.4).map((i) => [i.confidence, i.type, !!g('smsMatchFor')(i), g('smsAccountFor')(i)]))}, recorded ${rec.length}, balance ${bal0} -> ${bal1}, notice kept ${kept}, entries ${count}, copy asked ${copyAsked}, unclear one asked ${asked}`;
+        } finally {
+            s().accounts = allAccs;
+            s().transactions = s().transactions.filter((t) => !((t.amount === 2537.4 || t.amount === 3100) && t.bank));
+            g('smsQueue').splice(0, g('smsQueue').length, ...g('smsQueue').filter((i) => i.amount !== 3100 && i.amount !== 2537.4));
+            const p1 = g('smsPrefs')(); p1.autoAdd = hadAuto; g('saveSmsPrefs')(p1);
+            g('saveState')();
+            window.Capacitor = saved;
+        }
+    });
+
+    await T('A dollar bill (Claude $20) paid from a rupee bank account is kept in rupees with the bank charge, so the list and the edit form show the same amount; old dollar entries are fixed once', async () => {
+        const allAccs = s().accounts;
+        const base = allAccs.find((a) => a.kind !== 'cash') || allAccs[0];
+        const cb = { ...base, id: 'acc-fx-c', name: 'Commercial Bank', currency: 'LKR', kind: 'bank' };
+        s().accounts = allAccs.concat(cb);
+        const keep = s().transactions.slice();
+        try {
+            const bill = { id: 'bill-fx-claude', type: 'expense', name: 'Claude', amount: 20, currency: 'USD', category: 'Subscriptions', frequency: 'monthly', nextDate: g('todayISO')(), accountId: 'acc-fx-c' };
+            const tx = g('logBill')(bill, g('todayISO')());
+            const want = g('fxCharge')(20, 'USD', cb);
+            const kept = tx.currency === 'LKR' && tx.amount === want && tx.fx && tx.fx.amount === 20 && tx.fx.currency === 'USD' && tx.fx.estimated === true;
+            // The edit form shows the same rupees the list shows.
+            g('openEditTx')(tx.id);
+            await wait(150);
+            const form = g('toNumber')($('tx-charged').value, 0);
+            await close('modal-tx');
+            // An old entry saved in dollars by a bank message: fixed once, the same way.
+            s().transactions.push({ id: 'tx-fx-old', type: 'expense', desc: 'Claude', amount: 20, currency: 'USD', category: 'Subscriptions', date: g('todayISO')(), accountId: 'acc-fx-c', bank: { bank: 'Commercial Bank', sources: ['sms'], sourceIds: ['x'] }, note: '', createdAt: Date.now(), receipt: null });
+            const n = g('settleOldFx')();
+            const old = s().transactions.find((t) => t.id === 'tx-fx-old');
+            const fixed = n >= 1 && old.currency === 'LKR' && old.amount === want && old.fx && old.fx.estimated;
+            return (kept && form === want && fixed) || `kept in rupees ${kept} (${tx.amount} ${tx.currency}, want ${want}), edit form ${form}, old entry fixed ${fixed}`;
+        } finally {
+            s().transactions = keep;
+            s().accounts = allAccs;
+            g('saveState')();
+        }
+    });
+
+    await T('Transfer between own accounts: Sampath out + ComBank in is one transfer (not spending or income) with the Rs. 25 transfer charge; a hand-typed transfer is not doubled; a recorded expense becomes the transfer', async () => {
+        const allAccs = s().accounts;
+        const base = allAccs.find((a) => a.kind !== 'cash') || allAccs[0];
+        const sp = { ...base, id: 'acc-mv-s', name: 'Sampath Bank', currency: 'LKR', kind: 'bank' };
+        const cb = { ...base, id: 'acc-mv-c', name: 'Commercial Bank', currency: 'LKR', kind: 'bank' };
+        // Only these two (the test data may already have another Commercial Bank account, which makes it unclear).
+        s().accounts = [sp, cb];
+        const keep = s().transactions.slice();
+        try {
+            const t0 = Date.now();
+            const out = (id, at, amt = '6,500.00') => ({ id, address: 'SAMPATH', body: `Your A/C 1234XXXX5678 has been debited by LKR ${amt} for a CEFT fund transfer via Vishwa`, date: at });
+            const inn = (id, at, amt = '6,500.00') => ({ id, source: 'notification', address: 'net.combank.passbook', bank: 'Commercial Bank', body: `Credit Alert. LKR ${amt} credited to A/C 8001XXXX559 CEFT transfer`, date: at });
+            const before = g('smsQueue').length;
+            g('smsTake')([out(`mv-o-${t0}`, t0), inn(`mv-i-${t0}`, t0 + 60000)]);
+            const q = g('smsQueue').slice(before);
+            const card = q.length === 1 && q[0].type === 'move' && q[0].move.fromAccountId === 'acc-mv-s' && q[0].move.toAccountId === 'acc-mv-c';
+            let recorded = false; let fee = 0; let spent = null;
+            if (card) {
+                const spent0 = g('monthStats')().spent;
+                const r = g('smsApply')(q[0], 'acc-mv-s'); g('smsHandled')([q[0].id]);
+                recorded = !!r && r.type === 'transfer' && r.accountId === 'acc-mv-s' && r.toAccountId === 'acc-mv-c' && r.amount === 6500;
+                fee = s().transactions.filter((t) => t.feeFor === (r && r.id)).reduce((n, t) => n + t.amount, 0);
+                spent = g('monthStats')().spent - spent0;
+            }
+            // Typed by hand first (like "Transfer Sampath Bank to Commercial Bank"), then both messages: nothing new.
+            s().transactions.push({ id: 'tx-mv-hand', type: 'transfer', desc: 'Transfer', amount: 3200, currency: 'LKR', accountId: 'acc-mv-s', toAccountId: 'acc-mv-c', toAmount: 3200, toCurrency: 'LKR', category: 'Transfer', date: g('todayISO')(), note: '', createdAt: Date.now(), recurringId: null, receipt: null });
+            const b2 = g('smsQueue').length;
+            g('smsTake')([out(`mv-o2-${t0}`, t0 + 600000, '3,200.00'), inn(`mv-i2-${t0}`, t0 + 660000, '3,200.00')]);
+            const handNotDoubled = g('smsQueue').length === b2 && s().transactions.filter((t) => t.amount === 3200).length === 1;
+            // Recorded as income first (added straight away), then the Sampath debit: the income becomes the transfer.
+            const p0 = g('smsPrefs')(); const hadAuto = p0.autoAdd; p0.autoAdd = true; g('saveSmsPrefs')(p0);
+            g('smsTake')([inn(`mv-i3-${t0}`, t0 + 1200000, '4,100.00')]);
+            const inc = s().transactions.find((t) => t.amount === 4100 && t.type === 'income');
+            g('smsTake')([out(`mv-o3-${t0}`, t0 + 1260000, '4,100.00')]);
+            p0.autoAdd = hadAuto; g('saveSmsPrefs')(p0);
+            const became = inc && inc.type === 'transfer' && inc.accountId === 'acc-mv-s' && inc.toAccountId === 'acc-mv-c'
+                && s().transactions.filter((t) => t.amount === 4100).length === 1;
+            return (card && recorded && fee === 25 && spent === 25 && handNotDoubled && became)
+                || `one card ${card} (${q.map((x) => x.type).join(',')}), recorded ${recorded}, fee ${fee}, spending changed by ${spent}, typed transfer not doubled ${handNotDoubled}, recorded income became transfer ${became} (${inc && inc.type})`;
+        } finally {
+            s().transactions = keep;
+            s().accounts = allAccs;
+            g('smsQueue').splice(0, g('smsQueue').length, ...g('smsQueue').filter((i) => !/^mv-/.test(i.id)));
+            g('saveState')();
+        }
     });
 
     await T('Subscriptions from the bank: "Google One" on a card SMS is a subscription that pays its bill; the ePassbook alert hours later (account number, not card) is the same payment', async () => {

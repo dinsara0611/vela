@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.68.8';
+const APP_VERSION = '4.69.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -998,6 +998,10 @@ const normalizeState = (raw) => {
         base.config.lock = { enabled: !!cfg.lock.enabled, hash: String(cfg.lock.hash), salt: String(cfg.lock.salt), biometric: !!cfg.lock.biometric };
     }
     base.config.lastAccount = cfg.lastAccount ? String(cfg.lastAccount) : null;
+    // Vela Premium demo (no payment): which plan and payment method were picked, and when it started.
+    if (cfg.premiumDemo && typeof cfg.premiumDemo === 'object' && Number.isFinite(Number(cfg.premiumDemo.since))) {
+        base.config.premiumDemo = { plan: cfg.premiumDemo.plan === 'year' ? 'year' : 'month', method: ['card', 'carrier', 'play', 'paypal'].includes(cfg.premiumDemo.method) ? cfg.premiumDemo.method : 'card', since: Number(cfg.premiumDemo.since) };
+    }
     if (cfg.priceBook && typeof cfg.priceBook === 'object') {
         Object.keys(cfg.priceBook).forEach((cur) => {
             const src = cfg.priceBook[cur];
@@ -1613,6 +1617,24 @@ const renderActive = () => {
     viewTxMemo = new Map();
     try { renderActiveNow(); } finally { balanceMemo = null; viewTxMemo = null; }
     pushWidget();
+    syncAutoAdd();
+    try { updatePremiumDesc(); } catch (e) { /* not ready yet */ }
+};
+// The Android app records clear bank alerts as they arrive only when "Add automatically" is on and the bank has an
+// account here; it needs to know both while Vela is closed. Same bank names as the Android code (BankSms).
+const NATIVE_BANKS = ['Commercial Bank', 'BOC', 'Sampath Bank', 'HNB', "People's Bank", 'NSB', 'Nations Trust', 'NDB', 'Seylan Bank', 'DFCC', 'Pan Asia Bank', 'Union Bank', 'Amana Bank', 'Cargills Bank', 'HSBC', 'Standard Chartered', 'FriMi'];
+let autoSyncKey = '';
+const syncAutoAdd = () => {
+    const plugin = smsPlugin();
+    if (!plugin || typeof plugin.setAutoAdd !== 'function') return;
+    try {
+        const enabled = !!smsPrefs().autoAdd;
+        const banks = enabled ? NATIVE_BANKS.filter((bank) => !!smsAccountFor({ bank })) : [];
+        const key = `${enabled}|${banks.join(',')}`;
+        if (key === autoSyncKey) return;
+        autoSyncKey = key;
+        plugin.setAutoAdd({ enabled, banks }).catch(() => { autoSyncKey = ''; });
+    } catch (e) { /* never break rendering */ }
 };
 // The Android home-screen widgets (six kinds): balances, budget, bills coming, goals, recent entries and quick add.
 // Each gets its figures already formatted; the widgets hide amounts themselves (eye button, hidden by default).
@@ -2371,6 +2393,101 @@ const makePlan = ({ name, amount, currency, category, accountId, firstDate, coun
     queueSync('recurring', bill.id, 'upsert', false);
     return bill;
 };
+// A dollar (or other foreign) expense kept on a rupee bank or card account: the account loses rupees, so it is
+// kept as the rupees taken (an estimate with the bank's charge until the bank says the exact amount), the dollars
+// kept beside it. Without this the list showed today's plain rate while the entry form showed rate + charge.
+const settleFx = (t) => {
+    if (!t || t.type !== 'expense' || t.fx || !(t.amount > 0)) return false;
+    const acc = state.accounts.find((a) => a.id === t.accountId);
+    if (!acc || !fxApplies(acc) || normCur(t.currency) === normCur(acc.currency)) return false;
+    const rate = convertAmount(1, t.currency, acc.currency);
+    if (!(rate > 0)) return false;
+    t.fx = { amount: t.amount, currency: t.currency, rate, fee: fxFeeFor(acc), estimated: true };
+    t.amount = fxCharge(t.amount, t.currency, acc);
+    t.currency = acc.currency;
+    return true;
+};
+/* ---- Vela Premium: plans and payment methods, as a demo. Nothing is charged and nothing is locked yet. ----
+   When Vela is on Google Play, the real purchase goes through Google Play Billing (the only way Play allows for app
+   features), which takes the payment by card, mobile bill, Play balance or PayPal. Until then this shows how it will
+   look and lets you try Premium as a demo. */
+const PREMIUM_PLANS = [
+    { id: 'month', name: 'Monthly', price: 200, per: 'a month', note: 'Cancel any time' },
+    { id: 'year', name: 'Yearly', price: 1990, per: 'a year', note: 'About Rs. 166 a month: 2 months free' }
+];
+const PREMIUM_METHODS = [
+    { id: 'card', name: 'Credit or debit card', note: 'Visa, Mastercard or Amex, saved in Google Play', icon: 'i-card' },
+    { id: 'carrier', name: 'Mobile bill', note: 'Dialog, Mobitel, Hutch or Airtel: added to your phone bill or taken from your reload', icon: 'i-phone' },
+    { id: 'play', name: 'Google Play balance', note: 'From a Google Play gift card', icon: 'i-wallet' },
+    { id: 'paypal', name: 'PayPal', note: 'Your PayPal account', icon: 'i-globe' }
+];
+const PREMIUM_FEATURES = [
+    ['i-bot', 'Vela AI', 'Ask about your money in plain words'],
+    ['i-cloud', 'Sync and backup', 'Your money on every phone, backed up every day'],
+    ['i-download', 'Reports and export', 'PDF and Excel for any month or year'],
+    ['i-camera', 'Receipt photos', 'Keep the bill with each entry'],
+    ['i-chart', 'Every widget and theme', 'All six home screen widgets, every look']
+];
+const premiumPick = { plan: 'month', method: 'card' };
+const premiumDemo = () => {
+    const d = state.config.premiumDemo;
+    return d && d.since && Date.now() - d.since < 7 * 86400000 ? d : null;
+};
+const renderPremium = () => {
+    const d = premiumDemo();
+    const plan = PREMIUM_PLANS.find((p) => p.id === (d ? d.plan : premiumPick.plan)) || PREMIUM_PLANS[0];
+    const method = PREMIUM_METHODS.find((m) => m.id === (d ? d.method : premiumPick.method)) || PREMIUM_METHODS[0];
+    const lkr = (v) => formatCurrency(v, 'LKR');
+    const features = `<ul class="premium-features">${PREMIUM_FEATURES.map(([ic, t, s]) => `<li><span class="row-icon tint">${icon(ic, 'ic')}</span><span><strong>${escapeHtml(t)}</strong><span class="faint">${escapeHtml(s)}</span></span></li>`).join('')}</ul>`;
+    if (d) {
+        const left = Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000));
+        $('premium-body').innerHTML = `<div class="premium-active"><p class="premium-badge">${icon('i-check', 'ic ic-sm')} Premium demo is on</p>
+            <p><strong>${escapeHtml(plan.name)} · ${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)}</strong>, paid with <strong>${escapeHtml(method.name.toLowerCase())}</strong>.</p>
+            <p class="faint">This is a demo: <strong>no money was taken</strong> and nothing will be charged. It ends by itself in ${left} day${left === 1 ? '' : 's'}.</p></div>
+            ${features}
+            <button type="button" class="btn btn-secondary btn-block" data-premium-end>End the demo</button>`;
+        return;
+    }
+    $('premium-body').innerHTML = `<p class="premium-lead">Vela stays free. Premium adds more for people who want it.</p>
+        ${features}
+        <h3 class="section-label">Choose a plan</h3>
+        <div class="premium-plans" role="radiogroup" aria-label="Plan">${PREMIUM_PLANS.map((p) => `<button type="button" class="premium-plan" role="radio" aria-checked="${p.id === plan.id}" data-premium-plan="${p.id}"><span class="premium-plan-name">${escapeHtml(p.name)}</span><span class="premium-plan-price">${escapeHtml(lkr(p.price))}</span><span class="faint">${escapeHtml(p.per)} · ${escapeHtml(p.note)}</span></button>`).join('')}</div>
+        <h3 class="section-label">Pay with</h3>
+        <div class="premium-methods" role="radiogroup" aria-label="Payment method">${PREMIUM_METHODS.map((m) => `<button type="button" class="premium-method" role="radio" aria-checked="${m.id === method.id}" data-premium-method="${m.id}"><span class="row-icon tint">${icon(m.icon, 'ic')}</span><span><strong>${escapeHtml(m.name)}</strong><span class="faint">${escapeHtml(m.note)}</span></span></button>`).join('')}</div>
+        <p class="premium-demo-note">${icon('i-info', 'ic ic-sm')}<span><strong>Demo only.</strong> Paying isn't switched on yet: when Vela is on Google Play, Google Play takes the payment safely and Vela never sees your card. Starting the demo takes <strong>no money</strong>.</span></p>
+        <button type="button" class="btn btn-primary btn-block" data-premium-start>Start the free 7-day demo</button>`;
+};
+const openPremium = () => { renderPremium(); openSheet('modal-premium'); };
+const premiumClick = (e) => {
+    const plan = e.target.closest('[data-premium-plan]');
+    const method = e.target.closest('[data-premium-method]');
+    if (plan) { premiumPick.plan = plan.dataset.premiumPlan; renderPremium(); return; }
+    if (method) { premiumPick.method = method.dataset.premiumMethod; renderPremium(); return; }
+    if (e.target.closest('[data-premium-start]')) {
+        state.config.premiumDemo = { plan: premiumPick.plan, method: premiumPick.method, since: Date.now() };
+        saveState(); renderPremium(); updatePremiumDesc();
+        showToast('Premium demo is on for 7 days. No money was taken.', 'success');
+        return;
+    }
+    if (e.target.closest('[data-premium-end]')) {
+        delete state.config.premiumDemo;
+        saveState(); renderPremium(); updatePremiumDesc();
+        showToast('Premium demo ended', 'info');
+    }
+};
+const updatePremiumDesc = () => {
+    const el = $('premium-desc');
+    if (!el) return;
+    const d = premiumDemo();
+    el.textContent = d ? `Demo on: ${Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000))} days left, nothing charged` : 'Rs. 200 a month. Try the demo, no money taken';
+};
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#premium-body')) premiumClick(e); });
+// Entries made before 4.69.0 by a bill or a bank SMS link (never by the entry form, which always did this).
+const settleOldFx = () => {
+    let n = 0;
+    state.transactions.forEach((t) => { if ((t.bank || t.recurringId) && settleFx(t)) { n++; queueSync('transaction', t.id, 'upsert', false); } });
+    return n;
+};
 const logBill = (bill, date, times = 1) => {
     const carried = bill.carry || 0;
     const tx = {
@@ -2388,6 +2505,7 @@ const logBill = (bill, date, times = 1) => {
         accountId: bill.accountId || state.accounts[0].id,
         receipt: null
     };
+    settleFx(tx);
     if (tx.type === 'expense' && autoFundFor(tx.category, tx.amount, tx.currency)) tx.sectionId = autoFundFor(tx.category, tx.amount, tx.currency);
     if (date === todayISO()) tx.time = nowTime();
     if (beforeBalanceFor(tx.accountId, tx.date, tx.time)) tx.beforeBalance = true;
@@ -4111,6 +4229,7 @@ const smsAccountFor = (i) => smsAccountMatch(i).id;
 //  - an entry already logged by hand (same direction and amount, within 2 days, not yet linked): link it
 //  - for a reversal: the payment it cancels
 const smsMatchFor = (i) => {
+    if (i.type === 'move') return null;
     if (i.type === 'reversal') {
         const t = state.transactions.filter((x) => x.type === 'expense' && !x.pending && sameMoney(x.amount, x.currency, i.amount, i.currency) && Math.abs(daysBetween(parseDate(x.date), parseDate(i.date))) <= 30)
             .sort((a, b) => Math.abs(daysBetween(parseDate(a.date), parseDate(i.date))) - Math.abs(daysBetween(parseDate(b.date), parseDate(i.date))))[0];
@@ -4222,6 +4341,7 @@ const smsCardHtml = (i) => {
     const moveBtn = /^transfer_/.test(i.kind) ? `<button type="button" class="link-btn sms-move" data-sms-move="${escapeHtml(i.id)}">Between my own accounts? Record it as a transfer</button>` : '';
     let actions;
     const refundNote = i.kind === 'refund' && !match ? '<p class="sms-note">No matching purchase found, so this is added as income labelled Refund.</p>'
+        : i.type === 'move' ? `<p class="sms-note atm-note">${icon('i-swap', 'ic ic-sm')}<span>${escapeHtml(formatCurrency(i.amount, i.currency))} left <strong>${escapeHtml((accountById(i.move.fromAccountId) || {}).name || i.bank)}</strong> and arrived in <strong>${escapeHtml((accountById(i.move.toAccountId) || {}).name || i.move.toBank)}</strong>. Moving money between your own accounts is <strong>not spending or income</strong>.</span></p>`
         : i.type === 'atm' ? `<p class="sms-note atm-note">${icon('i-swap', 'ic ic-sm')}<span>The money moves from your bank account to your <strong>Cash wallet</strong>. It is <strong>not spending</strong>: what you buy with the cash is.</span></p>` : '';
     if (i.type === 'cardpay') {
         actions = `<p class="sms-note">Paying your card moves money between your own accounts, so it isn't income or spending.</p><div class="sms-actions"><button type="button" class="btn btn-secondary btn-sm" data-sms-ignore="${escapeHtml(i.id)}">Ignore</button><button type="button" class="btn btn-primary btn-sm" data-sms-move="${escapeHtml(i.id)}">Record as transfer</button></div>`;
@@ -4231,7 +4351,7 @@ const smsCardHtml = (i) => {
             : `<span class="sms-note">No matching payment found to reverse, so nothing is added.</span><button type="button" class="btn btn-secondary btn-sm" data-sms-ignore="${escapeHtml(i.id)}">OK</button>`;
     } else {
         const matchBtn = match ? `<button type="button" class="btn ${i.type === 'income' ? 'btn-income' : 'btn-primary'} btn-sm btn-block" data-sms-match="${escapeHtml(i.id)}">${icon('i-check', 'ic ic-sm')} ${match.how === 'refund' ? `Refund for “${escapeHtml(match.tx.desc)}”: lower that expense` : match.how === 'pay' ? `Mark “${escapeHtml(match.pay.name)}” as ${i.type === 'income' ? 'received' : 'paid'}` : `Link to “${escapeHtml(match.tx.desc)}” (already recorded)`}</button>` : '';
-        actions = `${matchBtn}<div class="sms-actions"><button type="button" class="btn btn-secondary btn-sm" data-sms-ignore="${escapeHtml(i.id)}">Ignore</button><button type="button" class="btn btn-secondary btn-sm" data-sms-edit="${escapeHtml(i.id)}">Edit details</button>${match && match.how !== 'refund' ? '' : `<button type="button" class="btn ${i.type === 'income' ? 'btn-income' : 'btn-primary'} btn-sm" data-sms-add="${escapeHtml(i.id)}">${match ? 'Add as income' : i.type === 'atm' ? 'Move to my Cash' : 'Confirm &amp; add'}</button>`}</div>${moveBtn}`;
+        actions = `${matchBtn}<div class="sms-actions"><button type="button" class="btn btn-secondary btn-sm" data-sms-ignore="${escapeHtml(i.id)}">Ignore</button><button type="button" class="btn btn-secondary btn-sm" data-sms-edit="${escapeHtml(i.id)}">Edit details</button>${match && match.how !== 'refund' ? '' : `<button type="button" class="btn ${i.type === 'income' ? 'btn-income' : 'btn-primary'} btn-sm" data-sms-add="${escapeHtml(i.id)}">${match ? 'Add as income' : i.type === 'atm' ? 'Move to my Cash' : i.type === 'move' ? 'Record transfer' : 'Confirm &amp; add'}</button>`}</div>${moveBtn}`;
     }
     return `<li class="sms-card" data-confidence="${i.confidence}">
         ${i.confidence === 'medium' ? `<p class="sms-check">${icon('i-alert', 'ic ic-sm')}<span>Please check these details: ${escapeHtml(i.checks.join('; '))}.</span></p>` : ''}
@@ -4364,6 +4484,21 @@ const smsForeignCharge = (i, acc) => {
 };
 const smsApply = (i, accountId) => {
     if (i.type === 'cardpay' || i.type === 'reversal') return null; // never an entry of their own
+    if (i.type === 'move') {
+        const from = accountById(i.move.fromAccountId);
+        const to = accountById(i.move.toAccountId);
+        if (!from || !to || from.id === to.id) return null;
+        const record = { id: generateId(), type: 'transfer', desc: 'Transfer', amount: i.amount, currency: i.currency, accountId: from.id, toAccountId: to.id,
+            toAmount: round2(convertAmount(i.amount, i.currency, to.currency)), toCurrency: to.currency, category: 'Transfer', date: i.date,
+            note: `From ${i.bank} to ${i.move.toBank} (${sourceShort(i.sources)})`, createdAt: Date.now(), recurringId: null, receipt: null, bank: { ...bankMeta(i), kind: 'move' } };
+        if (cleanTime(i.time)) record.time = i.time;
+        state.transactions.push(record);
+        if (i.move.otherBank) addBankFee(i, from, record.id);
+        saveState();
+        queueSync('transaction', record.id, 'upsert');
+        renderActive();
+        return record;
+    }
     const note = `From ${i.bank} (${sourceShort(i.sources)})${i.via ? ` · paid through ${i.via}` : ''}${i.fx ? ` · ${formatCurrency(i.fx.amount, i.fx.currency)}` : ''}`;
     if (i.type === 'atm') {
         const from = accountById(accountId);
@@ -4525,7 +4660,7 @@ const smsConfirmMatch = (id) => {
     } else if (match.how === 'link') {
         match.tx.bank = bankMeta(i);
         const acc = state.accounts.find((a) => a.id === (smsChosenAccount(i) || match.tx.accountId));
-        if (acc && fxApplies(acc) && i.currency !== acc.currency && match.tx.currency === i.currency && smsCharged[i.id] > 0) {
+        if (acc && fxApplies(acc) && i.currency !== acc.currency && match.tx.currency === i.currency) {
             const c = smsForeignCharge(i, acc);
             Object.assign(match.tx, { amount: c.amount, currency: acc.currency, fx: c.fx, accountId: acc.id });
         }
@@ -4565,10 +4700,20 @@ const smsEdit = (id, asMove = false) => {
     if (!i) return;
     const accountId = smsChosenAccount(i);
     if (!accountId) { askSmsAccount(i, () => smsEdit(id, asMove)); return; }
+    if (i.type === 'move') asMove = true;
     // Money moved between two of the user's own accounts: a transfer, so it's neither income nor spending.
     if (asMove) {
         openTransfer();
         smsEditing = i;
+        if (i.move) {
+            $('transfer-from').value = i.move.fromAccountId;
+            $('transfer-to').value = i.move.toAccountId;
+            $('transfer-amount').value = i.amount;
+            $('transfer-date').value = i.date;
+            $('transfer-note').value = i.desc;
+            updateTransferFields();
+            return;
+        }
         const other = state.accounts.find((a) => a.id !== accountId);
         // Money that came into the chosen account (a credit, or a payment landing on the card) moves from the other one.
         const into = i.type === 'income' || (i.type === 'cardpay' && i.cardSide !== 'from');
@@ -4622,8 +4767,82 @@ const smsEditSaved = (record) => {
 };
 
 const smsTake = (messages) => { const n = smsTakeNow(messages); saveSmsQueue(); return n; };
+// Money that left one of your accounts and the same money arriving in another one close together (Sampath to
+// ComBank): one transfer between your accounts, not spending plus income. Only plain account debits and credits
+// (never a shop payment, salary, interest or refund), the same amount and currency, within 3 hours (or the same day
+// when the time isn't known), each side matched to a different account in Vela.
+const MOVE_OUT = new Set(['transfer_out', 'debit']);
+const MOVE_IN = new Set(['transfer_in', 'credit', 'deposit']);
+const moveSide = (x) => (!x ? null : x.type === 'expense' && MOVE_OUT.has(x.kind) ? 'out' : x.type === 'income' && MOVE_IN.has(x.kind) ? 'in' : null);
+const MOVE_WINDOW_MS = 3 * 3600000;
+const closeForMove = (a, b) => (a.arrivedAt && b.arrivedAt ? Math.abs(a.arrivedAt - b.arrivedAt) <= MOVE_WINDOW_MS : a.date === b.date);
+const movePartner = (i, list) => {
+    const side = moveSide(i);
+    const acc = side && smsAccountFor(i);
+    if (!acc) return null;
+    return list.find((w) => w !== i && moveSide(w) && moveSide(w) !== side && normCur(w.currency) === normCur(i.currency)
+        && Math.abs(w.amount - i.amount) < 0.005 && closeForMove(w, i) && smsAccountFor(w) && smsAccountFor(w) !== acc) || null;
+};
+// Both sides as one card: the money leaves the "out" account and arrives in the other. Between two banks the
+// sending bank's transfer charge (CEFT, Rs. 25 at most) is added unless its SMS shows the real one.
+const makeMove = (out, inn) => {
+    const from = smsAccountFor(out);
+    const to = smsAccountFor(inn);
+    const fromName = (accountById(from) || {}).name || out.bank;
+    const toName = (accountById(to) || {}).name || inn.bank;
+    Object.assign(out, {
+        type: 'move', kind: 'move', category: 'Transfer', accountId: from,
+        desc: `${fromName} to ${toName}`,
+        move: { fromAccountId: from, toAccountId: to, toBank: inn.bank, otherBank: out.bank !== inn.bank, inId: inn.id },
+        sources: [...new Set((out.sources || []).concat(inn.sources || []))],
+        sourceIds: [...new Set((out.sourceIds || [out.id]).concat(inn.sourceIds || [inn.id]))],
+        bodyKeys: [...new Set((out.bodyKeys || []).concat(inn.bodyKeys || []))],
+        checks: (out.checks || []).filter((c) => !/own accounts|no shop name/.test(c)),
+        feeKind: out.bank !== inn.bank ? 'transfer' : null,
+        feeWhere: out.bank !== inn.bank ? 'other' : null
+    });
+    out.confidence = out.checks.length ? 'medium' : 'high';
+    return out;
+};
+// One side already recorded (added straight away, or by hand) and the other side comes now.
+const recordedMovePartner = (i) => {
+    const side = moveSide(i);
+    const acc = side && smsAccountFor(i);
+    if (!acc) return null;
+    const near = (t) => Math.abs(daysBetween(parseDate(t.date), parseDate(i.date))) <= (i.arrivedAt && t.bank && t.bank.arrivedAt ? 0 : 1)
+        && (!(i.arrivedAt && t.bank && t.bank.arrivedAt) || Math.abs(i.arrivedAt - t.bank.arrivedAt) <= MOVE_WINDOW_MS);
+    const money = (t) => normCur(t.currency) === normCur(i.currency) && Math.abs(t.amount - i.amount) < 0.005;
+    // Already a transfer between these two accounts (typed by hand, or both sides seen before): nothing new.
+    const tr = state.transactions.find((t) => t.type === 'transfer' && money(t) && near(t)
+        && (side === 'out' ? t.accountId === acc : t.toAccountId === acc) && !(t.bank && (t.bank.sourceIds || []).includes(i.id)));
+    if (tr) return { transfer: tr };
+    const other = state.transactions.find((t) => t.bank && !t.feeKind && money(t) && near(t) && t.accountId !== acc
+        && (side === 'out' ? t.type === 'income' && MOVE_IN.has(t.bank.kind) : t.type === 'expense' && MOVE_OUT.has(t.bank.kind)));
+    return other ? { entry: other } : null;
+};
+// Turns a recorded expense or income into the transfer it really was.
+const entryToMove = (t, i) => {
+    const out = t.type === 'expense';
+    const from = out ? accountById(t.accountId) : accountById(smsAccountFor(i));
+    const to = out ? accountById(smsAccountFor(i)) : accountById(t.accountId);
+    if (!from || !to || from.id === to.id) return null;
+    const fromBank = out ? t.bank.bank : i.bank;
+    const toBank = out ? i.bank : t.bank.bank;
+    Object.assign(t, { type: 'transfer', desc: 'Transfer', category: 'Transfer', accountId: from.id, toAccountId: to.id,
+        toAmount: round2(convertAmount(t.amount, t.currency, to.currency)), toCurrency: to.currency,
+        note: `From ${fromBank} to ${toBank} (bank messages)` });
+    delete t.sectionId; delete t.fixed; delete t.recurringId;
+    t.bank.sources = [...new Set((t.bank.sources || []).concat(i.sources || []))];
+    t.bank.sourceIds = [...new Set((t.bank.sourceIds || [t.bank.smsId]).concat(i.sourceIds || [i.id]))];
+    t.bank.kind = 'move';
+    if (fromBank !== toBank) addBankFee({ id: t.id, bank: fromBank, date: t.date, time: t.time, feeKind: 'transfer', feeWhere: 'other' }, from, t.id);
+    queueSync('transaction', t.id, 'upsert');
+    return t;
+};
 const smsTakeNow = (messages) => {
     const p = smsPrefs();
+    // Detections the phone already announced as "recorded" (Vela was closed or in the background).
+    const said = new Set((messages || []).filter((m) => m && m.auto).map((m) => m.id));
     const known = new Set(p.seen.concat(...smsQueue.map((i) => i.sourceIds || [i.id])));
     const fresh = [];
     const skipped = [];
@@ -4698,6 +4917,30 @@ const smsTakeNow = (messages) => {
             skipped.push(i.id);
             return;
         }
+        // A transfer between your own accounts: the other side is waiting, or already recorded.
+        if (moveSide(i)) {
+            const w = movePartner(i, smsQueue.concat(fresh));
+            if (w) {
+                if (moveSide(i) === 'out') {
+                    makeMove(i, w);
+                    smsQueue = smsQueue.filter((x) => x !== w);
+                    const k = fresh.indexOf(w); if (k >= 0) fresh.splice(k, 1);
+                    fresh.push(i);
+                } else {
+                    makeMove(w, i);
+                    if (smsQueue.includes(w)) { smsQueue = smsQueue.filter((x) => x !== w); fresh.push(w); }
+                }
+                return;
+            }
+            const r = recordedMovePartner(i);
+            if (r && r.transfer) { skipped.push(...(i.sourceIds || [i.id])); return; }
+            if (r && r.entry && entryToMove(r.entry, i)) {
+                touched = true;
+                skipped.push(...(i.sourceIds || [i.id]));
+                showToast(`${formatCurrency(i.amount, i.currency)} moved between your accounts: recorded as a transfer, not spending`, 'success');
+                return;
+            }
+        }
         // The same transaction already waiting for review: one entry, both sources.
         const waiting = smsQueue.concat(fresh);
         const same = waiting.filter((w) => sameDetection(w, i) === 'same');
@@ -4707,6 +4950,13 @@ const smsTakeNow = (messages) => {
         if (same.length === 1 || isCopy) { mergeDetection(same[0], i); return; }
         const likeRecorded = !same.length && state.transactions.some((tx) => tx.bank && sameDetection(i, recordedAsDetection(tx)) === 'maybe');
         if (same.length > 1 || maybe.length || likeRecorded) {
+            i.checks.push('it may be the same as another detected transaction');
+            i.confidence = 'medium';
+        }
+        // Word-for-word the same alert as an entry already added a day or less ago (the bank app re-posted it, or it
+        // really was a second identical payment): Vela can't tell, so it asks instead of adding it twice.
+        else if ((i.bodyKeys || []).length && state.transactions.some((tx) => tx.bank && (tx.bank.bodyKeys || []).some((k) => i.bodyKeys.includes(k))
+            && Math.abs(daysBetween(parseDate(tx.date), parseDate(i.date))) <= 1)) {
             i.checks.push('it may be the same as another detected transaction');
             i.confidence = 'medium';
         }
@@ -4729,16 +4979,26 @@ const smsTakeNow = (messages) => {
             const ids = [].concat(...auto.map((i) => i.sourceIds || [i.id]));
             const q = smsPrefs(); q.seen = [...new Set(q.seen.concat(ids))]; saveSmsPrefs(q);
             const plugin = smsPlugin();
-            if (plugin) plugin.clearHandled({ ids }).catch(() => {});
+            // Keep the phone's "Expense recorded" notification: it's true, and the person may not have seen it yet.
+            if (plugin) plugin.clearHandled({ ids, keepNotice: ids.some((id) => said.has(id)) }).catch(() => {});
         }
+        tellNeedsReview(fresh.filter((i) => !auto.includes(i)), said);
         smsQueue = smsQueue.concat(fresh.filter((i) => !auto.includes(i)));
         auto.forEach((i) => logNotif({ key: `added:${i.id}`, kind: 'added', title: `Added from ${i.bank}`, text: `${i.type === 'income' ? '+' : '−'}${formatCurrency(i.amount, i.currency)} · ${i.desc}` }));
         fresh.filter((i) => !auto.includes(i)).forEach((i) => logNotif({ key: `bank:${i.id}`, kind: 'bank', title: 'Bank transaction detected', text: `${formatCurrency(i.amount, i.currency)} · ${i.bank} · ${i.desc}` }));
         return fresh.length;
     }
+    tellNeedsReview(fresh, said);
     smsQueue = smsQueue.concat(fresh);
     fresh.forEach((i) => logNotif({ key: `bank:${i.id}`, kind: 'bank', title: 'Bank transaction detected', text: `${formatCurrency(i.amount, i.currency)} · ${i.bank} · ${i.desc}` }));
     return fresh.length;
+};
+// The phone said "recorded" but Vela found something to check (a possible repeat, no account to put it in...):
+// replace that notification with the review one, so it never claims something that wasn't added.
+const tellNeedsReview = (items, said) => {
+    const plugin = smsPlugin();
+    if (!plugin || !said.size || typeof plugin.needsReview !== 'function') return;
+    items.forEach((i) => (i.sourceIds || [i.id]).filter((id) => said.has(id)).forEach((id) => plugin.needsReview({ id }).catch(() => {})));
 };
 // On start and whenever Vela comes back: messages that came while it was closed, plus the inbox since last time.
 const scanSms = async (show = true) => {
@@ -4835,7 +5095,20 @@ const initSms = () => {
     applyNativeInsets();
     setTimeout(applyNativeInsets, 600);
     window.addEventListener('resize', () => setTimeout(applyNativeInsets, 120));
-    plugin.addListener('smsReceived', (m) => { const n = smsTake([m]); if (n) haptic('MEDIUM'); if (smsQueue.length) showSmsSheet(); refreshBankStatus(); });
+    plugin.addListener('smsReceived', (m) => {
+        const n = smsTake([m]);
+        if (document.hidden) return; // in the background: recorded (or waiting); the review shows when Vela is opened
+        if (n) haptic('MEDIUM');
+        if (smsQueue.length) showSmsSheet();
+        refreshBankStatus();
+    });
+    // Tapped "Expense recorded": show that entry.
+    plugin.addListener('recordedOpened', async (e) => {
+        await splashDone;
+        await scanSms(false);
+        const tx = state.transactions.find((t) => t.bank && (t.bank.smsId === e.id || (t.bank.sourceIds || []).includes(e.id)));
+        if (tx) openTxDetail(tx.id); else if (smsQueue.length) showSmsSheet();
+    });
     // Tapped "Bank transaction detected": open the review screen once the app is ready.
     // "Add" on the notification: add that one straight away (the person saw the amount and bank and chose Add);
     // anything that needs a decision (a possible repeat, a card payment, a reversal) opens the review instead.
@@ -9852,6 +10125,7 @@ const pullFromCloud = async () => {
             state.syncSettings = true; // the account has no settings yet, or this phone changed them: save this phone's
         }
         migrateBudgets();
+    if (settleOldFx()) saveState();
         fixAccountCurrencies();
         applyTheme(state.config.theme);
         saveState();
@@ -11647,6 +11921,7 @@ const initEvents = () => {
             }
             case 'bot-signin': closeSheet('modal-bot'); setTimeout(() => showAuth(1), 250); break;
             case 'open-accounts': openAccountManager(); break;
+            case 'open-premium': openPremium(); break;
             case 'open-currencies': openCurrencySheet(); break;
             case 'pick-receipt': $('tx-receipt-input').click(); break;
             case 'remove-receipt': receiptDraft = { mode: 'remove', blob: null, url: null }; renderReceiptBox(); break;
@@ -11993,6 +12268,7 @@ const initEvents = () => {
         const on = !isOn(e.currentTarget);
         const q = smsPrefs(); q.autoAdd = on; saveSmsPrefs(q);
         setSwitch(e.currentTarget, on);
+        syncAutoAdd();
         showToast(on ? 'Confident bank transactions will be added automatically. Anything unclear still asks you.' : 'Vela will ask before adding every bank transaction.', 'success');
     });
     $('btn-sms-paste').addEventListener('click', openSmsPaste);
@@ -12964,6 +13240,7 @@ const init = () => {
     { const fixed = fixBeforeBalance(); if (fixed) setTimeout(() => showToast(`Fixed ${plural(fixed, 'entry', 'entries')} dated before an account was added: they were taken off its balance twice.`, 'success'), 1600); }
     applyViewBudget();
     migrateBudgets();
+    if (settleOldFx()) saveState();
     fixAccountCurrencies();
     tidyBankEntryNames();
     document.documentElement.setAttribute('data-theme', state.config.theme);
