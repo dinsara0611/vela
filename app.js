@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.69.0';
+const APP_VERSION = '4.69.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2413,49 +2413,90 @@ const settleFx = (t) => {
    look and lets you try Premium as a demo. */
 const PREMIUM_PLANS = [
     { id: 'month', name: 'Monthly', price: 200, per: 'a month', note: 'Cancel any time' },
-    { id: 'year', name: 'Yearly', price: 1990, per: 'a year', note: 'About Rs. 166 a month: 2 months free' }
+    { id: 'year', name: 'Yearly', price: 1990, per: 'a year', note: 'Rs. 166 a month', badge: '2 months free' }
 ];
+// Real logos (from logos/) for each way Google Play takes the payment in Sri Lanka.
 const PREMIUM_METHODS = [
-    { id: 'card', name: 'Credit or debit card', note: 'Visa, Mastercard or Amex, saved in Google Play', icon: 'i-card' },
-    { id: 'carrier', name: 'Mobile bill', note: 'Dialog, Mobitel, Hutch or Airtel: added to your phone bill or taken from your reload', icon: 'i-phone' },
-    { id: 'play', name: 'Google Play balance', note: 'From a Google Play gift card', icon: 'i-wallet' },
-    { id: 'paypal', name: 'PayPal', note: 'Your PayPal account', icon: 'i-globe' }
+    { id: 'card', name: 'Card', note: 'Visa, Mastercard or Amex, saved in Google Play', logos: ['mastercard', 'amex'] },
+    { id: 'carrier', name: 'Mobile bill', note: 'Added to your phone bill or taken from your reload', logos: ['dialog', 'mobitel', 'hutch', 'airtel'] },
+    { id: 'play', name: 'Google Play balance', note: 'From a Google Play gift card', logos: ['google'] },
+    { id: 'paypal', name: 'PayPal', note: 'Your PayPal account', logos: ['paypal'] }
 ];
+// What Premium includes: all of it already in Vela (nothing is locked yet in this demo).
 const PREMIUM_FEATURES = [
-    ['i-bot', 'Vela AI', 'Ask about your money in plain words'],
-    ['i-cloud', 'Sync and backup', 'Your money on every phone, backed up every day'],
-    ['i-download', 'Reports and export', 'PDF and Excel for any month or year'],
-    ['i-camera', 'Receipt photos', 'Keep the bill with each entry'],
-    ['i-chart', 'Every widget and theme', 'All six home screen widgets, every look']
+    ['i-bank', '#22c55e', 'Automatic bank tracking', 'SMS and bank app alerts recorded by themselves'],
+    ['i-bot', '#b17aff', 'Vela AI', 'Ask about your money in plain words'],
+    ['i-cloud', '#38bdf8', 'Sync and daily backup', 'The same money on every phone'],
+    ['i-download', '#f59e0b', 'Reports and export', 'Monthly PDF report and spreadsheet'],
+    ['i-camera', '#f472b6', 'Receipt photos', 'The bill kept with each entry'],
+    ['i-chart', '#a78bfa', 'All six widgets', 'Balance, budget, bills and more'],
+    ['i-target', '#2dd4bf', 'Funds and goals', 'Save for anything, as many as you like'],
+    ['i-globe', '#60a5fa', 'Trips and currencies', 'Learns your bank\'s foreign card charge'],
+    ['i-bell', '#fb923c', 'Bill reminders', 'Before every bill and subscription'],
+    ['i-pie', '#e879f9', 'Insights', 'Where your money goes, month by month'],
+    ['i-fingerprint', '#94a3b8', 'App lock', 'PIN or fingerprint, amounts hidden'],
+    ['i-users', '#facc15', 'Debts and plans', 'Who owes whom, Koko and card plans']
 ];
-const premiumPick = { plan: 'month', method: 'card' };
+// Free vs Premium. Free keeps everything you need to track money by hand.
+const PREMIUM_COMPARE = [
+    ['Expenses, income, accounts, budgets', true, true],
+    ['Bank SMS and bank app alerts', 'You confirm each', 'Recorded by itself'],
+    ['Vela AI', false, true],
+    ['Sync and backup across phones', false, true],
+    ['PDF reports and export', false, true],
+    ['Receipt photos', false, true],
+    ['Home screen widgets', '1', 'All 6'],
+    ['Funds and goals', '3', 'Unlimited']
+];
+const premiumPick = { plan: 'year', method: 'card' };
 const premiumDemo = () => {
     const d = state.config.premiumDemo;
     return d && d.since && Date.now() - d.since < 7 * 86400000 ? d : null;
 };
+const premiumLogo = (slug) => `<img class="premium-pay-logo" src="logos/${slug}.webp" alt="" loading="lazy" decoding="async">`;
+const premiumCell = (v) => (v === true ? `<span class="premium-yes" aria-label="Yes">${icon('i-check', 'ic ic-sm')}</span>` : v === false ? '<span class="premium-no" aria-label="No">–</span>' : escapeHtml(v));
 const renderPremium = () => {
     const d = premiumDemo();
     const plan = PREMIUM_PLANS.find((p) => p.id === (d ? d.plan : premiumPick.plan)) || PREMIUM_PLANS[0];
     const method = PREMIUM_METHODS.find((m) => m.id === (d ? d.method : premiumPick.method)) || PREMIUM_METHODS[0];
-    const lkr = (v) => formatCurrency(v, 'LKR');
-    const features = `<ul class="premium-features">${PREMIUM_FEATURES.map(([ic, t, s]) => `<li><span class="row-icon tint">${icon(ic, 'ic')}</span><span><strong>${escapeHtml(t)}</strong><span class="faint">${escapeHtml(s)}</span></span></li>`).join('')}</ul>`;
+    const lkr = (v) => formatCurrency(v, 'LKR').replace(/\.00$/, '');
+    const hero = `<div class="premium-hero">
+            <span class="premium-logo" aria-hidden="true"><svg><use href="#logo-sail"/></svg></span>
+            <p class="premium-kicker">${d ? 'Demo on' : 'Vela'}</p>
+            <h3 class="premium-name">Premium</h3>
+            <p class="premium-tag">${d ? 'Everything in Vela, nothing charged' : 'Your money tracks itself'}</p>
+        </div>`;
+    const features = `<ul class="premium-grid">${PREMIUM_FEATURES.map(([ic, tint, t, sub]) => `<li style="--tint:${tint}"><span class="premium-tile">${icon(ic, 'ic')}</span><strong>${escapeHtml(t)}</strong><span>${escapeHtml(sub)}</span></li>`).join('')}</ul>`;
+    const compare = `<table class="premium-compare"><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col" class="is-premium">Premium</th></tr></thead>
+        <tbody>${PREMIUM_COMPARE.map(([f, a, b]) => `<tr><th scope="row">${escapeHtml(f)}</th><td>${premiumCell(a)}</td><td class="is-premium">${premiumCell(b)}</td></tr>`).join('')}</tbody></table>`;
     if (d) {
         const left = Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000));
-        $('premium-body').innerHTML = `<div class="premium-active"><p class="premium-badge">${icon('i-check', 'ic ic-sm')} Premium demo is on</p>
-            <p><strong>${escapeHtml(plan.name)} · ${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)}</strong>, paid with <strong>${escapeHtml(method.name.toLowerCase())}</strong>.</p>
-            <p class="faint">This is a demo: <strong>no money was taken</strong> and nothing will be charged. It ends by itself in ${left} day${left === 1 ? '' : 's'}.</p></div>
-            ${features}
+        $('premium-body').innerHTML = `${hero}
+            <div class="premium-active">
+                <p class="premium-badge">${icon('i-check', 'ic ic-sm')} ${escapeHtml(plan.name)} · ${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)}</p>
+                <p class="premium-paid">Paid with <strong>${escapeHtml(method.name.toLowerCase())}</strong> <span class="premium-logos">${method.logos.map(premiumLogo).join('')}</span></p>
+                <p class="faint">Demo: <strong>no money was taken</strong> and nothing will be charged. It ends by itself in ${left} day${left === 1 ? '' : 's'}.</p>
+            </div>
+            <h3 class="section-label">Included</h3>${features}
             <button type="button" class="btn btn-secondary btn-block" data-premium-end>End the demo</button>`;
         return;
     }
-    $('premium-body').innerHTML = `<p class="premium-lead">Vela stays free. Premium adds more for people who want it.</p>
-        ${features}
-        <h3 class="section-label">Choose a plan</h3>
-        <div class="premium-plans" role="radiogroup" aria-label="Plan">${PREMIUM_PLANS.map((p) => `<button type="button" class="premium-plan" role="radio" aria-checked="${p.id === plan.id}" data-premium-plan="${p.id}"><span class="premium-plan-name">${escapeHtml(p.name)}</span><span class="premium-plan-price">${escapeHtml(lkr(p.price))}</span><span class="faint">${escapeHtml(p.per)} · ${escapeHtml(p.note)}</span></button>`).join('')}</div>
+    $('premium-body').innerHTML = `${hero}
+        <div class="premium-plans" role="radiogroup" aria-label="Plan">${PREMIUM_PLANS.map((p) => `<button type="button" class="premium-plan" role="radio" aria-checked="${p.id === plan.id}" data-premium-plan="${p.id}">
+            ${p.badge ? `<span class="premium-plan-badge">${escapeHtml(p.badge)}</span>` : ''}
+            <span class="premium-plan-name">${escapeHtml(p.name)}</span>
+            <span class="premium-plan-price">${escapeHtml(lkr(p.price))}</span>
+            <span class="premium-plan-per">${escapeHtml(p.per)}</span>
+            <span class="premium-plan-note">${escapeHtml(p.note)}</span></button>`).join('')}</div>
+        <h3 class="section-label">Everything in Premium</h3>${features}
+        <h3 class="section-label">Free or Premium</h3>${compare}
         <h3 class="section-label">Pay with</h3>
-        <div class="premium-methods" role="radiogroup" aria-label="Payment method">${PREMIUM_METHODS.map((m) => `<button type="button" class="premium-method" role="radio" aria-checked="${m.id === method.id}" data-premium-method="${m.id}"><span class="row-icon tint">${icon(m.icon, 'ic')}</span><span><strong>${escapeHtml(m.name)}</strong><span class="faint">${escapeHtml(m.note)}</span></span></button>`).join('')}</div>
-        <p class="premium-demo-note">${icon('i-info', 'ic ic-sm')}<span><strong>Demo only.</strong> Paying isn't switched on yet: when Vela is on Google Play, Google Play takes the payment safely and Vela never sees your card. Starting the demo takes <strong>no money</strong>.</span></p>
-        <button type="button" class="btn btn-primary btn-block" data-premium-start>Start the free 7-day demo</button>`;
+        <div class="premium-methods" role="radiogroup" aria-label="Payment method">${PREMIUM_METHODS.map((m) => `<button type="button" class="premium-method" role="radio" aria-checked="${m.id === method.id}" data-premium-method="${m.id}">
+            <span class="premium-method-text"><strong>${escapeHtml(m.name)}</strong><span>${escapeHtml(m.note)}</span></span>
+            <span class="premium-logos">${m.logos.map(premiumLogo).join('')}</span></button>`).join('')}</div>
+        <p class="premium-demo-note">${icon('i-lock', 'ic ic-sm')}<span><strong>Demo only, nothing is locked yet.</strong> When Vela is on Google Play, Google Play takes the payment safely and Vela never sees your card. Starting the demo takes <strong>no money</strong>.</span></p>
+        <div class="premium-cta"><button type="button" class="btn btn-primary btn-block premium-start" data-premium-start>Try Premium free for 7 days</button>
+        <p class="premium-cta-note">Then ${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)} with ${escapeHtml(method.name.toLowerCase())} · demo, nothing charged</p></div>`;
 };
 const openPremium = () => { renderPremium(); openSheet('modal-premium'); };
 const premiumClick = (e) => {

@@ -28,7 +28,8 @@ export async function run() {
     };
     const T = async (name, fn) => {
         try {
-            const r = await fn();
+            // A test that never finishes fails after 45 s instead of hanging the whole run.
+            const r = await Promise.race([fn(), new Promise((_, no) => setTimeout(() => no(new Error('took longer than 45 s (stuck)')), 45000))]);
             results.push({ name, ok: r === true, detail: r === true ? '' : String(r) });
         } catch (e) {
             results.push({ name, ok: false, detail: `threw: ${e && e.message}` });

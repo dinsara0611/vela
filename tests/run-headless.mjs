@@ -11,6 +11,14 @@ const height = num('height', 812);
 
 let page;
 let code = 2;
+// Never hang: give up after 12 minutes, say which test was running, and close the browser.
+const limit = setTimeout(async () => {
+    let last = '';
+    try { last = await page.evaluate(`(window.__velaResults || []).length + ' tests done, last: ' + ((window.__velaResults || []).slice(-1)[0] || {}).name`); } catch (e) { /* page gone */ }
+    console.log(`FAIL  the test run took longer than 12 minutes (${last})`);
+    try { await page.close(); } catch (e) { /* already closed */ }
+    process.exit(3);
+}, 12 * 60 * 1000);
 try {
     page = await launch({ width, height });
     await page.open(url);
@@ -27,5 +35,6 @@ try {
 } catch (e) {
     console.error(`Could not run the tests: ${e.message}`);
 }
+clearTimeout(limit);
 if (page) await page.close();
 process.exit(code);
