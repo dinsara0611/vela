@@ -773,15 +773,15 @@
                     setTimeout(function () {
                         Array.prototype.forEach.call(list.children, function (li) { li.classList.add('out'); });
                         setTimeout(function () { list.innerHTML = ''; income = 0; spent = 0; count(pLeft, 0, 2); count(pUsed, 0, 2); pBar.style.setProperty('--w', '0%'); k = 0; setTimeout(next, 900); }, 450);
-                    }, 3800);
+                    }, 5000);
                     return;
                 }
                 var en = entries[k++];
                 document.getElementById('n-from').textContent = en.from; document.getElementById('n-text').textContent = en.text;
                 notif.className = 'notif show';
-                setTimeout(function () { notif.className = 'notif show go'; add(en); }, 1500);
-                setTimeout(function () { notif.className = 'notif'; }, 2000);
-                setTimeout(next, 2600);
+                setTimeout(function () { notif.className = 'notif show go'; add(en); }, 2200);
+                setTimeout(function () { notif.className = 'notif'; }, 2800);
+                setTimeout(next, 3800);
             };
             setTimeout(next, 1600);
         }
@@ -871,12 +871,12 @@
         gsap.registerPlugin(ScrollTrigger);
 
         if (window.Lenis) {
-            var lenis = new Lenis({ lerp: .1, smoothWheel: true });
+            var lenis = new Lenis({ lerp: .075, wheelMultiplier: .85, touchMultiplier: 1.1, smoothWheel: true });
             lenis.on('scroll', ScrollTrigger.update);
             gsap.ticker.add(function (t) { lenis.raf(t * 1000); });
             gsap.ticker.lagSmoothing(0);
             document.querySelectorAll('a[href^="#"]').forEach(function (a) {
-                a.addEventListener('click', function (e) { var t = document.querySelector(a.getAttribute('href')); if (t) { e.preventDefault(); lenis.scrollTo(t, { duration: 1.4 }); } });
+                a.addEventListener('click', function (e) { var t = document.querySelector(a.getAttribute('href')); if (t) { e.preventDefault(); lenis.scrollTo(t, { duration: 2 }); } });
             });
         }
         var W = function () { return innerWidth; }, H = function () { return innerHeight; };
@@ -884,7 +884,7 @@
 
         // Hero holds while the next panel curves up over it
         ScrollTrigger.create({ trigger: '#top', start: 'top top', end: 'bottom top', pin: true, pinSpacing: false });
-        gsap.timeline({ scrollTrigger: { trigger: '#sort', start: 'top bottom', end: 'top top', scrub: true } })
+        gsap.timeline({ scrollTrigger: { trigger: '#sort', start: 'top bottom', end: 'top top', scrub: 1 } })
             .to('.h-left', { x: function () { return -W() * .06; }, opacity: 0, ease: 'none' }, 0)
             .to('.h-right', { x: function () { return W() * .06; }, opacity: 0, ease: 'none' }, 0)
             .to('.h-bottom-l, .h-bottom-r', { y: 50, opacity: 0, ease: 'none' }, 0)
@@ -910,12 +910,12 @@
         gsap.set(bits, { xPercent: -50, yPercent: -50 });
         var landAt = [];
         // The payments scatter in while the panel rises, so the scene is never empty when it locks in place
-        gsap.timeline({ scrollTrigger: { trigger: '#sort', start: 'top 85%', end: 'top top', scrub: .6, invalidateOnRefresh: true } })
+        gsap.timeline({ scrollTrigger: { trigger: '#sort', start: 'top 95%', end: 'top top', scrub: 1.2, invalidateOnRefresh: true } })
             .from('.sort-h.one', { y: 60, opacity: 0, duration: .5 })
             .fromTo(bits, { x: 0, y: 0, scale: .4, opacity: 0 }, { x: function (i) { return spotAt(i).x; }, y: function (i) { return spotAt(i).y; }, scale: 1, opacity: 1, rotate: function (i) { return [-6, 5, -3, 7, -8, 4, -5, 6, -4, 8, -7, 3][i] * (small() ? .5 : 1); }, stagger: .03, duration: .6, ease: 'back.out(1.5)', immediateRender: false }, '<.1')
             .from('.trays .tray', { y: 50, opacity: 0, stagger: .05, duration: .4 }, '<.2');
         gsap.set(bits, { opacity: 0, scale: .4 });
-        var st = gsap.timeline({ scrollTrigger: { trigger: '#sort', start: 'top top', end: '+=240%', pin: true, scrub: .6, invalidateOnRefresh: true,
+        var st = gsap.timeline({ scrollTrigger: { trigger: '#sort', start: 'top top', end: '+=420%', pin: true, scrub: 1.2, invalidateOnRefresh: true,
             onUpdate: function () { var tm = st.time(); setTrays(function (bi) { return tm >= landAt[bi]; }); } } });
         st.to({}, { duration: .15 }).to(bits, { y: '-=16', rotate: function (i) { return [4, -5, 3, -6, 5, -4, 6, -3, 5, -6, 4, -5][i]; }, duration: .5, ease: 'sine.inOut' })
           .to('.sort-h.one', { y: -30, opacity: 0, duration: .3 })
@@ -959,17 +959,17 @@
         mm.add({ wide: '(min-width: 861px) and (min-height: 600px)', narrow: '(max-width: 860px), (max-height: 599px)' }, function (ctx) {
             var wide = ctx.conditions.wide;
             var trig = function (sel, end) {
-                return wide ? { trigger: sel, start: 'top top', end: '+=' + end + '%', pin: true, scrub: .6, invalidateOnRefresh: true }
-                            : { trigger: sel, start: 'top 75%', end: 'bottom 85%', scrub: .6, invalidateOnRefresh: true };
+                return wide ? { trigger: sel, start: 'top top', end: '+=' + end + '%', pin: true, scrub: 1.2, invalidateOnRefresh: true }
+                            : { trigger: sel, start: 'top 85%', end: 'bottom 35%', scrub: 1.2, invalidateOnRefresh: true };
             };
             var intro = function (sel, items) {
-                var tl = gsap.timeline({ scrollTrigger: { trigger: sel, start: wide ? 'top 85%' : 'top 95%', end: wide ? 'top top' : 'top 50%', scrub: .6 } });
+                var tl = gsap.timeline({ scrollTrigger: { trigger: sel, start: wide ? 'top 95%' : 'top 100%', end: wide ? 'top top' : 'top 40%', scrub: 1.2 } });
                 items.forEach(function (it, n) { tl.from(it[0], it[1], n ? '<.1' : 0); });
             };
 
             // 2. Scroll through a month: day 1 to day 31; balance, ring and categories follow
             intro('#month', [['.month-txt > *', { y: 50, opacity: 0, stagger: .06, duration: .4 }], ['.dash', { y: 90, opacity: 0, duration: .5 }]]);
-            gsap.timeline({ scrollTrigger: trig('#month', 200) })
+            gsap.timeline({ scrollTrigger: trig('#month', 360) })
                 .to({}, { duration: .1 })
                 .fromTo(mo, { p: 0 }, { p: 1, duration: 1.6, ease: 'none', onUpdate: function () { paintMonth(mo.p); } })
                 .to({}, { duration: .2 });
@@ -978,7 +978,7 @@
             gsap.set('.jar .fill', { scaleY: 0 });
             gsap.set('.jar .lab', { y: 20, opacity: 0 });
             intro('#funds', [['.funds-h > *', { y: 50, opacity: 0, stagger: .06, duration: .4 }], ['.salary', { y: 60, opacity: 0, duration: .4 }], ['.jar', { y: 60, opacity: 0, stagger: .05, duration: .4 }]]);
-            gsap.timeline({ scrollTrigger: trig('#funds', 200) })
+            gsap.timeline({ scrollTrigger: trig('#funds', 340) })
                 .to({}, { duration: .1 })
                 .to('.salary .whole', { opacity: 0, duration: .25 })
                 .to(segs, { x: function (i) { return (i - 1.5) * 12; }, borderRadius: 16, duration: .3 }, '<')
@@ -992,7 +992,7 @@
             gsap.set('.chat .msg:not(.c1), .chat .typing', { opacity: 0, y: 20 });
             gsap.set('.chat .typing', { display: 'none' });
             intro('#ai', [['.ai-txt > *', { y: 50, opacity: 0, stagger: .06, duration: .4 }], ['.chat', { y: 90, opacity: 0, duration: .5 }]]);
-            gsap.timeline({ scrollTrigger: trig('#ai', 180) })
+            gsap.timeline({ scrollTrigger: trig('#ai', 320) })
                 .to({}, { duration: .1 })
                 .set('.t1', { display: 'flex' })
                 .to('.t1', { opacity: 1, y: 0, duration: .15 })
@@ -1014,18 +1014,18 @@
         // 6. Step cards slide sideways while the section holds
         var track = document.getElementById('track');
         var dist = function () { return Math.max(0, track.scrollWidth - track.clientWidth); };
-        gsap.to(track, { x: function () { return -dist(); }, ease: 'none', scrollTrigger: { trigger: '#steps', start: 'top top', end: function () { return '+=' + (dist() + H() * .4); }, pin: true, scrub: .6, invalidateOnRefresh: true } });
+        gsap.to(track, { x: function () { return -dist(); }, ease: 'none', scrollTrigger: { trigger: '#steps', start: 'top top', end: function () { return '+=' + (dist() * 1.8 + H() * .6); }, pin: true, scrub: 1.2, invalidateOnRefresh: true } });
 
         // 7. Each privacy card settles back as the next one stacks on it
         var cards = gsap.utils.toArray('.cards li');
         cards.forEach(function (c, i) {
             if (i === cards.length - 1) return;
-            gsap.to(c, { scale: .94, ease: 'none', scrollTrigger: { trigger: cards[i + 1], start: 'top 85%', end: 'top 30%', scrub: true } });
+            gsap.to(c, { scale: .94, ease: 'none', scrollTrigger: { trigger: cards[i + 1], start: 'top 90%', end: 'top 25%', scrub: 1 } });
         });
 
         // 8. The last section rises in
-        gsap.from('.plinth', { y: 100, opacity: 0, ease: 'power2.out', scrollTrigger: { trigger: '.start', start: 'top 85%', end: 'top 40%', scrub: .6 } });
-        gsap.from('.start-txt > *', { y: 40, opacity: 0, stagger: .05, ease: 'power2.out', scrollTrigger: { trigger: '.start', start: 'top 75%', end: 'top 35%', scrub: .6 } });
+        gsap.from('.plinth', { y: 100, opacity: 0, ease: 'power2.out', scrollTrigger: { trigger: '.start', start: 'top 95%', end: 'top 30%', scrub: 1.2 } });
+        gsap.from('.start-txt > *', { y: 40, opacity: 0, stagger: .05, ease: 'power2.out', scrollTrigger: { trigger: '.start', start: 'top 90%', end: 'top 25%', scrub: 1.2 } });
 
         addEventListener('load', function () { ScrollTrigger.refresh(); });
     });
