@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.75.0';
+const APP_VERSION = '4.76.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2815,6 +2815,15 @@ const updatePremiumDesc = () => {
 };
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#premium-body')) premiumClick(e); });
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#look-body')) lookClick(e); });
+// Vela website intro: "Open Vela" / "Start free" go on to sign-in (or create account).
+document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-intro-open]');
+    if (!b) return;
+    try { sessionStorage.setItem('vela-intro-done', '1'); } catch (err) { /* private mode */ }
+    document.documentElement.classList.remove('show-intro');
+    if (b.dataset.introOpen === 'signup') $('btn-toggle-signup')?.click();
+    else $('btn-toggle-signin')?.click();
+});
 // Colour sliders: the app changes while you slide; saved when you let go.
 const lookSliderHex = () => hslHex(Number($('look-hue').value), 82, Number($('look-light').value));
 document.addEventListener('input', (e) => {
