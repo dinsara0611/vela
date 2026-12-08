@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.69.3';
+const APP_VERSION = '4.70.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -10956,6 +10956,48 @@ let lockBlockedUntil = 0;
 let hiddenAt = 0;
 let pinFlow = null; // { mode: 'set'|'change'|'disable', step: 'current'|'new'|'confirm', first, buffer }
 
+// PIN check: PBKDF2-SHA256 with many rounds, so the stored code can't be quickly turned back into the PIN.
+// Older PINs (one SHA-256) still unlock and are upgraded on the next right PIN.
+const PIN_ROUNDS = 210000;
+const pbkdf2Pin = async (pin, salt, rounds) => {
+    const key = await window.crypto.subtle.importKey('raw', new TextEncoder().encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
+    const bits = await window.crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(String(salt)), iterations: rounds }, key, 256);
+    return `pbkdf2$${rounds}$` + Array.from(new Uint8Array(bits)).map((b) => b.toString(16).padStart(2, '0')).join('');
+};
+const makePinHash = async (pin, salt) => (window.crypto && window.crypto.subtle ? pbkdf2Pin(pin, salt, PIN_ROUNDS) : hashPin(pin, salt));
+const pinMatches = async (pin) => {
+    const lock = state.config.lock || {};
+    if (!lock.hash) return false;
+    const m = /^pbkdf2\$(\d+)\$/.exec(lock.hash);
+    if (m) return window.crypto && window.crypto.subtle ? (await pbkdf2Pin(pin, lock.salt, Number(m[1]))) === lock.hash : false;
+    const ok = (await hashPin(pin, lock.salt)) === lock.hash;
+    if (ok && window.crypto && window.crypto.subtle) { lock.hash = await pbkdf2Pin(pin, lock.salt, PIN_ROUNDS); saveState(); }
+    return ok;
+};
+// Wrong PINs: after 5 wrong, a wait that grows each time (30 s, 1, 5, 15, 60 min). Kept on the phone,
+// so closing and reopening Vela doesn't reset it.
+const PIN_WAITS = [30, 60, 300, 900, 3600];
+const PIN_GUARD_KEY = 'VELA_PIN_GUARD';
+const pinGuard = () => { try { const g = JSON.parse(localStorage.getItem(PIN_GUARD_KEY) || '{}'); return { fails: Number(g.fails) || 0, rounds: Number(g.rounds) || 0, until: Number(g.until) || 0 }; } catch (e) { return { fails: 0, rounds: 0, until: 0 }; } };
+const savePinGuard = (g) => { try { localStorage.setItem(PIN_GUARD_KEY, JSON.stringify(g)); } catch (e) { /* storage blocked */ } };
+const pinWaitLeft = () => Math.max(0, pinGuard().until - Date.now());
+const pinWaitText = () => { const sec = Math.ceil(pinWaitLeft() / 1000); return sec > 90 ? `${Math.ceil(sec / 60)} minutes` : `${sec} seconds`; };
+// Records a wrong PIN and returns the message to show.
+const pinWrong = () => {
+    const g = pinGuard();
+    g.fails++;
+    if (g.fails >= 5) {
+        g.until = Date.now() + PIN_WAITS[Math.min(g.rounds, PIN_WAITS.length - 1)] * 1000;
+        g.rounds++;
+        g.fails = 0;
+        savePinGuard(g);
+        return `Too many tries. Wait ${pinWaitText()}.`;
+    }
+    savePinGuard(g);
+    return `Wrong PIN. ${plural(5 - g.fails, 'try', 'tries')} left.`;
+};
+const pinRight = () => savePinGuard({ fails: 0, rounds: 0, until: 0 });
+
 const hashPin = async (pin, salt) => {
     const input = `${salt}:${pin}`;
     if (window.crypto && window.crypto.subtle) {
@@ -11125,8 +11167,8 @@ const tryBiometricUnlock = async () => {
 const onLockKey = async (k) => {
     if (k === 'bio') { tryBiometricUnlock(); return; }
     const msg = $('lock-msg');
-    if (Date.now() < lockBlockedUntil) {
-        msg.textContent = `Too many tries. Wait ${Math.ceil((lockBlockedUntil - Date.now()) / 1000)} seconds.`;
+    if (pinWaitLeft() > 0) {
+        msg.textContent = `Too many tries. Wait ${pinWaitText()}.`;
         msg.dataset.error = 'true';
         return;
     }
@@ -11136,8 +11178,9 @@ const onLockKey = async (k) => {
     if (lockBuffer.length < 4) return;
     const attempt = lockBuffer;
     lockBuffer = '';
-    const ok = (await hashPin(attempt, state.config.lock.salt)) === state.config.lock.hash;
+    const ok = await pinMatches(attempt);
     if (ok) {
+        pinRight();
         $('lock-dots').classList.add('ok');
         if ($('fp-scanner') && !$('fp-wrap').hidden) setScanner('success', 'Welcome back');
         haptic('MEDIUM');
@@ -11149,13 +11192,7 @@ const onLockKey = async (k) => {
     if (!$('fp-wrap').hidden) { setScanner('error'); setTimeout(() => { if (isLocked() && !bioBusy) setScanner('idle'); }, 900); }
     haptic('HEAVY');
     setTimeout(() => paintDots($('lock-dots'), 0), 250);
-    if (lockFails >= 5) {
-        lockBlockedUntil = Date.now() + 30000;
-        lockFails = 0;
-        msg.textContent = 'Too many tries. Wait 30 seconds.';
-    } else {
-        msg.textContent = `Wrong PIN. ${plural(5 - lockFails, 'try', 'tries')} left.`;
-    }
+    msg.textContent = pinWrong();
     msg.dataset.error = 'true';
 };
 
@@ -11207,7 +11244,9 @@ const onPinKey = async (k) => {
     const fail = (text) => { shake($('pin-dots')); msg.textContent = text; msg.dataset.error = 'true'; setTimeout(() => paintDots($('pin-dots'), 0), 250); };
 
     if (f.step === 'current') {
-        if ((await hashPin(entered, state.config.lock.salt)) !== state.config.lock.hash) { fail('That PIN is not right. Try again.'); return; }
+        if (pinWaitLeft() > 0) { fail(`Too many tries. Wait ${pinWaitText()}.`); return; }
+        if (!(await pinMatches(entered))) { fail(pinWrong()); return; }
+        pinRight();
         if (f.mode === 'disable') {
             state.config.lock = { enabled: false, hash: null, salt: null, biometric: false };
             saveState();
@@ -11224,7 +11263,7 @@ const onPinKey = async (k) => {
     } else {
         if (entered !== f.first) { f.step = 'new'; f.first = ''; fail("The PINs didn't match. Choose your PIN again."); return; }
         const salt = generateId();
-        state.config.lock = { enabled: true, hash: await hashPin(entered, salt), salt, biometric: state.config.lock.biometric && biometricAvailable };
+        state.config.lock = { enabled: true, hash: await makePinHash(entered, salt), salt, biometric: state.config.lock.biometric && biometricAvailable };
         saveState();
         closeSheet('modal-pin');
         haptic('MEDIUM');
