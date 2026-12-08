@@ -11,11 +11,18 @@
 // Tolerate common paste mistakes: spaces, quotes, or "GEMINI_API_KEY=" typed into the value.
 const KEY = (Deno.env.get("GEMINI_API_KEY") ?? "").trim().replace(/^GEMINI_API_KEY=/, "").replace(/^["']|["']$/g, "").trim();
 const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-flash-latest";
-const CODE_VERSION = "5";
+const CODE_VERSION = "6";
 // Fair use: questions per person per day (Sri Lanka time). Change with: supabase secrets set AI_DAILY_LIMIT=40
 const DAILY_LIMIT = Math.max(1, Number(Deno.env.get("AI_DAILY_LIMIT") ?? "30") || 30);
 const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SB_SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+
+// Remembered while the server stays warm: which way of sending the key works, and which "thinking" setting each model takes.
+let KEY_WAY = "";
+const THINKING: Record<string, Record<string, unknown> | null> = {};
+// Gemini 2.5 turns thinking off with a budget of 0; newer models use a low thinking level; if a model takes neither, none.
+const THINKING_TRIES = (model: string): Array<Record<string, unknown> | null> =>
+  /2\.5/.test(model) ? [{ thinkingBudget: 0 }, null] : [{ thinkingLevel: "minimal" }, { thinkingLevel: "low" }, { thinkingBudget: 0 }, null];
 
 // The caller's user id from their login token (Supabase has already checked the token before this code runs).
 const userIdFrom = (req: Request): string | null => {
@@ -132,39 +139,69 @@ ${cats}
 ${String(d.facts ?? "").slice(0, 40000)}
 </vela_data>`;
 
-  const payload = JSON.stringify({
+  // Speed: no long silent "thinking" before answering (Vela's answers are short), and a shorter answer cap.
+  const buildPayload = (thinking: Record<string, unknown> | null) => JSON.stringify({
     systemInstruction: { parts: [{ text: `${RULES}\n\n${dataText}` }] },
     contents: messages,
     tools: [{ functionDeclarations: [ADD_ENTRY] }],
-    generationConfig: { temperature: 0.4, maxOutputTokens: 4096 },
+    generationConfig: { temperature: 0.4, maxOutputTokens: 1500, ...(thinking ? { thinkingConfig: thinking } : {}) },
   });
 
-  // One model, trying the ways Google accepts a key: header, then ?key=, then (for "AQ." keys) bearer.
+  // One request with a time limit, so a stuck model doesn't keep the person waiting.
+  const post = async (target: string, headers: Record<string, string>, payload: string): Promise<Response> => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
+    try {
+      return await fetch(target, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: payload, signal: ctrl.signal });
+    } catch {
+      return new Response(JSON.stringify({ error: { message: "timed out" } }), { status: 504 });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  // One model. Remembers (while this server stays warm) which way of sending the key and which
+  // "no thinking" setting Google accepted, so later questions skip the failed tries.
   const askModel = async (model: string): Promise<Response> => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const post = (target: string, headers: Record<string, string>) =>
-      fetch(target, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: payload });
-    let r = await post(url, { "x-goog-api-key": KEY });
-    if (r.status === 400 || r.status === 401 || r.status === 403) {
-      const viaQuery = await post(`${url}?key=${encodeURIComponent(KEY)}`, {});
-      if (viaQuery.ok || viaQuery.status === 429 || viaQuery.status >= 500) r = viaQuery;
-      else if (KEY.startsWith("AQ.")) {
-        const viaBearer = await post(url, { Authorization: `Bearer ${KEY}` });
-        if (viaBearer.ok || viaBearer.status === 429 || viaBearer.status >= 500) r = viaBearer;
+    const send = async (payload: string): Promise<Response> => {
+      const ways: Array<[string, Record<string, string>]> = [
+        ["header", { "x-goog-api-key": KEY }],
+        ["query", {}],
+        ...(KEY.startsWith("AQ.") ? [["bearer", { Authorization: `Bearer ${KEY}` }] as [string, Record<string, string>]] : []),
+      ];
+      const order = KEY_WAY ? [ways.find((w) => w[0] === KEY_WAY)!, ...ways.filter((w) => w[0] !== KEY_WAY)] : ways;
+      let r: Response | null = null;
+      for (const [way, headers] of order) {
+        const res = await post(way === "query" ? `${url}?key=${encodeURIComponent(KEY)}` : url, headers, payload);
+        if (res.ok || res.status === 429 || res.status >= 500 || !(res.status === 401 || res.status === 403)) {
+          if (res.ok) KEY_WAY = way;
+          return res;
+        }
+        r = res;
       }
+      return r!;
+    };
+    const tries = THINKING[model] !== undefined ? [THINKING[model]] : THINKING_TRIES(model);
+    let r: Response | null = null;
+    for (const thinking of tries) {
+      r = await send(buildPayload(thinking));
+      if (r.status !== 400) { if (r.ok) THINKING[model] = thinking; return r; }
+      const detail = await r.clone().text();
+      if (!/thinking/i.test(detail)) return r; // a different problem: report it
     }
-    return r;
+    return r!;
   };
 
   // Free models get busy at peak times (503) or hit their limit (429): try the next free model.
-  const models = [...new Set([MODEL, "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"])];
+  const models = [...new Set([MODEL, "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"])];
   let res: Response | null = null;
   try {
     for (const model of models) {
       res = await askModel(model);
       if (res.ok || !(res.status === 429 || res.status >= 500)) break;
       console.warn(`Gemini ${model} busy (${res.status}), trying the next model`);
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise((r) => setTimeout(r, 150));
     }
   } catch {
     return json({ error: "Couldn't reach the AI service. Try again." }, 502);
