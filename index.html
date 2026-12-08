@@ -26,6 +26,10 @@
             try {
                 var look = JSON.parse(localStorage.getItem('vela-look') || 'null') || {};
                 if (look.accent && look.accent !== 'violet') root.setAttribute('data-accent', look.accent);
+                if (look.accent === 'custom' && look.vars && look.vars[theme === 'light' ? 'light' : 'dark']) {
+                    var cv = look.vars[theme === 'light' ? 'light' : 'dark'];
+                    for (var k in cv) if (/^--[a-z0-9-]+$/.test(k)) root.style.setProperty(k, String(cv[k]));
+                }
                 if (look.font && look.font !== 'vela') root.setAttribute('data-font', look.font);
                 var sizes = { small: '93.75%', large: '112.5%', larger: '125%' };
                 if (sizes[look.size]) root.style.fontSize = sizes[look.size];
@@ -53,7 +57,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.74.0">
+    <link rel="stylesheet" href="style.css?v=4.75.0">
 </head>
 <body data-view="dashboard">
 
@@ -680,7 +684,7 @@
                         <div class="card list-card">
                             <button class="row-btn" type="button" id="btn-report-pdf">
                                 <span class="row-icon tint"><svg class="ic"><use href="#i-file"/></svg></span>
-                                <span class="row-label"><span>Monthly report (PDF)</span><span id="report-month-desc">Income, spending and categories for this month</span></span>
+                                <span class="row-label"><span>Report (PDF)</span><span id="report-month-desc">A month or a whole year, in your Vela color</span></span>
                                 <svg class="ic chev"><use href="#i-chevron"/></svg>
                             </button>
                             <button class="row-btn" type="button" id="btn-export-csv">
@@ -1796,6 +1800,18 @@
         </div>
     </div>
 
+    <!-- PDF report: a month or a year -->
+    <div class="sheet-overlay" id="modal-pdf" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pdf-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="pdf-title">PDF report</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body" id="pdf-body"></div>
+        </div>
+    </div>
+
     <!-- Customize Vela (Premium; open to everyone for now) -->
     <div class="sheet-overlay" id="modal-look" aria-hidden="true">
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="look-title">
@@ -2177,7 +2193,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.74.0"></script>
+    <script src="app.js?v=4.75.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

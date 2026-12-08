@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.74.0';
+const APP_VERSION = '4.75.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1492,6 +1492,7 @@ const applyTheme = (theme) => {
     // running at once is what made the switch stutter. They come back two frames later.
     root.classList.add('theme-switching');
     root.setAttribute('data-theme', state.config.theme);
+    if (typeof applyCustomAccent === 'function') applyCustomAccent();
     updateThemeChrome();
     recolorCharts();
     const done = () => root.classList.remove('theme-switching');
@@ -2559,7 +2560,95 @@ const LOOK_SIZES = [['small', 'Small', '93.75%'], ['normal', 'Normal', ''], ['la
 const LOOK_HOME = [['recent', '.recent-card', 'Recent transactions'], ['trip', '#dash-trip', 'Trip'], ['funds', '#dash-sections', 'Funds'], ['fixed', '#dash-fixed', 'Fixed costs'], ['tiles', '.tile-row', 'Savings and debts'], ['accounts', '#accounts-card', 'Accounts'], ['due', '#due-section', 'Bills due'], ['cashflow', '.cashflow-card', 'Cash flow chart']];
 // Launcher icons in the Android app (VelaIcon.java); the drawings here are previews of them.
 const LOOK_ICONS = [['vela', 'Vela', ['#241a4e', '#0b0a12'], false], ['light', 'Light', ['#ffffff', '#ede7fb'], false], ['midnight', 'Midnight', ['#141418', '#000000'], false], ['ocean', 'Ocean', ['#0ea5e9', '#1e3a8a'], true], ['sunset', 'Sunset', ['#f97316', '#be185d'], true]];
-const lookDefaults = () => ({ accent: 'violet', font: 'vela', size: 'normal', order: LOOK_HOME.map((h) => h[0]), off: [] });
+// Your own colour: any colour from the colour slider or a photo. Vela works out the lighter and darker shades it
+// needs (text, buttons, glows, the balance card, the bottom bar) for dark and light, like the ready-made colours.
+const isHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const rgbHex = (r, g, b) => '#' + [r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+const hexHsl = (hex) => {
+    const [r, g, b] = hexRgb(hex).map((v) => v / 255);
+    const max = Math.max(r, g, b); const min = Math.min(r, g, b); const l = (max + min) / 2;
+    if (max === min) return [0, 0, l * 100];
+    const d = max - min; const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [h * 60, s * 100, l * 100];
+};
+const hslHex = (h, s, l) => {
+    s /= 100; l /= 100;
+    const k = (n) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return rgbHex(f(0) * 255, f(8) * 255, f(4) * 255);
+};
+const customShades = (hex) => {
+    const [h, s0, l0] = hexHsl(hex);
+    const s = Math.max(s0, 45);
+    return { h, s, a: hslHex(h, s, Math.min(62, Math.max(45, l0))), tone: hslHex(h, Math.min(s, 90), 75), solid: hslHex(h, s, 38), deep: hslHex(h, s, 32), a2: hslHex((h + 40) % 360, s, 55) };
+};
+const customVars = (hex) => {
+    const { a, tone, solid, deep, a2 } = customShades(hex);
+    const rgb = (x) => hexRgb(x).join(', ');
+    const dk = (x, f) => hexRgb(x).map((v) => Math.round(v * f)).join(', ');
+    const dkHex = (x, f) => rgbHex(...hexRgb(x).map((v) => v * f));
+    const wt = (x, f) => hexRgb(x).map((v) => Math.round(255 - (255 - v) * f)).join(', ');
+    const bars = { '--bar-top': dk(a, 0.38), '--bar-bottom': dk(a, 0.16), '--bar-light': wt(a, 0.06), '--tab-ink': wt(tone, 0.25), '--tab-ink-light': dk(deep, 0.6), '--tab-grad': `linear-gradient(135deg, ${a}, ${a2})` };
+    return {
+        dark: { '--primary': tone, '--primary-solid': solid, '--primary-grad': `linear-gradient(135deg, ${a}, ${solid})`, '--primary-glow': `rgba(${rgb(a)}, 0.45)`, '--primary-soft': `rgba(${rgb(a)}, 0.16)`,
+            '--accent-grad': `linear-gradient(135deg, ${a} 0%, ${a2} 100%)`, '--primary-rgb': rgb(a), '--primary-hi-rgb': rgb(tone), '--ambient-1': `rgba(${rgb(a)}, 0.06)`,
+            '--hero-bg': `radial-gradient(120% 90% at 100% 0%, rgba(${rgb(a2)}, 0.32), transparent 55%), radial-gradient(100% 90% at 0% 100%, rgba(${rgb(a)}, 0.55), transparent 60%), linear-gradient(155deg, ${dkHex(a, 0.26)}, ${dkHex(a, 0.1)})`,
+            '--hero-shadow': `0 18px 40px -18px rgba(${rgb(a)}, 0.75)`, ...bars },
+        light: { '--primary': deep, '--primary-solid': deep, '--primary-grad': `linear-gradient(135deg, ${solid}, ${deep})`, '--primary-glow': `rgba(${rgb(deep)}, 0.28)`, '--primary-soft': `rgba(${rgb(deep)}, 0.09)`,
+            '--accent-grad': `linear-gradient(135deg, ${deep} 0%, ${a2} 100%)`, '--primary-rgb': rgb(deep), '--primary-hi-rgb': rgb(deep), '--ambient-1': `rgba(${rgb(deep)}, 0.07)`,
+            '--hero-bg': `radial-gradient(110% 80% at 100% 0%, rgba(${rgb(a2)}, 0.25), transparent 55%), radial-gradient(90% 80% at 0% 100%, rgba(${rgb(a)}, 0.35), transparent 60%), linear-gradient(160deg, ${solid}, ${dkHex(deep, 0.72)} 60%, ${dkHex(deep, 0.55)})`,
+            '--hero-shadow': `0 14px 30px -18px rgba(${rgb(deep)}, 0.55)`, ...bars }
+    };
+};
+const CUSTOM_VAR_KEYS = Object.keys(customVars('#9b51e0').dark);
+const applyCustomAccent = () => {
+    const root = document.documentElement;
+    CUSTOM_VAR_KEYS.forEach((k) => root.style.removeProperty(k));
+    if (look.accent !== 'custom' || !look.vars) return;
+    const v = look.vars[root.getAttribute('data-theme') === 'light' ? 'light' : 'dark'];
+    Object.entries(v).forEach(([k, val]) => root.style.setProperty(k, val));
+};
+const setCustomColor = (hex, keep) => {
+    look.accent = 'custom';
+    look.custom = hex;
+    look.vars = customVars(hex);
+    if (keep) { saveLook(); return; }
+    applyLook(); // while the slider moves: show it, save when it stops
+    const dot = document.querySelector('#look-body .look-custom-dot');
+    if (dot) dot.style.background = hex;
+    document.querySelectorAll('#look-body .swatch').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+};
+// The main bright colour of a photo: the most common strong colour (greys, near-black and near-white left out).
+const photoColor = (file) => new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+        try {
+            const c = document.createElement('canvas');
+            c.width = 64; c.height = 64;
+            const ctx = c.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, 64, 64);
+            const px = ctx.getImageData(0, 0, 64, 64).data;
+            const bins = Array.from({ length: 24 }, () => ({ w: 0, r: 0, g: 0, b: 0 }));
+            for (let i = 0; i < px.length; i += 4) {
+                const hex = rgbHex(px[i], px[i + 1], px[i + 2]);
+                const [h, s, l] = hexHsl(hex);
+                if (s < 25 || l < 15 || l > 90 || px[i + 3] < 128) continue;
+                const bin = bins[Math.floor(h / 15) % 24];
+                const w = s / 100;
+                bin.w += w; bin.r += px[i] * w; bin.g += px[i + 1] * w; bin.b += px[i + 2] * w;
+            }
+            const best = bins.reduce((m, b) => (b.w > m.w ? b : m), { w: 0 });
+            resolve(best.w > 4 ? rgbHex(best.r / best.w, best.g / best.w, best.b / best.w) : null);
+        } catch (e) { resolve(null); } finally { URL.revokeObjectURL(url); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+    img.src = url;
+});
+const lookDefaults = () => ({ accent: 'violet', custom: null, vars: null, font: 'vela', size: 'normal', order: LOOK_HOME.map((h) => h[0]), off: [] });
 const loadLook = () => {
     const d = lookDefaults();
     let saved = null;
@@ -2568,7 +2657,9 @@ const loadLook = () => {
     const keys = d.order;
     const order = Array.isArray(saved.order) ? saved.order.filter((k, i, a) => keys.includes(k) && a.indexOf(k) === i) : [];
     return {
-        accent: LOOK_ACCENTS.some((a) => a[0] === saved.accent) ? saved.accent : d.accent,
+        accent: LOOK_ACCENTS.some((a) => a[0] === saved.accent) || (saved.accent === 'custom' && isHex(saved.custom)) ? saved.accent : d.accent,
+        custom: isHex(saved.custom) ? saved.custom : null,
+        vars: saved.accent === 'custom' && isHex(saved.custom) ? customVars(saved.custom) : null,
         font: LOOK_FONTS.some((f) => f[0] === saved.font) ? saved.font : d.font,
         size: LOOK_SIZES.some((s) => s[0] === saved.size) ? saved.size : d.size,
         order: order.concat(keys.filter((k) => !order.includes(k))), // cards added in later versions go last
@@ -2600,6 +2691,7 @@ const applyHomeLayout = () => {
 const applyLook = () => {
     const root = document.documentElement;
     if (look.accent === 'violet') root.removeAttribute('data-accent'); else root.setAttribute('data-accent', look.accent);
+    applyCustomAccent();
     if (look.font === 'vela') root.removeAttribute('data-font'); else { loadLookFont(look.font); root.setAttribute('data-font', look.font); }
     root.style.fontSize = (LOOK_SIZES.find((s) => s[0] === look.size) || LOOK_SIZES[1])[2];
     applyHomeLayout();
@@ -2625,6 +2717,18 @@ const renderLook = () => {
     const swatch = ([k, name, c, c2]) => `<button type="button" class="swatch" style="--cat:${c2 ? `linear-gradient(135deg, ${c}, ${c2})` : c}" data-look-accent="${k}" ${pressed(look.accent === k)} aria-label="${name}" title="${name}"></button>`;
     const accents = LOOK_ACCENTS.filter((a) => !a[3]).map(swatch).join('');
     const grads = LOOK_ACCENTS.filter((a) => a[3]).map(swatch).join('');
+    const mine = look.custom || '#9b51e0';
+    const [mh, , ml] = hexHsl(mine);
+    const customHtml = `<p class="look-sub">Your own color</p>
+        <div class="look-custom${look.accent === 'custom' ? ' is-on' : ''}">
+            <span class="look-custom-dot" style="background:${mine}" aria-hidden="true"></span>
+            <div class="look-sliders">
+                <input type="range" class="look-hue" id="look-hue" min="0" max="359" value="${Math.round(mh)}" aria-label="Color">
+                <input type="range" class="look-light" id="look-light" min="30" max="68" value="${Math.round(Math.min(68, Math.max(30, ml)))}" aria-label="Darker or lighter" style="--hue:${Math.round(mh)}">
+            </div>
+        </div>
+        <button type="button" class="btn btn-secondary look-photo-btn" data-look-photo>${icon('i-image', 'ic ic-sm')}Take the color from a photo</button>
+        <input type="file" id="look-photo" accept="image/*" hidden>`;
     const sizes = LOOK_SIZES.map(([k, name]) => `<button type="button" data-look-size="${k}" ${pressed(look.size === k)}>${name}</button>`).join('');
     const fonts = LOOK_FONTS.map(([k, name, sub, fam]) => `<button type="button" class="look-font" data-look-font="${k}" ${pressed(look.font === k)}><strong style="font-family:${fam}">${name} 1,250</strong><span>${sub}</span></button>`).join('');
     const icons = lookIcon ? `<section class="look-sec"><h3 class="look-h">App icon</h3>
@@ -2640,7 +2744,7 @@ const renderLook = () => {
             <button class="switch" type="button" role="switch" aria-checked="${off ? 'false' : 'true'}" data-look-home="${k}" aria-label="Show ${escapeHtml(def[2])} on Home"></button></li>`;
     }).join('');
     body.innerHTML = `<p class="look-note">Part of Vela Premium, open to everyone for now. Changes show straight away.</p>
-        <section class="look-sec" style="margin-top:var(--sp-4)"><h3 class="look-h">Color</h3><div class="swatch-grid look-swatches">${accents}</div><p class="look-sub">Gradients</p><div class="swatch-grid look-swatches">${grads}</div><p class="look-note">Buttons, charts, highlights and glows all change to it. ${escapeHtml((LOOK_ACCENTS.find((a) => a[0] === look.accent) || LOOK_ACCENTS[0])[1])} is on.</p></section>
+        <section class="look-sec" style="margin-top:var(--sp-4)"><h3 class="look-h">Color</h3><div class="swatch-grid look-swatches">${accents}</div><p class="look-sub">Gradients</p><div class="swatch-grid look-swatches">${grads}</div>${customHtml}<p class="look-note">Buttons, charts, highlights and glows all change to it. ${escapeHtml((LOOK_ACCENTS.find((a) => a[0] === look.accent) || LOOK_ACCENTS[0])[1])} is on.</p></section>
         <section class="look-sec"><h3 class="look-h">Text size</h3><div class="segmented segmented-full" role="group" aria-label="Text size">${sizes}</div></section>
         <section class="look-sec"><h3 class="look-h">Font</h3><div class="look-fonts">${fonts}</div></section>
         ${icons}
@@ -2662,6 +2766,7 @@ const lookClick = async (e) => {
     if (d.lookAccent) look.accent = d.lookAccent;
     else if (d.lookSize) look.size = d.lookSize;
     else if (d.lookFont) look.font = d.lookFont;
+    else if (d.lookPhoto !== undefined) { $('look-photo').click(); return; }
     else if (d.lookHome) look.off = look.off.includes(d.lookHome) ? look.off.filter((k) => k !== d.lookHome) : look.off.concat(d.lookHome);
     else if (d.lookMove) {
         const i = look.order.indexOf(d.lookMove);
@@ -2710,6 +2815,24 @@ const updatePremiumDesc = () => {
 };
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#premium-body')) premiumClick(e); });
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#look-body')) lookClick(e); });
+// Colour sliders: the app changes while you slide; saved when you let go.
+const lookSliderHex = () => hslHex(Number($('look-hue').value), 82, Number($('look-light').value));
+document.addEventListener('input', (e) => {
+    if (e.target.id !== 'look-hue' && e.target.id !== 'look-light') return;
+    $('look-light').style.setProperty('--hue', $('look-hue').value);
+    setCustomColor(lookSliderHex(), false);
+});
+document.addEventListener('change', async (e) => {
+    if (e.target.id === 'look-hue' || e.target.id === 'look-light') { setCustomColor(lookSliderHex(), true); return; }
+    if (e.target.id !== 'look-photo') return;
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const hex = await photoColor(file);
+    if (!hex) { showToast('No clear color in this photo. Try one with more color in it.', 'warning'); return; }
+    setCustomColor(hex, true);
+    showToast('Vela now uses the color from your photo', 'success');
+});
 // Entries made before 4.69.0 by a bill or a bank SMS link (never by the entry form, which always did this).
 const settleOldFx = () => {
     let n = 0;
@@ -11577,11 +11700,81 @@ const loadJsPdf = () => {
 // The PDF font covers Latin-1 only, so symbols like ₹ fall back to the currency code.
 const pdfMoney = (v, cur) => `${v < 0 ? '-' : ''}${/^[\x20-\xFF]+$/.test(symbolFor(cur)) ? symbolFor(cur) : `${cur} `}${numberFmt(cur).format(Math.abs(v))}`;
 
-const exportPdf = async () => {
+// Report choice: a month or a whole year (the sheet), then the PDF in the app's colour.
+const pdfPick = { kind: 'month', y: null, m: null };
+const openPdfSheet = () => {
+    pdfPick.kind = pdfPick.kind || 'month';
+    pdfPick.y = activityMonth.y;
+    pdfPick.m = activityMonth.m;
+    renderPdfSheet();
+    openSheet('modal-pdf');
+};
+const renderPdfSheet = () => {
+    const now = new Date();
+    const isYear = pdfPick.kind === 'year';
+    const label = isYear ? String(pdfPick.y) : monthName(pdfPick.y, pdfPick.m);
+    const atEnd = isYear ? pdfPick.y >= now.getFullYear() : (pdfPick.y > now.getFullYear() || (pdfPick.y === now.getFullYear() && pdfPick.m >= now.getMonth()));
+    const n = (isYear ? yearStats(pdfPick.y) : monthStats(pdfPick.y, pdfPick.m)).list.length;
+    $('pdf-body').innerHTML = `
+        <div class="segmented segmented-full" role="group" aria-label="Report for">
+            <button type="button" data-pdf-kind="month" aria-pressed="${!isYear}">A month</button>
+            <button type="button" data-pdf-kind="year" aria-pressed="${isYear}">A whole year</button>
+        </div>
+        <div class="pdf-period">
+            <button class="icon-btn bordered" type="button" data-pdf-step="-1" aria-label="Earlier">${icon('i-chevron-left')}</button>
+            <div class="pdf-period-text"><strong>${escapeHtml(label)}</strong><span>${plural(n, 'entry', 'entries')}</span></div>
+            <button class="icon-btn bordered" type="button" data-pdf-step="1" aria-label="Later" ${atEnd ? 'disabled' : ''}>${icon('i-chevron')}</button>
+        </div>
+        <p class="look-note">${isYear ? 'Income, spending, each month side by side, categories and every entry of the year.' : 'Income, spending, fixed costs, categories, budgets and every entry of the month.'} The PDF uses your Vela color.</p>
+        <button type="button" class="btn btn-primary btn-block" data-pdf-make>${icon('i-download', 'ic ic-sm')}Make the PDF</button>`;
+};
+document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('#pdf-body button');
+    if (!b) return;
+    const d = b.dataset;
+    if (d.pdfKind) pdfPick.kind = d.pdfKind;
+    else if (d.pdfStep) {
+        const s = Number(d.pdfStep);
+        if (pdfPick.kind === 'year') pdfPick.y += s;
+        else { const t = new Date(pdfPick.y, pdfPick.m + s, 1); pdfPick.y = t.getFullYear(); pdfPick.m = t.getMonth(); }
+    } else if (d.pdfMake !== undefined) { withBusy(b, () => exportPdf({ ...pdfPick })); return; }
+    else return;
+    renderPdfSheet();
+});
+// A year's figures: the months added up (only months that have started).
+const yearStats = (y) => {
+    const now = new Date();
+    const last = y === now.getFullYear() ? now.getMonth() : y > now.getFullYear() ? -1 : 11;
+    const months = [];
+    for (let m = 0; m <= last; m++) months.push({ m, ...monthStats(y, m) });
+    const byCat = {};
+    months.forEach((s) => Object.entries(s.byCat).forEach(([k, v]) => { byCat[k] = (byCat[k] || 0) + v; }));
+    const income = months.reduce((a, s) => a + s.income, 0);
+    const spent = months.reduce((a, s) => a + s.spent, 0);
+    return { months, byCat, income, spent, net: income - spent, list: months.flatMap((s) => s.list), incomeList: months.flatMap((s) => s.incomeList) };
+};
+// The PDF's colours: the chosen Vela colour, a darker one for the top band and a pale one for table headers.
+const pdfColors = () => {
+    const a = accentRgb();
+    let second = [255, 42, 95];
+    if (look.accent === 'custom' && look.custom) second = hexRgb(customShades(look.custom).a2);
+    else if (look.accent !== 'violet') {
+        const def = LOOK_ACCENTS.find((x) => x[0] === look.accent);
+        const hi = (getComputedStyle(document.documentElement).getPropertyValue('--primary-hi-rgb') || '').split(',').map(Number);
+        second = def && def[3] ? hexRgb(def[3]) : hi.length === 3 ? hi : a;
+    }
+    return { a, second, band: a.map((v) => Math.round(v * 0.22)), pale: a.map((v) => Math.round(255 - (255 - v) * 0.1)), ink: a.map((v) => Math.round(v * 0.5)) };
+};
+
+const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activityMonth.m }) => {
     let JsPDF;
     try { JsPDF = await loadJsPdf(); } catch (err) { showToast('The PDF maker needs an internet connection the first time.', 'warning'); return; }
-    const { y: Y, m: M } = activityMonth;
-    const s = monthStats(Y, M);
+    const isYear = pick.kind === 'year';
+    const Y = pick.y;
+    const M = isYear ? 0 : pick.m;
+    const s = isYear ? yearStats(Y) : monthStats(Y, M);
+    const title = isYear ? String(Y) : monthName(Y, M);
+    const col = pdfColors();
     const cur = dcur();
     const money = (v) => pdfMoney(v, cur);
     const doc = new JsPDF({ unit: 'mm', format: 'a4' });
@@ -11590,11 +11783,11 @@ const exportPdf = async () => {
     const R = W - 16;
     let y;
 
-    doc.setFillColor(35, 18, 63);
+    doc.setFillColor(...col.band);
     doc.rect(0, 0, W, 38, 'F');
-    doc.setFillColor(...accentRgb());
+    doc.setFillColor(...col.a);
     doc.rect(0, 36, W / 2, 2, 'F');
-    doc.setFillColor(255, 42, 95);
+    doc.setFillColor(...col.second);
     doc.rect(W / 2, 36, W / 2, 2, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
@@ -11602,7 +11795,7 @@ const exportPdf = async () => {
     doc.text('Vela', L, 17);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(12);
-    doc.text(`Monthly report - ${monthName(Y, M)}`, L, 26);
+    doc.text(isYear ? `Year report - ${Y}` : `Monthly report - ${monthName(Y, M)}`, L, 26);
     doc.setFontSize(8.5);
     doc.text(`${displayName()} - generated ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} - amounts in ${cur}`, L, 32);
     y = 50;
@@ -11611,7 +11804,7 @@ const exportPdf = async () => {
         ['Income', money(s.income), [46, 125, 50]],
         ['Spent', money(s.spent), [216, 27, 96]],
         ['Net', money(s.net), s.net >= 0 ? [46, 125, 50] : [216, 27, 96]],
-        ['Budget used', `${Math.round(s.budgetPct)}%`, accentRgb()]
+        isYear ? ['Kept', `${s.income > 0 ? Math.round((s.net / s.income) * 100) : 0}%`, col.a] : ['Budget used', `${Math.round(s.budgetPct)}%`, col.a]
     ];
     const bw = (R - L - 9) / 4;
     boxes.forEach(([label, value, rgb], i) => {
@@ -11631,7 +11824,7 @@ const exportPdf = async () => {
     y += 34;
 
     const ensure = (h) => { if (y + h > 280) { doc.addPage(); y = 20; } };
-    const fx = fixedForMonth(Y, M);
+    const fx = isYear ? { income: 0, total: 0, items: [] } : fixedForMonth(Y, M);
     const sectionTitle = (t) => {
         ensure(14);
         doc.setTextColor(25, 25, 33);
@@ -11644,10 +11837,10 @@ const exportPdf = async () => {
     const tableRow = (cols, widths, opts = {}) => {
         ensure(8);
         if (opts.header) {
-            doc.setFillColor(241, 238, 250);
+            doc.setFillColor(...col.pale);
             doc.rect(L, y - 4.5, R - L, 7, 'F');
             doc.setFont('helvetica', 'bold');
-            doc.setTextColor(70, 50, 110);
+            doc.setTextColor(...col.ink);
         } else {
             doc.setTextColor(40, 40, 50);
         }
@@ -11663,6 +11856,15 @@ const exportPdf = async () => {
         y += 6.5;
         if (!opts.header) { doc.setDrawColor(236, 236, 242); doc.line(L, y - 4, R, y - 4); }
     };
+    if (isYear && s.months.length) {
+        sectionTitle('Month by month');
+        tableRow(['Month', 'Income', 'Spent', 'Left'], [60, 40, 40, 38], { header: true, alignRight: [1, 2, 3] });
+        s.months.forEach((mo) => tableRow([monthName(Y, mo.m), money(mo.income), money(mo.spent), money(mo.net)], [60, 40, 40, 38], { alignRight: [1, 2, 3] }));
+        doc.setFont('helvetica', 'bold');
+        tableRow(['Year', money(s.income), money(s.spent), money(s.net)], [60, 40, 40, 38], { alignRight: [1, 2, 3] });
+        doc.setFont('helvetica', 'normal');
+        y += 6;
+    }
     if (fx.income > 0 || fx.total > 0) {
         sectionTitle('After fixed expenses');
         tableRow(['', 'Amount'], [140, 38], { header: true, alignRight: [1] });
@@ -11687,7 +11889,7 @@ const exportPdf = async () => {
     s.incomeList.forEach((t) => { incByCat[t.category] = (incByCat[t.category] || 0) + toDisplay(t.amount, t.currency); });
     catTable('Income by source', incByCat, s.income, 'income');
 
-    const budgets = Object.keys(state.config.categoryBudgets);
+    const budgets = isYear ? [] : Object.keys(state.config.categoryBudgets);
     if (budgets.length) {
         sectionTitle('Budgets');
         tableRow(['Category', 'Spent', 'Limit', 'Used'], [80, 36, 36, 26], { header: true, alignRight: [1, 2, 3] });
@@ -11709,7 +11911,7 @@ const exportPdf = async () => {
     } else {
         doc.setFontSize(9);
         doc.setTextColor(110, 110, 125);
-        doc.text('No entries this month.', L, y);
+        doc.text(isYear ? 'No entries this year.' : 'No entries this month.', L, y);
     }
 
     const pages = doc.getNumberOfPages();
@@ -11717,14 +11919,15 @@ const exportPdf = async () => {
         doc.setPage(i);
         doc.setFontSize(8);
         doc.setTextColor(150, 150, 160);
-        doc.text(`Vela - ${monthName(Y, M)} - page ${i} of ${pages}`, W / 2, 290, { align: 'center' });
+        doc.text(`Vela - ${title} - page ${i} of ${pages}`, W / 2, 290, { align: 'center' });
     }
 
-    const fileName = `vela-report-${Y}-${pad2(M + 1)}.pdf`;
+    const fileName = isYear ? `vela-report-${Y}.pdf` : `vela-report-${Y}-${pad2(M + 1)}.pdf`;
     try {
         if (isNative()) await saveFile(fileName, doc.output('datauristring').split(',')[1], 'application/pdf', true);
         else doc.save(fileName);
-        showToast(`Report for ${monthName(Y, M)} is ready`, 'success');
+        showToast(`Report for ${title} is ready`, 'success');
+        closeSheet('modal-pdf');
     } catch (err) {
         if (!shareCancelled(err)) showToast("Couldn't create the PDF. Try again.", 'error');
     }
@@ -12584,7 +12787,7 @@ const initEvents = () => {
     $('btn-sms-all').addEventListener('click', () => { [...smsQueue].filter(smsAddAllReady).forEach((i) => (smsMatchFor(i) ? smsConfirmMatch(i.id) : smsAdd(i.id))); });
     $('btn-forgot-pin').addEventListener('click', forgotPin);
 
-    $('btn-report-pdf').addEventListener('click', (e) => withBusy(e.currentTarget, exportPdf));
+    $('btn-report-pdf').addEventListener('click', () => openPdfSheet());
     $('btn-export-csv').addEventListener('click', (e) => withBusy(e.currentTarget, exportCsv));
     $('btn-export-data').addEventListener('click', (e) => withBusy(e.currentTarget, exportBackup));
     $('btn-import-trigger').addEventListener('click', () => $('file-import').click());
