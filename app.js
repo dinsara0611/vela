@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.72.0';
+const APP_VERSION = '4.73.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2475,7 +2475,8 @@ const PREMIUM_FEATURES = [
     ['i-bell', '#fb923c', 'Bill reminders', 'Before every bill and subscription'],
     ['i-pie', '#e879f9', 'Insights', 'Where your money goes, month by month'],
     ['i-fingerprint', '#94a3b8', 'App lock', 'PIN or fingerprint, amounts hidden'],
-    ['i-users', '#facc15', 'Debts and plans', 'Who owes whom, Koko and card plans']
+    ['i-users', '#facc15', 'Debts and plans', 'Who owes whom, Koko and card plans'],
+    ['i-palette', '#ec4899', 'Customize Vela', 'Color, font, text size, Home and app icon']
 ];
 // Free vs Premium. Free keeps everything you need to track money by hand.
 const PREMIUM_COMPARE = [
@@ -2486,7 +2487,8 @@ const PREMIUM_COMPARE = [
     ['PDF reports and export', false, true],
     ['Receipt photos', false, true],
     ['Home screen widgets', '1', 'All 6'],
-    ['Funds and goals', '3', 'Unlimited']
+    ['Funds and goals', '3', 'Unlimited'],
+    ['Color, font, Home and app icon', 'Free for now', true]
 ];
 const premiumPick = { plan: 'year', method: 'card' };
 const premiumDemo = () => {
@@ -2539,6 +2541,143 @@ const renderPremium = () => {
         <p class="premium-cta-note">Then ${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)} with ${escapeHtml(method.name.toLowerCase())} · demo, nothing charged</p></div>`;
 };
 const openPremium = () => { renderPremium(); openSheet('modal-premium'); };
+
+/* Customize Vela (a Premium feature, open to everyone until Google Play payments are live).
+   Accent colour, font and text size are kept on this phone (localStorage 'vela-look') so they apply before
+   the first paint; the app icon is kept by the Android app itself. */
+const LOOK_KEY = 'vela-look';
+const LOOK_ACCENTS = [['violet', 'Violet', '#9b51e0'], ['blue', 'Blue', '#2563eb'], ['teal', 'Teal', '#14b8a6'], ['pink', 'Pink', '#ec4899'], ['orange', 'Orange', '#f97316'], ['gold', 'Gold', '#eab308']];
+const LOOK_FONTS = [['vela', 'Vela', 'Outfit and Inter', "'Outfit', sans-serif"], ['system', 'Phone', 'Your phone\u2019s font', 'system-ui, sans-serif'], ['rounded', 'Rounded', 'Soft and friendly', "'Nunito', sans-serif"], ['clear', 'Clear', 'Easiest to read', "'Atkinson Hyperlegible', sans-serif"]];
+const LOOK_FONT_URL = { rounded: 'Nunito:wght@400;500;600;700;800', clear: 'Atkinson+Hyperlegible:wght@400;700' };
+const LOOK_SIZES = [['small', 'Small', '93.75%'], ['normal', 'Normal', ''], ['large', 'Large', '112.5%'], ['larger', 'Larger', '125%']];
+// Home cards that can be moved or hidden (the balance and the quick buttons always stay on top).
+const LOOK_HOME = [['recent', '.recent-card', 'Recent transactions'], ['trip', '#dash-trip', 'Trip'], ['funds', '#dash-sections', 'Funds'], ['fixed', '#dash-fixed', 'Fixed costs'], ['tiles', '.tile-row', 'Savings and debts'], ['accounts', '#accounts-card', 'Accounts'], ['due', '#due-section', 'Bills due'], ['cashflow', '.cashflow-card', 'Cash flow chart']];
+// Launcher icons in the Android app (VelaIcon.java); the drawings here are previews of them.
+const LOOK_ICONS = [['vela', 'Vela', ['#241a4e', '#0b0a12'], false], ['light', 'Light', ['#ffffff', '#ede7fb'], false], ['midnight', 'Midnight', ['#141418', '#000000'], false], ['ocean', 'Ocean', ['#0ea5e9', '#1e3a8a'], true], ['sunset', 'Sunset', ['#f97316', '#be185d'], true]];
+const lookDefaults = () => ({ accent: 'violet', font: 'vela', size: 'normal', order: LOOK_HOME.map((h) => h[0]), off: [] });
+const loadLook = () => {
+    const d = lookDefaults();
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(LOOK_KEY) || 'null'); } catch (e) { saved = null; }
+    if (!saved || typeof saved !== 'object') return d;
+    const keys = d.order;
+    const order = Array.isArray(saved.order) ? saved.order.filter((k, i, a) => keys.includes(k) && a.indexOf(k) === i) : [];
+    return {
+        accent: LOOK_ACCENTS.some((a) => a[0] === saved.accent) ? saved.accent : d.accent,
+        font: LOOK_FONTS.some((f) => f[0] === saved.font) ? saved.font : d.font,
+        size: LOOK_SIZES.some((s) => s[0] === saved.size) ? saved.size : d.size,
+        order: order.concat(keys.filter((k) => !order.includes(k))), // cards added in later versions go last
+        off: Array.isArray(saved.off) ? saved.off.filter((k) => keys.includes(k)) : []
+    };
+};
+let look = loadLook();
+let lookIcon = null; // the Android app's icon, once known
+const loadLookFont = (font) => {
+    const fam = LOOK_FONT_URL[font];
+    if (!fam || document.querySelector(`link[data-look-font-link="${font}"]`)) return;
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = `https://fonts.googleapis.com/css2?family=${fam}&display=swap`;
+    l.dataset.lookFontLink = font;
+    document.head.appendChild(l);
+};
+const applyHomeLayout = () => {
+    const home = $('tab-dashboard');
+    if (!home) return;
+    look.order.forEach((k, i) => {
+        const def = LOOK_HOME.find((h) => h[0] === k);
+        const el = def && home.querySelector(`:scope > ${def[1]}`);
+        if (!el) return;
+        el.style.order = String(i + 1);
+        el.classList.toggle('home-off', look.off.includes(k));
+    });
+};
+const applyLook = () => {
+    const root = document.documentElement;
+    if (look.accent === 'violet') root.removeAttribute('data-accent'); else root.setAttribute('data-accent', look.accent);
+    if (look.font === 'vela') root.removeAttribute('data-font'); else { loadLookFont(look.font); root.setAttribute('data-font', look.font); }
+    root.style.fontSize = (LOOK_SIZES.find((s) => s[0] === look.size) || LOOK_SIZES[1])[2];
+    applyHomeLayout();
+    cssVarCache.clear();
+    recolorCharts();
+};
+const saveLook = () => {
+    try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch (e) { /* storage full or blocked: the look still applies now */ }
+    applyLook();
+    renderLook();
+};
+const lookIconSvg = ([, , [a, b], white]) => {
+    const id = `lg-${a.slice(1)}${b.slice(1)}`;
+    const left = white ? 'fill="rgba(255,255,255,0.8)" stroke="#fff"' : 'fill="rgba(164,108,245,0.8)" stroke="#9b51e0"';
+    const mast = white ? '#fff' : '#d9d9e6';
+    const right = white ? '#fff' : '#ff2a5f';
+    return `<svg viewBox="0 0 108 108" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="108" height="108" fill="url(#${id})"/><g transform="translate(32.4 31.5) scale(1.875)"><path d="M8.5 6 L8.5 18 L4 17 Z" ${left} stroke-width="1.5" stroke-linejoin="round"/><path d="M9.5 4 L9.5 20" stroke="${mast}" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="${right}" stroke="${right}" stroke-width="1.5" stroke-linejoin="round"/></g></svg>`;
+};
+const renderLook = () => {
+    const body = $('look-body');
+    if (!body) return;
+    const pressed = (on) => `aria-pressed="${on ? 'true' : 'false'}"`;
+    const accents = LOOK_ACCENTS.map(([k, name, c]) => `<button type="button" class="swatch" style="--cat:${c}" data-look-accent="${k}" ${pressed(look.accent === k)} aria-label="${name}"></button>`).join('');
+    const sizes = LOOK_SIZES.map(([k, name]) => `<button type="button" data-look-size="${k}" ${pressed(look.size === k)}>${name}</button>`).join('');
+    const fonts = LOOK_FONTS.map(([k, name, sub, fam]) => `<button type="button" class="look-font" data-look-font="${k}" ${pressed(look.font === k)}><strong style="font-family:${fam}">${name} 1,250</strong><span>${sub}</span></button>`).join('');
+    const icons = lookIcon ? `<section class="look-sec"><h3 class="look-h">App icon</h3>
+        <div class="look-icons">${LOOK_ICONS.map((ic) => `<button type="button" class="look-icon" data-look-icon="${ic[0]}" ${pressed(lookIcon === ic[0])}>${lookIconSvg(ic)}${ic[1]}</button>`).join('')}</div>
+        <p class="look-note">The new icon shows on your home screen after you leave Vela. Some phones move it to the app list; add it back to the home screen from there. In December the Vela icon wears a Santa hat.</p></section>` : '';
+    const n = look.order.length;
+    const home = look.order.map((k, i) => {
+        const def = LOOK_HOME.find((h) => h[0] === k);
+        const off = look.off.includes(k);
+        return `<li class="${off ? 'is-off' : ''}"><span class="look-home-name">${escapeHtml(def[2])}</span>
+            <button class="icon-btn" type="button" data-look-move="${k}" data-dir="-1" aria-label="Move ${escapeHtml(def[2])} up" ${i === 0 ? 'disabled' : ''}>${icon('i-chevron-down', 'ic ic-sm ic-up')}</button>
+            <button class="icon-btn" type="button" data-look-move="${k}" data-dir="1" aria-label="Move ${escapeHtml(def[2])} down" ${i === n - 1 ? 'disabled' : ''}>${icon('i-chevron-down', 'ic ic-sm')}</button>
+            <button class="switch" type="button" role="switch" aria-checked="${off ? 'false' : 'true'}" data-look-home="${k}" aria-label="Show ${escapeHtml(def[2])} on Home"></button></li>`;
+    }).join('');
+    body.innerHTML = `<p class="look-note">Part of Vela Premium, open to everyone for now. Changes show straight away.</p>
+        <section class="look-sec" style="margin-top:var(--sp-4)"><h3 class="look-h">Color</h3><div class="swatch-grid look-swatches">${accents}</div></section>
+        <section class="look-sec"><h3 class="look-h">Text size</h3><div class="segmented segmented-full" role="group" aria-label="Text size">${sizes}</div></section>
+        <section class="look-sec"><h3 class="look-h">Font</h3><div class="look-fonts">${fonts}</div></section>
+        ${icons}
+        <section class="look-sec"><h3 class="look-h">Home</h3><p class="look-note">Move cards up or down, or turn off the ones you don\u2019t use. Cards with nothing to show stay hidden anyway.</p><ul class="look-home">${home}</ul></section>
+        <button type="button" class="btn btn-secondary look-reset" data-look-reset>Back to Vela\u2019s look</button>`;
+};
+const openLook = async () => {
+    Object.keys(LOOK_FONT_URL).forEach(loadLookFont); // so each font button shows its own font
+    const plugin = nativePlugin('AppIcon');
+    lookIcon = null;
+    if (plugin) { try { lookIcon = (await plugin.get()).icon || 'vela'; } catch (e) { lookIcon = null; /* older app build */ } }
+    renderLook();
+    openSheet('modal-look');
+};
+const lookClick = async (e) => {
+    const b = e.target.closest('button');
+    if (!b || !$('look-body').contains(b)) return;
+    const d = b.dataset;
+    if (d.lookAccent) look.accent = d.lookAccent;
+    else if (d.lookSize) look.size = d.lookSize;
+    else if (d.lookFont) look.font = d.lookFont;
+    else if (d.lookHome) look.off = look.off.includes(d.lookHome) ? look.off.filter((k) => k !== d.lookHome) : look.off.concat(d.lookHome);
+    else if (d.lookMove) {
+        const i = look.order.indexOf(d.lookMove);
+        const j = i + Number(d.dir);
+        if (i < 0 || j < 0 || j >= look.order.length) return;
+        [look.order[i], look.order[j]] = [look.order[j], look.order[i]];
+    } else if (d.lookReset !== undefined) {
+        look = lookDefaults();
+        if (lookIcon && lookIcon !== 'vela') { try { lookIcon = (await nativePlugin('AppIcon').set({ icon: 'vela' })).icon; } catch (err) { /* icon stays */ } }
+        showToast('Back to Vela\u2019s look', 'success');
+    } else if (d.lookIcon) {
+        const plugin = nativePlugin('AppIcon');
+        if (!plugin) return;
+        try {
+            lookIcon = (await plugin.set({ icon: d.lookIcon })).icon;
+            showToast('New icon set. It shows after you leave Vela.', 'success');
+        } catch (err) { showToast('Couldn\u2019t change the icon on this phone.', 'error'); }
+        renderLook();
+        return;
+    } else return;
+    haptic();
+    saveLook();
+};
 const premiumClick = (e) => {
     const plan = e.target.closest('[data-premium-plan]');
     const method = e.target.closest('[data-premium-method]');
@@ -2563,6 +2702,7 @@ const updatePremiumDesc = () => {
     el.textContent = d ? `Demo on: ${Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000))} days left, nothing charged` : 'Rs. 200 a month. Try the demo, no money taken';
 };
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#premium-body')) premiumClick(e); });
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#look-body')) lookClick(e); });
 // Entries made before 4.69.0 by a bill or a bank SMS link (never by the entry form, which always did this).
 const settleOldFx = () => {
     let n = 0;
@@ -12060,6 +12200,7 @@ const initEvents = () => {
             case 'bot-signin': closeSheet('modal-bot'); setTimeout(() => showAuth(1), 250); break;
             case 'open-accounts': openAccountManager(); break;
             case 'open-premium': openPremium(); break;
+            case 'open-look': openLook(); break;
             case 'open-currencies': openCurrencySheet(); break;
             case 'pick-receipt': $('tx-receipt-input').click(); break;
             case 'remove-receipt': receiptDraft = { mode: 'remove', blob: null, url: null }; renderReceiptBox(); break;
@@ -13406,6 +13547,7 @@ const init = () => {
     fixAccountCurrencies();
     tidyBankEntryNames();
     document.documentElement.setAttribute('data-theme', state.config.theme);
+    applyHomeLayout();
 
     initEvents();
     initSheetDrag();

@@ -5876,3 +5876,43 @@ html.is-december:not(.no-snow) .hero-amount.is-masked::after { animation-delay: 
 .more-fields-title { font-weight: 600; color: var(--text); }
 .more-fields-sub { grid-column: 1; font-size: var(--fs-xs); color: var(--text-3); }
 .more-fields > summary:focus-visible { outline: 2px solid var(--primary-solid); outline-offset: 2px; border-radius: 10px; }
+
+/* ---- Customize Vela (4.73): accent colour, font, text size, Home cards ---- */
+html[data-accent="blue"] { --primary: #7cb3ff; --primary-solid: #2563eb; --primary-grad: linear-gradient(135deg, #3b82f6, #1d4ed8); --primary-glow: rgba(37, 99, 235, 0.45); --primary-soft: rgba(37, 99, 235, 0.16); --accent-grad: linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%); --ambient-1: rgba(37, 99, 235, 0.06); }
+html[data-theme="light"][data-accent="blue"] { --primary: #1d4ed8; --primary-solid: #1d4ed8; --primary-grad: linear-gradient(135deg, #2563eb, #1e40af); --primary-glow: rgba(29, 78, 216, 0.28); --primary-soft: rgba(29, 78, 216, 0.09); --accent-grad: linear-gradient(135deg, #1d4ed8 0%, #06b6d4 100%); }
+html[data-accent="teal"] { --primary: #2dd4bf; --primary-solid: #0f766e; --primary-grad: linear-gradient(135deg, #14b8a6, #0f766e); --primary-glow: rgba(20, 184, 166, 0.45); --primary-soft: rgba(20, 184, 166, 0.16); --accent-grad: linear-gradient(135deg, #14b8a6 0%, #3b82f6 100%); --ambient-1: rgba(20, 184, 166, 0.06); }
+html[data-theme="light"][data-accent="teal"] { --primary: #0f766e; --primary-solid: #0f766e; --primary-grad: linear-gradient(135deg, #0d9488, #115e59); --primary-glow: rgba(15, 118, 110, 0.28); --primary-soft: rgba(15, 118, 110, 0.09); --accent-grad: linear-gradient(135deg, #0f766e 0%, #3b82f6 100%); }
+html[data-accent="pink"] { --primary: #f9a8d4; --primary-solid: #db2777; --primary-grad: linear-gradient(135deg, #ec4899, #be185d); --primary-glow: rgba(236, 72, 153, 0.45); --primary-soft: rgba(236, 72, 153, 0.16); --accent-grad: linear-gradient(135deg, #ec4899 0%, #9446e6 100%); --ambient-1: rgba(236, 72, 153, 0.06); }
+html[data-theme="light"][data-accent="pink"] { --primary: #be185d; --primary-solid: #be185d; --primary-grad: linear-gradient(135deg, #db2777, #9d174d); --primary-glow: rgba(190, 24, 93, 0.28); --primary-soft: rgba(190, 24, 93, 0.09); --accent-grad: linear-gradient(135deg, #be185d 0%, #9446e6 100%); }
+html[data-accent="orange"] { --primary: #fdba74; --primary-solid: #c2410c; --primary-grad: linear-gradient(135deg, #f97316, #c2410c); --primary-glow: rgba(249, 115, 22, 0.45); --primary-soft: rgba(249, 115, 22, 0.16); --accent-grad: linear-gradient(135deg, #f97316 0%, #e0174f 100%); --ambient-1: rgba(249, 115, 22, 0.06); }
+html[data-theme="light"][data-accent="orange"] { --primary: #c2410c; --primary-solid: #c2410c; --primary-grad: linear-gradient(135deg, #ea580c, #9a3412); --primary-glow: rgba(194, 65, 12, 0.28); --primary-soft: rgba(194, 65, 12, 0.09); --accent-grad: linear-gradient(135deg, #c2410c 0%, #e0174f 100%); }
+html[data-accent="gold"] { --primary: #fcd34d; --primary-solid: #a16207; --primary-grad: linear-gradient(135deg, #eab308, #a16207); --primary-glow: rgba(234, 179, 8, 0.45); --primary-soft: rgba(234, 179, 8, 0.16); --accent-grad: linear-gradient(135deg, #eab308 0%, #f97316 100%); --ambient-1: rgba(234, 179, 8, 0.06); }
+html[data-theme="light"][data-accent="gold"] { --primary: #a16207; --primary-solid: #a16207; --primary-grad: linear-gradient(135deg, #ca8a04, #854d0e); --primary-glow: rgba(161, 98, 7, 0.28); --primary-soft: rgba(161, 98, 7, 0.09); --accent-grad: linear-gradient(135deg, #a16207 0%, #f97316 100%); }
+html[data-font="system"] { --font-display: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+html[data-font="rounded"] { --font-display: 'Nunito', system-ui, sans-serif; --font-body: 'Nunito', system-ui, sans-serif; }
+html[data-font="clear"] { --font-display: 'Atkinson Hyperlegible', system-ui, sans-serif; --font-body: 'Atkinson Hyperlegible', system-ui, sans-serif; }
+#tab-dashboard > .home-off { display: none !important; }
+
+.look-pro { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; color: var(--primary); background: var(--primary-soft); vertical-align: 1px; }
+.look-sec { display: flex; flex-direction: column; gap: var(--sp-3); }
+.look-sec + .look-sec { margin-top: var(--sp-5); }
+.look-h { font-size: var(--fs-md); font-weight: 700; margin: 0; }
+.look-note { font-size: var(--fs-sm); color: var(--text-3); margin: 0; }
+.look-swatches { grid-template-columns: repeat(6, 1fr); }
+.look-fonts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.look-font { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 2px solid transparent; color: var(--text); text-align: left; min-height: 64px; }
+.look-font strong { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
+.look-font span { font-size: var(--fs-xs); color: var(--text-3); }
+.look-font[aria-pressed="true"], .look-icon[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); }
+.look-icons { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
+.look-icon { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 14px; border: 2px solid transparent; background: var(--surface-2); color: var(--text-2); font-size: var(--fs-xs); font-weight: 600; }
+.look-icon svg { width: 52px; height: 52px; border-radius: 26%; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+.look-home { list-style: none; margin: 0; padding: 0; }
+.look-home li { display: flex; align-items: center; gap: var(--sp-2); padding: 8px 0; }
+.look-home li + li { border-top: 1px solid var(--border); }
+.look-home .look-home-name { flex: 1; min-width: 0; font-weight: 600; }
+.look-home li.is-off .look-home-name { color: var(--text-3); font-weight: 500; }
+.look-home .icon-btn { width: 36px; height: 36px; }
+.look-home .icon-btn:disabled { opacity: 0.3; }
+.look-home .ic-up { transform: rotate(180deg); }
+.look-reset { margin-top: var(--sp-5); width: 100%; }

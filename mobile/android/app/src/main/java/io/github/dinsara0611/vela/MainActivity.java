@@ -17,6 +17,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ScreenPrivacyPlugin.class);
         // Home-screen widget with balances (the app sends it the figures).
         registerPlugin(BalanceWidgetPlugin.class);
+        // Settings > Customize Vela: the chosen app icon.
+        registerPlugin(AppIconPlugin.class);
         ScreenPrivacyPlugin.apply(this, ScreenPrivacyPlugin.isOn(this));
         // Android 15+ draws apps edge to edge; Vela's layout pads for the status and navigation bars.
         EdgeToEdge.enable(this);
@@ -32,7 +34,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onStop() {
         super.onStop();
-        // Leaving Vela: put on the month's app icon (the Santa hat in December, the usual sail the rest of the year).
+        // Leaving Vela: put on the chosen app icon (for the usual sail: the Santa hat in December).
         VelaIcon.apply(this);
     }
 }
