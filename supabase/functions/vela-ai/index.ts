@@ -11,7 +11,42 @@
 // Tolerate common paste mistakes: spaces, quotes, or "GEMINI_API_KEY=" typed into the value.
 const KEY = (Deno.env.get("GEMINI_API_KEY") ?? "").trim().replace(/^GEMINI_API_KEY=/, "").replace(/^["']|["']$/g, "").trim();
 const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-flash-latest";
-const CODE_VERSION = "4";
+const CODE_VERSION = "5";
+// Fair use: questions per person per day (Sri Lanka time). Change with: supabase secrets set AI_DAILY_LIMIT=40
+const DAILY_LIMIT = Math.max(1, Number(Deno.env.get("AI_DAILY_LIMIT") ?? "30") || 30);
+const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SB_SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+
+// The caller's user id from their login token (Supabase has already checked the token before this code runs).
+const userIdFrom = (req: Request): string | null => {
+  try {
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const part = token.split(".")[1];
+    if (!part) return null;
+    const json = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof json.sub === "string" && json.role === "authenticated" ? json.sub : null;
+  } catch {
+    return null;
+  }
+};
+
+// Counts one question for today. Returns the questions left, or -1 when today's limit is used up.
+// If the counter table isn't set up (supabase/ai-limit.sql not run), it lets the question through.
+const countQuestion = async (userId: string): Promise<number | null> => {
+  if (!SB_URL || !SB_SERVICE) return null;
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/rpc/vela_ai_bump`, {
+      method: "POST",
+      headers: { apikey: SB_SERVICE, Authorization: `Bearer ${SB_SERVICE}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_user: userId, p_limit: DAILY_LIMIT }),
+    });
+    if (!res.ok) return null;
+    const n = await res.json();
+    return typeof n === "number" ? n : null;
+  } catch {
+    return null;
+  }
+};
 // Safe hint about which key the server holds: first 5 characters and the length, never the key.
 const KEY_HINT = KEY ? `server key starts "${KEY.slice(0, 5)}", ${KEY.length} characters, code v${CODE_VERSION}` : `no key, code v${CODE_VERSION}`;
 
@@ -68,6 +103,11 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Use POST." }, 405);
   if (!KEY) return json({ error: "not_configured" }, 503);
+
+  const userId = userIdFrom(req);
+  if (!userId) return json({ error: "not_signed_in" }, 401);
+  const left = await countQuestion(userId);
+  if (left === -1) return json({ error: "daily_limit", limit: DAILY_LIMIT }, 429);
 
   let body: ReqBody;
   try {

@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.70.0';
+const APP_VERSION = '4.71.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1310,6 +1310,44 @@ const setPressed = (selector, matchFn) => {
 };
 
 const setSwitch = (el, on) => { if (el) el.setAttribute('aria-checked', String(!!on)); };
+
+/* ---- Error reports: a short technical note when something breaks, so it can be fixed ----
+   No entries, amounts, names, emails, bank messages or account ids: numbers, emails and quoted text are
+   removed from the message first. At most 5 different reports per opening. Turn off in Settings. */
+const CRASH_KEY = 'vela-crash-reports';
+const crashReportsOn = () => { try { return localStorage.getItem(CRASH_KEY) !== '0'; } catch (e) { return true; } };
+const crashSeen = new Set();
+const scrubCrash = (text, max) => String(text || '')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]')
+    .replace(/https?:\/\/[^\s)]+/g, (u) => u.split(/[?#]/)[0])
+    .replace(/(["'`])(?:(?!\1).){0,200}\1/g, '"…"')
+    .replace(/\d[\d,.]{2,}/g, '#')
+    .slice(0, max);
+const reportCrash = (message, stack) => {
+    try {
+        if (!crashReportsOn() || typeof SUPABASE_URL !== 'string' || !navigator.onLine) return;
+        const msg = scrubCrash(message, 300);
+        if (!msg || crashSeen.has(msg) || crashSeen.size >= 5) return;
+        if (/ResizeObserver loop|Script error\.?$|Load failed|NetworkError|Failed to fetch/i.test(msg)) return;
+        crashSeen.add(msg);
+        const where = scrubCrash(String(stack || '').split('\n').slice(0, 4).join(' | ').replace(/\(?[a-z]+:\/\/[^)\s]*\/([\w.-]+:\d+:\d+)\)?/gi, '$1'), 600);
+        fetch(`${SUPABASE_URL}/rest/v1/vela_errors`, {
+            method: 'POST',
+            keepalive: true,
+            headers: { apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+            body: JSON.stringify({
+                app_version: typeof APP_VERSION === 'string' ? APP_VERSION : '',
+                platform: isNative() ? 'android' : 'web',
+                device: scrubCrash((navigator.userAgent.match(/Android [\d.]+; ([^;)]+)/) || [])[1] || (navigator.userAgentData && navigator.userAgentData.platform) || '', 60),
+                screen: typeof currentTab === 'string' ? currentTab : '',
+                message: msg,
+                place: where
+            })
+        }).catch(() => {});
+    } catch (e) { /* never break the app while reporting */ }
+};
+window.addEventListener('error', (e) => { if (e && e.message) reportCrash(e.message, e.error && e.error.stack); });
+window.addEventListener('unhandledrejection', (e) => { const r = e && e.reason; reportCrash((r && (r.message || String(r))) || 'Unhandled promise', r && r.stack); });
 const isOn = (el) => !!el && el.getAttribute('aria-checked') === 'true';
 
 /* =========================================================================
@@ -7725,6 +7763,7 @@ const aiError = async (error) => {
         try { code = (await error.context.json()).error || ''; } catch (e) { /* not JSON */ }
     }
     if (status === 404 || code === 'not_configured' || (error && (error.name === 'FunctionsRelayError'))) return "Vela AI isn't switched on yet. The app owner needs to finish its one-time setup.";
+    if (code === 'daily_limit') return "You've used today's Vela AI questions. You can ask again tomorrow. Everything else in Vela works as usual.";
     if (status === 401) return 'Please sign in again to keep using Vela AI.';
     if (status === 429) return 'Vela AI is busy right now. Try again in a minute.';
     if (error && error.name === 'FunctionsFetchError') {
@@ -12231,6 +12270,13 @@ const initEvents = () => {
     updateNotifBell();
     $('switch-approval').addEventListener('click', toggleApproval);
     $('switch-secure-screen').addEventListener('click', toggleSecureScreen);
+    setSwitch($('switch-crash-reports'), crashReportsOn());
+    $('switch-crash-reports').addEventListener('click', () => {
+        const on = !crashReportsOn();
+        try { localStorage.setItem(CRASH_KEY, on ? '1' : '0'); } catch (e) { /* storage blocked */ }
+        setSwitch($('switch-crash-reports'), on);
+        showToast(on ? 'Error reports on. They never include your money data.' : 'Error reports off', 'success');
+    });
     initFundHold();
     initTxHold();
     ['sec-move-from', 'sec-move-to'].forEach((id) => $(id).addEventListener('change', () => { updateSecMoveHint(); renderSecSplit(); updateAllFreeBtn(); }));
@@ -13063,7 +13109,7 @@ const receiptStore = (() => {
 
 let receiptDraft = { mode: 'none', blob: null, url: null };
 
-const resizeToMax = (file, max = 1400, quality = 0.82) => new Promise((resolve, reject) => {
+const resizeToMax = (file, max = 1280, quality = 0.75) => new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {

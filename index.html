@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.70.0">
+    <link rel="stylesheet" href="style.css?v=4.71.0">
 </head>
 <body data-view="dashboard">
 
@@ -556,6 +556,12 @@
                                     <button type="button" data-lock-after="60" aria-pressed="true">1 min</button>
                                     <button type="button" data-lock-after="300" aria-pressed="false">5 min</button>
                                     <button type="button" data-lock-after="900" aria-pressed="false">15 min</button>
+                                </div>
+                            </div>
+                            <div class="setting" id="crash-report-row">
+                                <div class="setting-row">
+                                    <div class="setting-text"><span class="setting-title">Send error reports</span><span class="setting-desc">When something breaks, Vela sends a short technical note (what failed, app version, phone type) so it can be fixed. Never your entries, amounts, names or bank messages.</span></div>
+                                    <button class="switch" type="button" role="switch" aria-checked="true" id="switch-crash-reports" aria-label="Send error reports"></button>
                                 </div>
                             </div>
                             <button class="row-btn" type="button" id="btn-change-pin" hidden>
@@ -2135,7 +2141,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.70.0"></script>
+    <script src="app.js?v=4.71.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
