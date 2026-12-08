@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.73.0';
+const APP_VERSION = '4.74.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1223,6 +1223,8 @@ const showToast = (message, type = 'success') => {
     toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
     toast.innerHTML = `<span class="toast-icon">${icon(TOAST_ICONS[type] || 'i-info')}</span><span class="toast-text"></span>`;
     toast.querySelector('.toast-text').textContent = message;
+    // Same message again (a button tapped twice): replace the old one instead of stacking them.
+    [...container.children].forEach((t) => { if (t.querySelector('.toast-text')?.textContent === message) t.remove(); });
     container.appendChild(toast);
     while (container.children.length > 3) container.firstElementChild.remove();
     requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('visible')));
@@ -2545,8 +2547,11 @@ const openPremium = () => { renderPremium(); openSheet('modal-premium'); };
 /* Customize Vela (a Premium feature, open to everyone until Google Play payments are live).
    Accent colour, font and text size are kept on this phone (localStorage 'vela-look') so they apply before
    the first paint; the app icon is kept by the Android app itself. */
+// The chosen colour as [r, g, b] (PDF report).
+const accentRgb = () => { const v = (getComputedStyle(document.documentElement).getPropertyValue('--primary-rgb') || '').split(',').map((x) => Number(x.trim())); return v.length === 3 && v.every((x) => x >= 0 && x <= 255) ? v : [155, 81, 224]; };
 const LOOK_KEY = 'vela-look';
-const LOOK_ACCENTS = [['violet', 'Violet', '#9b51e0'], ['blue', 'Blue', '#2563eb'], ['teal', 'Teal', '#14b8a6'], ['pink', 'Pink', '#ec4899'], ['orange', 'Orange', '#f97316'], ['gold', 'Gold', '#eab308']];
+// [key, name, colour, gradient end]: the CSS for each is in style.css (html[data-accent]).
+const LOOK_ACCENTS = [['violet', 'Violet', '#9b51e0'], ['indigo', 'Indigo', '#6366f1'], ['blue', 'Blue', '#3b82f6'], ['cyan', 'Cyan', '#06b6d4'], ['teal', 'Teal', '#14b8a6'], ['green', 'Green', '#22c55e'], ['gold', 'Gold', '#eab308'], ['orange', 'Orange', '#f97316'], ['red', 'Red', '#ef4444'], ['pink', 'Pink', '#ec4899'], ['aurora', 'Aurora', '#8b5cf6', '#ec4899'], ['ocean', 'Ocean', '#06b6d4', '#2563eb'], ['sunset', 'Sunset', '#f97316', '#db2777'], ['forest', 'Forest', '#22c55e', '#0d9488'], ['flame', 'Flame', '#f59e0b', '#dc2626'], ['galaxy', 'Galaxy', '#6366f1', '#c026d3'], ['candy', 'Candy', '#f472b6', '#fb923c'], ['lagoon', 'Lagoon', '#2dd4bf', '#6366f1'], ['royal', 'Royal', '#2563eb', '#9333ea'], ['lime', 'Lime', '#84cc16', '#06b6d4']];
 const LOOK_FONTS = [['vela', 'Vela', 'Outfit and Inter', "'Outfit', sans-serif"], ['system', 'Phone', 'Your phone\u2019s font', 'system-ui, sans-serif'], ['rounded', 'Rounded', 'Soft and friendly', "'Nunito', sans-serif"], ['clear', 'Clear', 'Easiest to read', "'Atkinson Hyperlegible', sans-serif"]];
 const LOOK_FONT_URL = { rounded: 'Nunito:wght@400;500;600;700;800', clear: 'Atkinson+Hyperlegible:wght@400;700' };
 const LOOK_SIZES = [['small', 'Small', '93.75%'], ['normal', 'Normal', ''], ['large', 'Large', '112.5%'], ['larger', 'Larger', '125%']];
@@ -2617,7 +2622,9 @@ const renderLook = () => {
     const body = $('look-body');
     if (!body) return;
     const pressed = (on) => `aria-pressed="${on ? 'true' : 'false'}"`;
-    const accents = LOOK_ACCENTS.map(([k, name, c]) => `<button type="button" class="swatch" style="--cat:${c}" data-look-accent="${k}" ${pressed(look.accent === k)} aria-label="${name}"></button>`).join('');
+    const swatch = ([k, name, c, c2]) => `<button type="button" class="swatch" style="--cat:${c2 ? `linear-gradient(135deg, ${c}, ${c2})` : c}" data-look-accent="${k}" ${pressed(look.accent === k)} aria-label="${name}" title="${name}"></button>`;
+    const accents = LOOK_ACCENTS.filter((a) => !a[3]).map(swatch).join('');
+    const grads = LOOK_ACCENTS.filter((a) => a[3]).map(swatch).join('');
     const sizes = LOOK_SIZES.map(([k, name]) => `<button type="button" data-look-size="${k}" ${pressed(look.size === k)}>${name}</button>`).join('');
     const fonts = LOOK_FONTS.map(([k, name, sub, fam]) => `<button type="button" class="look-font" data-look-font="${k}" ${pressed(look.font === k)}><strong style="font-family:${fam}">${name} 1,250</strong><span>${sub}</span></button>`).join('');
     const icons = lookIcon ? `<section class="look-sec"><h3 class="look-h">App icon</h3>
@@ -2633,7 +2640,7 @@ const renderLook = () => {
             <button class="switch" type="button" role="switch" aria-checked="${off ? 'false' : 'true'}" data-look-home="${k}" aria-label="Show ${escapeHtml(def[2])} on Home"></button></li>`;
     }).join('');
     body.innerHTML = `<p class="look-note">Part of Vela Premium, open to everyone for now. Changes show straight away.</p>
-        <section class="look-sec" style="margin-top:var(--sp-4)"><h3 class="look-h">Color</h3><div class="swatch-grid look-swatches">${accents}</div></section>
+        <section class="look-sec" style="margin-top:var(--sp-4)"><h3 class="look-h">Color</h3><div class="swatch-grid look-swatches">${accents}</div><p class="look-sub">Gradients</p><div class="swatch-grid look-swatches">${grads}</div><p class="look-note">Buttons, charts, highlights and glows all change to it. ${escapeHtml((LOOK_ACCENTS.find((a) => a[0] === look.accent) || LOOK_ACCENTS[0])[1])} is on.</p></section>
         <section class="look-sec"><h3 class="look-h">Text size</h3><div class="segmented segmented-full" role="group" aria-label="Text size">${sizes}</div></section>
         <section class="look-sec"><h3 class="look-h">Font</h3><div class="look-fonts">${fonts}</div></section>
         ${icons}
@@ -11585,7 +11592,7 @@ const exportPdf = async () => {
 
     doc.setFillColor(35, 18, 63);
     doc.rect(0, 0, W, 38, 'F');
-    doc.setFillColor(155, 81, 224);
+    doc.setFillColor(...accentRgb());
     doc.rect(0, 36, W / 2, 2, 'F');
     doc.setFillColor(255, 42, 95);
     doc.rect(W / 2, 36, W / 2, 2, 'F');
@@ -11604,7 +11611,7 @@ const exportPdf = async () => {
         ['Income', money(s.income), [46, 125, 50]],
         ['Spent', money(s.spent), [216, 27, 96]],
         ['Net', money(s.net), s.net >= 0 ? [46, 125, 50] : [216, 27, 96]],
-        ['Budget used', `${Math.round(s.budgetPct)}%`, [98, 0, 238]]
+        ['Budget used', `${Math.round(s.budgetPct)}%`, accentRgb()]
     ];
     const bw = (R - L - 9) / 4;
     boxes.forEach(([label, value, rgb], i) => {
