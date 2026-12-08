@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.71.0';
+const APP_VERSION = '4.72.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1272,6 +1272,8 @@ const withBusy = async (btn, task) => {
 const fieldError = (input, message) => {
     showToast(message, 'error');
     if (!input) return false;
+    const fold = input.closest('details');
+    if (fold) fold.open = true;
     input.setAttribute('aria-invalid', 'true');
     const field = input.closest('.field');
     if (field) {
@@ -1547,7 +1549,7 @@ const setRateStatus = (status) => {
     const dot = $('connection-indicator');
     const text = $('current-rate-display');
     const c = chipCurrency();
-    if (text) text.textContent = status === 'syncing' ? 'Updating rates…' : (c ? `$1 = ${symbolFor(c).trim()}${/\s$/.test(symbolFor(c)) ? ' ' : ''}${formatRate(rateFor(c))}` : 'Exchange rates');
+    if (text) text.textContent = status === 'syncing' ? 'Updating rates…' : (c ? `$1 = ${symbolFor(c).trim()}${/\s$/.test(symbolFor(c)) ? ' ' : ''}${rateFor(c) >= 100 ? (Math.round(rateFor(c) * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 }) : formatRate(rateFor(c))}` : 'Exchange rates');
     const shown = c && state.config.rateOverrides[c] > 0 ? 'manual' : status;
     if (dot) dot.dataset.status = shown;
     const chip = $('rate-chip');
@@ -12867,6 +12869,7 @@ const openAccountEditor = (id) => {
     $('account-opening').value = a ? round2(accountBalance(a)) : '';
     $('account-balance-date').value = a ? (balanceDateOf(a) || todayISO()) : todayISO();
     $('account-fee').value = a && fxFeeLearned(a) ? a.fxFee : '';
+    $('account-charges').open = !!(a && ['atmFee', 'atmOwnFee', 'ceftFee', 'interestTax'].some((k) => typeof a[k] === 'number'));
     $('account-atm-fee').value = a && typeof a.atmFee === 'number' ? a.atmFee : '';
     $('account-atm-own-fee').value = a && typeof a.atmOwnFee === 'number' ? a.atmOwnFee : '';
     $('account-interest-tax').value = a && typeof a.interestTax === 'number' ? a.interestTax : '';

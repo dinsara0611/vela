@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.71.0">
+    <link rel="stylesheet" href="style.css?v=4.72.0">
 </head>
 <body data-view="dashboard">
 
@@ -1935,6 +1935,8 @@
                         <input type="text" id="account-opening" class="input money-input" data-negative="true" autocomplete="off" step="0.01" placeholder="0.00" inputmode="decimal">
                         <span class="field-hint" id="account-opening-hint">What is in this account today. Use a minus sign for a card you owe on.</span>
                     </div>
+                    <details class="more-fields" id="account-charges">
+                    <summary><span class="more-fields-title">Bank charges and tax</span><span class="more-fields-sub">Optional. Vela fills these in for you.</span></summary>
                     <div class="field">
                         <label class="field-label" for="account-fee">Foreign purchase charge (%)</label>
                         <input type="text" id="account-fee" class="input" inputmode="decimal" autocomplete="off">
@@ -1949,6 +1951,7 @@
                         <div class="field"><label class="field-label" for="account-interest-tax">Tax on interest (%)</label><input type="text" id="account-interest-tax" class="input" inputmode="decimal" autocomplete="off" placeholder="0"></div>
                     </div>
                     <span class="field-hint" id="account-bankfees-hint">Automatic: your own bank's ATM is free (Commercial Bank: Rs. 5), Rs. 30 at another bank's ATM (LankaPay) and Rs. 25 for an online transfer to another bank. Tax on interest: 10% if your bank takes advance income tax (AIT), empty if you gave it a self-declaration. When your bank's SMS shows the amount, Vela uses that.</span>
+                    </details>
                     <div class="field">
                         <label class="field-label" for="account-balance-date">Balance correct on</label>
                         <input type="date" id="account-balance-date" class="input">
@@ -2141,7 +2144,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.71.0"></script>
+    <script src="app.js?v=4.72.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
