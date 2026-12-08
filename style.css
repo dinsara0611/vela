@@ -5343,6 +5343,13 @@ body.approve-waiting { overflow: hidden; }
 .lock .key { background: var(--surface-2); border: 0; font-weight: 500; }
 .lock .key.plain { background: none; }
 .lock #btn-forgot-pin { margin: 0 auto; }
+/* Computers and tablets: one centered card with the keys right under it, instead of a panel at the top and keys at the bottom. */
+@media (min-width: 720px) and (min-height: 560px) {
+    .lock { justify-content: center; gap: 28px; padding: 32px 24px;
+        background: radial-gradient(50% 40% at 50% 30%, rgba(var(--primary-rgb), 0.28), transparent 70%), radial-gradient(40% 40% at 80% 90%, rgba(255, 42, 95, 0.12), transparent 70%), var(--bg); }
+    .lock-head { align-self: center; width: min(420px, 100%); margin: 0; padding: 36px 28px 30px; border-radius: 36px; }
+    .lock .keypad { margin-top: 0; }
+}
 
 /* Thinner, cleaner icons (like the reference), the same family everywhere. */
 .ic { stroke-width: 1.8; }
