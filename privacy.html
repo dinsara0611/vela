@@ -23,67 +23,105 @@
 </head>
 <body>
 <main>
-    <h1>Vela Privacy Policy</h1>
-    <p class="meta">Last updated: 16 November 2026 · Applies to the Vela app on Android and the web</p>
+<h1>Vela Privacy Policy</h1>
+<p class="meta">Last updated: 8 December 2026 · Applies to the Vela app on Android and the web · Written to meet Sri Lanka's Personal Data Protection Act, No. 9 of 2022 (PDPA)</p>
 
-    <div class="card">
-        <p><strong>In short:</strong> Vela keeps your money records on your phone. If you sign in, they are synced to your own account so you can use them on another device. Bank SMS and bank app notifications are read on your phone only, and are never sent to Vela's servers or to any AI. Vela never asks for your bank password, PIN or one-time codes, and doesn't sell or share your data.</p>
-    </div>
+<div class="card">
+<p><strong>In short:</strong> Vela keeps your money records on your phone. If you create an account, they are also stored in your own private account on Vela's cloud servers (outside Sri Lanka) so you can use them on another device. Bank SMS and bank app notifications are read on your phone only and are never sent to Vela's servers or to any AI. Vela never asks for your bank password, PIN or one-time codes, has no ads or tracking, and never sells or shares your data.</p>
+</div>
 
-    <h2>What Vela stores</h2>
-    <ul>
-        <li><strong>Your entries:</strong> income, expenses, transfers, accounts, budgets, bills, savings goals, debts, categories, notes and receipt photos you add.</li>
-        <li><strong>Your settings:</strong> currency, exchange rates, reminders and app preferences.</li>
-        <li>These are kept on your device. Without an account nothing leaves your phone.</li>
-    </ul>
+<h2>Who is responsible for your data</h2>
+<p>Vela is made and run by an independent developer in Sri Lanka, who is the <strong>data controller</strong> and also acts as Vela's <strong>Data Protection Officer</strong>.</p>
+<!-- TODO: add the Vela contact email here when it exists -->
+<p>Contact for privacy questions and requests: open an issue at <a href="https://github.com/dinsara0611/vela/issues">github.com/dinsara0611/vela/issues</a> asking to be contacted. Don't write personal or money details in the issue, because issues are public. A private Vela email address will be added here soon.</p>
 
-    <h2>Optional account and sync</h2>
-    <p>If you sign in (Google or email), your entries, settings and receipt photos are stored in your own private account on Supabase, so they are kept when you change phones. Only you can read them (row-level security is tied to your account). For bank-detected entries this includes the bank name, reference, last 4 digits of the card or account, the shop name and how it was added (SMS, bank app notification, or shared/pasted). The text of the bank message itself is not uploaded.</p>
+<h2>What Vela stores, and why</h2>
+<ul>
+<li><strong>Your entries:</strong> income, expenses, transfers, accounts, budgets, bills, savings goals, debts, categories, notes and receipt photos you add. <em>Why:</em> this is the app's purpose, tracking your own money.</li>
+<li><strong>Your settings:</strong> currency, exchange rates, reminders and app preferences.</li>
+<li><strong>If you create an account:</strong> your email (or Google sign-in), name, optional profile photo, and the devices you use Vela on (device name, when it was last used, and whether you approved it). <em>Why:</em> to sign you in, sync your data and protect your account.</li>
+</ul>
+<p>Without an account all of this stays on your phone and nothing is sent anywhere.</p>
 
-    <h2>Bank SMS tracking (optional, Android)</h2>
-    <ul>
-        <li>Only works after you turn it on in Vela and allow the <strong>SMS</strong> permission in Android. You can turn it off any time in Vela (Pause or Disconnect bank) or in Android (App info › Permissions › SMS).</li>
-        <li>Vela looks only at bank transaction messages: from the Sri Lankan banks and wallets it knows by name, and (always for you to review) from other named senders whose text is clearly about your account or card. One-time codes (OTPs), login and security alerts, promotions, balance messages, failed payments and personal messages are ignored and never stored.</li>
-        <li>From a bank SMS Vela keeps only what's needed to record the transaction: amount, currency, date, reference, shop and the last 4 digits of the card or account. Account numbers are shortened to their last 4 digits.</li>
-        <li>A detected transaction waits on your phone, encrypted with the Android Keystore, until you confirm or ignore it. Nothing is added to your records without your confirmation unless you turn on "Add confident ones automatically". Waiting detections are excluded from phone backups and are deleted when you Disconnect or tap Delete detection records.</li>
-        <li>When turned on, Vela also looks at bank messages from the last 3 days once, so you can add recent transactions.</li>
-        <li>Without the SMS permission (and in the Google Play version) you can share a bank SMS to Vela from your Messages app, or paste it. It's read on your phone in the same way.</li>
-    </ul>
+<h2>Your consent</h2>
+<p>Vela processes your data on the basis of your <strong>consent</strong>:</p>
+<ul>
+<li>Creating an account: you tick "I agree to the Privacy Policy" before signing in.</li>
+<li>Bank SMS tracking and bank app tracking: each must be turned on by you in Vela and allowed by you in Android settings.</li>
+<li>Vela AI: Vela asks you once before your first question.</li>
+</ul>
+<p>You can withdraw consent any time: turn tracking off, stop using Vela AI, sign out, or delete your account (see "Your rights").</p>
 
-    <h2>Bank app tracking (optional, Android)</h2>
-    <ul>
-        <li>A second, separate way to detect transactions: the transaction alerts that your bank's own app (for example Commercial Bank ePassbook, ComBank Digital or BOC Smart Passbook) shows as Android notifications. It works on its own or together with SMS tracking.</li>
-        <li>Only works after you turn it on in Vela and give Vela <strong>Notification access</strong> in Android settings. You pick which bank apps Vela reads; notifications from every other app are ignored without being read. Turn it off any time in Vela, or remove Vela from Android's Notification access.</li>
-        <li>The same rules as bank SMS apply: codes, login alerts and promotions are never kept; only what is needed for the transaction is kept, encrypted on your phone, until you confirm or ignore it; nothing is sent to Vela's servers or to any AI.</li>
-        <li>When the SMS and the bank app report the same payment, Vela records it once.</li>
-    </ul>
+<h2>Bank SMS tracking (optional, Android)</h2>
+<ul>
+<li>Works only after you turn it on in Vela and allow the SMS permission in Android. Turn it off any time in Vela (Pause or Disconnect bank) or in Android (App info › Permissions › SMS).</li>
+<li>Vela looks only at bank transaction messages: from the Sri Lankan banks and wallets it knows by name, and (always for you to review) from other named senders whose text is clearly about your account or card. One-time codes (OTPs), login and security alerts, promotions, balance messages, failed payments and personal messages are ignored and never stored.</li>
+<li>From a bank message Vela keeps only what's needed to record the transaction: amount, currency, date, reference, shop, bank name and the last 4 digits of the card or account.</li>
+<li>A detected transaction waits on your phone, encrypted with the Android Keystore, until it is added or ignored. Waiting detections are left out of phone backups and are deleted when you Disconnect or tap Delete detection records.</li>
+<li>When first turned on, Vela also looks once at bank messages from the last 3 days, so you can add recent transactions.</li>
+<li>Without the SMS permission (and in the Google Play version) you can share or paste a bank SMS into Vela. It's read on your phone in the same way.</li>
+</ul>
 
-    <h2>Vela AI (optional)</h2>
-    <p>If you use Vela AI, your question and a summary of your money (month totals, categories, budgets and recent entries' descriptions and amounts) are sent through Vela's server to Google Gemini to answer you. Bank SMS and bank app notifications are never sent to the AI. Don't type passwords, PINs or codes into the chat.</p>
+<h2>Bank app tracking (optional, Android)</h2>
+<ul>
+<li>A second, separate way: the transaction alerts that your bank's own app (for example Commercial Bank ePassbook, ComBank Digital or BOC Smart Passbook) shows as Android notifications. It works on its own or together with SMS tracking.</li>
+<li>Works only after you turn it on in Vela and give Vela Notification access in Android settings. You pick which bank apps Vela reads; notifications from every other app are ignored without being read.</li>
+<li>The same rules as bank SMS apply: codes, login alerts and promotions are never kept; only what is needed is kept, encrypted on your phone; nothing is sent to Vela's servers or to any AI.</li>
+<li>When the SMS and the bank app report the same payment, Vela records it once. Money leaving one of your accounts and the same amount arriving in another of your accounts is recorded as one transfer (with the bank's transfer charge when the banks are different).</li>
+</ul>
 
-    <h2>Other services</h2>
-    <ul>
-        <li><strong>Exchange rates:</strong> Vela downloads public rates from open.er-api.com. No personal data is sent.</li>
-        <li><strong>Notifications:</strong> reminders are scheduled on your phone.</li>
-        <li>Vela has no ads, no analytics and no tracking.</li>
-    </ul>
+<h2>Automatic recording (optional, off by default)</h2>
+<p>If you turn on <strong>"Add clear ones automatically"</strong>, a bank message or bank app alert that Vela can read with certainty is recorded straight away, even while Vela is closed, and Vela shows an "Expense recorded" (or "Income recorded") notification. Anything unclear, a bank Vela hasn't seen before (the first 3 times), or a possible repeat is never added on its own: Vela asks you instead. You can open, edit or delete any recorded entry, and turn automatic recording off at any time in Settings › Bank connections.</p>
 
-    <h2>Security</h2>
-    <p>Data is sent over HTTPS. You can lock Vela with a PIN or fingerprint. Waiting bank detections are encrypted on the phone.</p>
+<h2>Vela AI (optional)</h2>
+<p>If you use Vela AI, your question and a summary of your money (this month's totals, categories, budgets, and recent entries' names and amounts) are sent through Vela's server to <strong>Google Gemini</strong>, which is outside Sri Lanka, to answer you. Vela uses Google's free Gemini service, under whose terms <strong>Google may use what is sent to improve its products</strong>. Vela asks for your agreement before your first question. Bank SMS and bank app notifications are never sent to the AI. Don't type passwords, PINs or codes into the chat.</p>
 
-    <h2 id="delete">Your choices and deleting your account</h2>
-    <ul>
-        <li>Turn off bank tracking, delete detection records or disconnect the bank in Settings › Bank connections.</li>
-        <li>Delete entries in the app, or tap Settings › Delete data on this device. Uninstalling removes everything stored on the phone.</li>
-        <li><strong>Delete your account:</strong> in the app (or at <a href="https://dinsara0611.github.io/vela/">dinsara0611.github.io/vela</a>), sign in, open Settings › your profile and tap <strong>Delete my account and data</strong>. This permanently deletes your login and everything synced to it (entries, settings, profile, receipt photos) straight away. Nothing is kept.</li>
-        <li>If you can't sign in, open an issue at the contact link below and we'll delete it for you.</li>
-    </ul>
+<h2>Data stored outside Sri Lanka</h2>
+<ul>
+<li><strong>Supabase</strong> (cloud database and file storage) stores your account and synced data on servers outside Sri Lanka. Only you can read your data: access is locked to your account (row-level security).</li>
+<li><strong>Google Gemini</strong> (only if you use Vela AI), see above.</li>
+<li><strong>Google sign-in</strong> (only if you choose it) confirms who you are.</li>
+</ul>
+<p>Data goes abroad only with your consent (by creating an account or using Vela AI) and is sent over encrypted HTTPS connections.</p>
 
-    <h2>Children</h2>
-    <p>Vela is not directed at children under 13.</p>
+<h2>Vela Premium</h2>
+<p>Vela Premium is currently a free demo: no payment is taken and no payment details are collected. When paid plans start, payments will be handled by Google Play; Vela will never see or store your card number.</p>
 
-    <h2>Contact</h2>
-    <p>Questions or deletion requests: open an issue at <a href="https://github.com/dinsara0611/vela/issues">github.com/dinsara0611/vela/issues</a>.</p>
+<h2>Other services</h2>
+<ul>
+<li>Exchange rates: Vela downloads public rates from open.er-api.com. No personal data is sent.</li>
+<li>Reminders are scheduled on your phone.</li>
+<li>Vela has no ads, no analytics and no tracking.</li>
+</ul>
+
+<h2>How long data is kept</h2>
+<ul>
+<li>On your phone: until you delete it, tap Delete data on this device, or uninstall Vela.</li>
+<li>Waiting bank detections: until you add or ignore them, or delete detection records.</li>
+<li>In your account: until you delete it or delete your account. Deleting your account removes everything straight away.</li>
+<li>Vela AI chats are not saved on Vela's server.</li>
+</ul>
+
+<h2>Your rights</h2>
+<p>Under the PDPA you have the right to:</p>
+<ul>
+<li><strong>See and get a copy of your data:</strong> Settings › Back up (a full .json copy) or Export to spreadsheet (CSV).</li>
+<li><strong>Correct it:</strong> edit any entry, account or your profile in the app.</li>
+<li><strong>Delete it:</strong> delete entries, tap Settings › Delete data on this device, or delete your account: sign in, open Settings › your profile and tap <strong>Delete my account and data</strong>. This permanently deletes your login and everything synced to it (entries, settings, profile, profile photo, receipt photos, devices).</li>
+<li><strong>Withdraw consent:</strong> turn off bank tracking or automatic recording, stop using Vela AI, or sign out.</li>
+<li><strong>Ask for a review of automatic decisions:</strong> any automatically recorded entry can be checked, changed or deleted by you, and automatic recording can be turned off.</li>
+<li><strong>Complain:</strong> to the Data Protection Authority of Sri Lanka.</li>
+</ul>
+<p>If you can't do something in the app (for example you can't sign in), contact us as shown above and we'll answer within 21 working days.</p>
+
+<h2>Security</h2>
+<p>Data is sent over HTTPS. Each account can only read its own data. You can lock Vela with a PIN or fingerprint, and approve new devices that sign in to your account. Waiting bank detections are encrypted on the phone. If a data breach ever puts your data at risk, we will tell the Data Protection Authority and the affected users as the PDPA requires.</p>
+
+<h2>Children</h2>
+<p>Vela is meant for people aged 18 and over. Anyone under 18 should use Vela only with a parent's or guardian's consent.</p>
+
+<h2>Changes to this policy</h2>
+<p>If this policy changes in an important way, the date above will change.</p>
 </main>
 </body>
 </html>

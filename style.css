@@ -5814,3 +5814,12 @@ html.is-december:not(.no-snow) .hero-amount.is-masked::after { animation-delay: 
 .premium-active .premium-paid { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .premium-badge { font-weight: 700; color: var(--primary); }
 @media (prefers-reduced-motion: no-preference) { .premium-plan, .premium-method { transition: border-color 0.15s, background 0.15s; } }
+
+/* PDPA consent on the sign-in screen */
+.auth-consent { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 14px; font-size: 13px; line-height: 1.45; color: var(--text-2); cursor: pointer; }
+.auth-consent input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--primary-solid); }
+.auth-consent a { color: var(--primary-solid); font-weight: 600; }
+.auth-consent-need { border-color: var(--danger); animation: consent-nudge .35s ease; }
+@keyframes consent-nudge { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .auth-consent-need { animation: none; } }
+.auth-legal { margin: 4px 0 0; text-align: center; font-size: 12px; color: var(--text-2); }

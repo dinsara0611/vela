@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.69.1">
+    <link rel="stylesheet" href="style.css?v=4.69.2">
 </head>
 <body data-view="dashboard">
 
@@ -2068,6 +2068,10 @@
                     <button type="button" id="btn-toggle-signin" aria-pressed="true">Sign in</button>
                     <button type="button" id="btn-toggle-signup" aria-pressed="false">Create account</button>
                 </div>
+                <label class="auth-consent" id="auth-consent-row">
+                    <input type="checkbox" id="auth-consent">
+                    <span>I agree to the <a href="https://dinsara0611.github.io/vela/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. With an account, my entries are stored on Vela's cloud servers outside Sri Lanka so I can use them on other devices.</span>
+                </label>
                 <button class="btn btn-google btn-block" type="button" id="btn-google-login">
                     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                         <path fill="#EA4335" d="M12 5.04c1.67 0 3.2.58 4.38 1.69l3.27-3.27C17.67 1.6 15.02 1 12 1 7.35 1 3.39 3.67 1.41 7.57l3.89 3.02C6.22 7.7 8.87 5.04 12 5.04z"/>
@@ -2103,6 +2107,7 @@
                     <button type="submit" class="btn btn-primary btn-block" id="btn-submit-signup">Create account</button>
                 </form>
                 <button type="button" class="btn btn-ghost btn-block" id="btn-skip-auth">Continue without an account</button>
+                <p class="auth-legal">Without an account everything stays on this phone.</p>
             </div>
 
             <div class="auth-step" id="auth-step-2">
@@ -2130,7 +2135,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.69.1"></script>
+    <script src="app.js?v=4.69.2"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

@@ -4135,6 +4135,39 @@ export async function run() {
         return (onTop && mfaAbove && said) || `approval on top ${onTop} (top is ${top && (top.id || top.className)}), code box above ${mfaAbove}, says use the code ${said}`;
     });
 
+    await T('PDPA: sign-in needs the privacy tick; Vela AI asks once before sending anything to Google', async () => {
+        localStorage.removeItem('vela-privacy-consent');
+        localStorage.removeItem('vela-ai-consent');
+        g('showAuth')(1); await wait(200);
+        $('auth-consent').checked = false;
+        $('signin-email').value = 'pdpa@example.com'; $('signin-password').value = 'secret1';
+        let signIns = 0;
+        const { client } = fakeCloud(null);
+        client.auth.signInWithPassword = async () => { signIns++; return { data: {}, error: new Error('stop') }; };
+        window.__fakeClient = client; (0, eval)('supabaseClient = window.__fakeClient');
+        $('form-signin').requestSubmit(); await wait(200);
+        const blocked = signIns === 0 && $('auth-consent-row').classList.contains('auth-consent-need');
+        $('auth-consent').checked = true;
+        $('form-signin').requestSubmit(); await wait(400);
+        const allowed = signIns === 1 && !!localStorage.getItem('vela-privacy-consent');
+        g('resetToSignedOut')(); await wait(200);
+        // Vela AI: first question waits for agreement, nothing is sent until then.
+        let sent = 0;
+        client.functions = { invoke: async () => { sent++; return { data: { text: 'Hi' }, error: null }; } };
+        const auth = s().auth; const keep = { user: auth.user, isMock: auth.isMock };
+        auth.user = { id: 'u-pdpa' }; auth.isMock = false;
+        g('botHandle')('How much did I spend?'); await wait(150);
+        const asked = $('modal-confirm').classList.contains('active') && /Google Gemini/.test($('confirm-message').textContent) && sent === 0;
+        $('btn-confirm-ok').click(); await wait(400);
+        const afterYes = sent === 1 && !!localStorage.getItem('vela-ai-consent');
+        g('botHandle')('And this week?'); await wait(400);
+        const onlyOnce = sent === 2 && !$('modal-confirm').classList.contains('active');
+        auth.user = keep.user; auth.isMock = keep.isMock;
+        (0, eval)('supabaseClient = window.__realClient');
+        localStorage.removeItem('vela-ai-consent');
+        return (blocked && allowed && asked && afterYes && onlyOnce) || `blocked ${blocked}, allowed ${allowed} (${signIns}), asked ${asked}, after yes ${afterYes}, only once ${onlyOnce} (sent ${sent})`;
+    });
+
     await T('No errors logged during the run', () => (window.__velaErrors || []).length === 0 || window.__velaErrors.join(' | '));
 
     window.removeEventListener('error', onErr);

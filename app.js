@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.69.1';
+const APP_VERSION = '4.69.2';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -7763,9 +7763,26 @@ const aiAsk = async (text) => {
     }
 };
 
+// PDPA: Vela AI sends a money summary to Google, so ask once before the first question.
+const AI_CONSENT_KEY = 'vela-ai-consent';
+const aiConsented = () => { try { return !!localStorage.getItem(AI_CONSENT_KEY); } catch (e) { return false; } };
 const botHandle = (raw) => {
     const text = String(raw || '').trim().slice(0, 1500);
     if (!text || aiBusy) return;
+    if (canSync() && !aiConsented()) {
+        showConfirm({
+            title: 'Before you use Vela AI',
+            message: 'To answer you, your question and a summary of your money (this month’s totals, categories, budgets, and recent entry names and amounts) are sent to Google Gemini, outside Sri Lanka. Google may use it to improve its services. Bank SMS and bank app notifications are never sent. Don’t type passwords, PINs or codes.',
+            confirmLabel: 'Agree and ask',
+            cancelLabel: 'Not now',
+            danger: false,
+            onConfirm: () => {
+                try { localStorage.setItem(AI_CONSENT_KEY, JSON.stringify({ at: new Date().toISOString() })); } catch (e) { /* private mode */ }
+                botHandle(text);
+            }
+        });
+        return;
+    }
     botUser(text);
     if (!canSync()) { botSay(`To chat with me, sign in first.${signInCard()}`, []); return; }
     if (navigator.onLine === false) { botSay('Vela AI needs the internet. Connect and try again.'); return; }
@@ -12356,8 +12373,23 @@ const initEvents = () => {
 
     $('btn-toggle-signin').addEventListener('click', () => setAuthMode('signin'));
     $('btn-toggle-signup').addEventListener('click', () => setAuthMode('signup'));
+    // PDPA: an account stores data on servers abroad, so the person agrees first (remembered on this phone).
+    const CONSENT_KEY = 'vela-privacy-consent';
+    try { if (localStorage.getItem(CONSENT_KEY)) $('auth-consent').checked = true; } catch (e) { /* private mode */ }
+    const needConsent = () => {
+        if ($('auth-consent').checked) {
+            try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ at: new Date().toISOString(), policy: '2026-12-08' })); } catch (e) { /* private mode */ }
+            return false;
+        }
+        const row = $('auth-consent-row');
+        row.classList.remove('auth-consent-need'); void row.offsetWidth; row.classList.add('auth-consent-need');
+        showToast('Tick "I agree to the Privacy Policy" to continue.', 'warning');
+        return true;
+    };
+    $('auth-consent').addEventListener('change', () => $('auth-consent-row').classList.remove('auth-consent-need'));
     $('form-signin').addEventListener('submit', (e) => {
         e.preventDefault();
+        if (needConsent()) return;
         const email = $('signin-email').value.trim();
         const password = $('signin-password').value;
         if (!/\S+@\S+\.\S+/.test(email)) { fieldError($('signin-email'), 'Enter the email you signed up with.'); return; }
@@ -12366,6 +12398,7 @@ const initEvents = () => {
     });
     $('form-signup').addEventListener('submit', (e) => {
         e.preventDefault();
+        if (needConsent()) return;
         const name = $('signup-name').value.trim();
         const email = $('signup-email').value.trim();
         const password = $('signup-password').value;
@@ -12374,7 +12407,7 @@ const initEvents = () => {
         if (password.length < 6) { fieldError($('signup-password'), 'Use a password with at least 6 characters.'); return; }
         withBusy($('btn-submit-signup'), () => handleSignUp(email, password, name));
     });
-    $('btn-google-login').addEventListener('click', (e) => withBusy(e.currentTarget, handleGoogleSignIn));
+    $('btn-google-login').addEventListener('click', (e) => { if (!needConsent()) withBusy(e.currentTarget, handleGoogleSignIn); });
     $('btn-skip-auth').addEventListener('click', handleGuest);
     document.querySelectorAll('.btn-onboard-next').forEach((b) => b.addEventListener('click', () => goToStep(Number(b.dataset.nextStep))));
     document.querySelectorAll('.btn-onboard-prev').forEach((b) => b.addEventListener('click', () => goToStep(Number(b.dataset.prevStep))));
