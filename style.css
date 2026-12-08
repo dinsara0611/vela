@@ -5823,3 +5823,37 @@ html.is-december:not(.no-snow) .hero-amount.is-masked::after { animation-delay: 
 @keyframes consent-nudge { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .auth-consent-need { animation: none; } }
 .auth-legal { margin: 4px 0 0; text-align: center; font-size: 12px; color: var(--text-2); }
+
+/* Looping motion on the first screens (welcome splash + sign-in). Only transform/opacity/background-position,
+   so it stays smooth on Android WebView; it stops when the screen is hidden and is off with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+    /* Splash (shown under a second): the light line sweeps along the bottom. */
+    .splash-line { background-size: 220% 100%; animation: velaSweep 1.6s linear infinite; }
+
+    /* Sign-in hero: two soft glows drift behind the card. */
+    .auth-hero::before, .auth-hero::after {
+        content: ''; position: absolute; z-index: -1; width: 70%; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+        filter: blur(40px); opacity: 0.55; will-change: transform;
+    }
+    .auth-hero::before { left: -20%; top: -10%; background: radial-gradient(circle, rgba(255, 42, 95, 0.55), transparent 65%); animation: velaDriftA 14s ease-in-out infinite alternate; }
+    .auth-hero::after { right: -25%; bottom: -30%; background: radial-gradient(circle, rgba(130, 90, 255, 0.6), transparent 65%); animation: velaDriftB 17s ease-in-out infinite alternate; }
+
+    /* The Vela card floats, and a light passes across it every few seconds. */
+    .auth-card { animation: authCardIn 700ms var(--ease-out) both, velaCardFloat 6s ease-in-out 700ms infinite; }
+    .auth-card::after {
+        content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+        background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.16) 48%, rgba(255, 255, 255, 0.04) 55%, transparent 65%) no-repeat;
+        background-size: 250% 100%; background-position: 130% 0; animation: velaShine 5.5s ease-in-out 1.2s infinite;
+    }
+    .auth-chip { animation: velaGlint 5.5s ease-in-out 1.2s infinite; }
+
+    /* Welcome step: the logo gently bobs. */
+    #auth-step-2 .auth-logo svg { animation: velaBob 4.2s ease-in-out infinite; }
+}
+@keyframes velaBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes velaSweep { from { background-position: 110% 0; } to { background-position: -110% 0; } }
+@keyframes velaDriftA { from { transform: translate(0, 0) scale(1); } to { transform: translate(35%, 25%) scale(1.15); } }
+@keyframes velaDriftB { from { transform: translate(0, 0) scale(1.1); } to { transform: translate(-30%, -20%) scale(0.95); } }
+@keyframes velaCardFloat { 0%, 100% { transform: rotate(-6deg) translateY(0); } 50% { transform: rotate(-4deg) translateY(-7px); } }
+@keyframes velaShine { 0%, 55% { background-position: 130% 0; } 85%, 100% { background-position: -30% 0; } }
+@keyframes velaGlint { 0%, 60%, 100% { filter: brightness(1); } 72% { filter: brightness(1.35); } }
