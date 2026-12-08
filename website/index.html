@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Vela: money tracker for Sri Lanka, from your bank messages</title>
+    <meta name="description" content="Vela turns the payment messages your bank already sends into your budget, bills and savings. Free, in rupees and dollars. Made in Sri Lanka.">
+    <link rel="canonical" href="https://dinsara0611.github.io/vela/website/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Vela: every rupee, in one place">
+    <meta property="og:description" content="Your bank texts you every payment. Vela turns those messages into your month: budget, bills and savings.">
+    <meta property="og:url" content="https://dinsara0611.github.io/vela/website/">
+    <meta property="og:image" content="https://dinsara0611.github.io/vela/icon-512.png">
+    <meta name="theme-color" content="#17122e">
+    <link rel="icon" type="image/png" href="../icon-192.png">
+    <link rel="apple-touch-icon" href="../icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Vela","applicationCategory":"FinanceApplication","operatingSystem":"Web, Android","offers":{"@type":"Offer","price":"0","priceCurrency":"LKR"},"description":"Money tracker for Sri Lanka that builds your budget from your bank's payment messages.","url":"https://dinsara0611.github.io/vela/website/"}
+    </script>
+    <style>
+        :root {
+            --ink: #17122e;
+            --ink-2: #4a4366;
+            --ink-3: #6f6889;
+            --paper: #f5f3fa;
+            --slip: #e6e1f2;
+            --white: #ffffff;
+            --violet: #6d28d9;
+            --violet-deep: #5b21b6;
+            --sail: #ff2a5f;
+            --mint: #0f9d63;
+            --display: 'Bricolage Grotesque', 'Figtree', system-ui, sans-serif;
+            --body: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            --mono: ui-monospace, 'SF Mono', 'Roboto Mono', Menlo, Consolas, monospace;
+            --wrap: 1120px;
+            --gut: max(20px, env(safe-area-inset-left));
+        }
+        *, *::before, *::after { box-sizing: border-box; }
+        html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+        body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.6 var(--body); }
+        a { color: inherit; }
+        :focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; border-radius: 6px; }
+        .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gut); }
+        h1, h2, h3 { font-family: var(--display); margin: 0; font-weight: 800; letter-spacing: -0.025em; }
+
+        /* Buttons: one name per action, used the same everywhere. */
+        .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 26px; border-radius: 999px; font: 600 1rem var(--body); text-decoration: none; border: 2px solid transparent; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+        .btn-main { background: var(--violet); color: #fff; }
+        .btn-main:hover { background: var(--violet-deep); }
+        .btn-line { border-color: currentColor; }
+        .btn-line:hover { background: rgba(255, 255, 255, 0.08); }
+        .on-light .btn-line:hover { background: var(--slip); }
+
+        /* Top bar */
+        .bar { position: absolute; inset: 0 0 auto; z-index: 5; color: #fff; }
+        .bar .wrap { display: flex; align-items: center; gap: 24px; padding-top: calc(env(safe-area-inset-top) + 18px); padding-bottom: 18px; }
+        .brand { display: inline-flex; align-items: center; gap: 10px; font: 800 1.5rem var(--display); text-decoration: none; letter-spacing: -0.02em; }
+        .brand svg { width: 34px; height: 34px; }
+        .bar nav { margin-left: auto; display: flex; align-items: center; gap: 22px; }
+        .bar nav a.text { text-decoration: none; font-weight: 600; font-size: 0.95rem; opacity: 0.82; }
+        .bar nav a.text:hover { opacity: 1; }
+        .bar .btn { min-height: 42px; padding: 0 18px; font-size: 0.95rem; }
+
+        /* Hero: the indigo band with the inbox-to-month moment */
+        .hero { position: relative; overflow: hidden; color: #fff; background:
+            radial-gradient(60% 70% at 100% 0%, rgba(255, 42, 95, 0.28), transparent 60%),
+            radial-gradient(70% 80% at 0% 100%, rgba(109, 40, 217, 0.55), transparent 65%),
+            var(--ink); }
+        .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 56px; align-items: center; padding-top: calc(env(safe-area-inset-top) + 128px); padding-bottom: 96px; }
+        .hero h1 { font-size: clamp(3rem, 7.2vw, 5.6rem); line-height: 0.96; }
+        .hero h1 span { display: block; }
+        .hero h1 span:last-child { color: #cbb8ff; }
+        .lead { margin: 26px 0 32px; max-width: 30em; font-size: 1.2rem; color: rgba(255, 255, 255, 0.82); }
+        .ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+        .note { margin: 18px 0 0; font-size: 0.9rem; color: rgba(255, 255, 255, 0.6); }
+
+        .demo { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 18px; align-items: start; }
+        .inbox, .month { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+        .demo-h { font: 600 0.85rem var(--body); color: rgba(255, 255, 255, 0.6); margin: 0 0 10px; }
+        .sms { position: relative; padding: 11px 13px 12px; border-radius: 16px 16px 16px 5px; background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.14); font: 0.8rem/1.45 var(--mono); color: rgba(255, 255, 255, 0.9); cursor: default; transition: background .2s, border-color .2s, opacity .4s; }
+        .sms small { display: block; font: 600 0.72rem var(--body); color: rgba(255, 255, 255, 0.55); margin-bottom: 3px; }
+        .sms::after { content: ''; position: absolute; right: 10px; top: 10px; width: 16px; height: 16px; border-radius: 50%; background: var(--mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center/10px no-repeat; transform: scale(0); transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+        .sms.filed::after { transform: scale(1); }
+        .sms.lit, .row.lit { border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.16); }
+        .month-card { padding: 16px; border-radius: 22px; background: rgba(255, 255, 255, 0.96); color: var(--ink); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.7); }
+        .month-card .demo-h { color: var(--ink-3); display: flex; justify-content: space-between; }
+        .row { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 8px; border-radius: 12px; border: 1px solid transparent; transition: background .2s, border-color .2s, opacity .4s, transform .4s cubic-bezier(.22, 1, .36, 1); }
+        .row.lit { background: var(--slip); border-color: transparent; }
+        .row i { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-style: normal; font-size: 1rem; background: var(--c); color: #fff; }
+        .row b { display: block; font-weight: 600; font-size: 0.92rem; line-height: 1.2; }
+        .row span { font-size: 0.75rem; color: var(--ink-3); }
+        .row em { font-style: normal; font-weight: 700; font-size: 0.9rem; white-space: nowrap; }
+        .row em.in { color: var(--mint); }
+        .totals { margin-top: 10px; padding-top: 12px; border-top: 1px dashed var(--slip); display: grid; gap: 8px; }
+        .totals div { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--ink-2); }
+        .totals strong { color: var(--ink); }
+        .meter { height: 8px; border-radius: 99px; background: var(--slip); overflow: hidden; }
+        .meter span { display: block; height: 100%; width: var(--w, 0%); border-radius: inherit; background: linear-gradient(90deg, var(--violet), var(--sail)); transition: width 1s cubic-bezier(.22, 1, .36, 1); }
+        /* Before the sequence runs: rows wait, the meter is empty. With reduced motion everything is simply shown. */
+        .js-anim .row:not(.in-view) { opacity: 0; transform: translateX(-14px); }
+        .js-anim .sms:not(.filed) { opacity: 0.55; }
+
+        /* Sections on paper */
+        section.plain { padding: 96px 0; }
+        section.plain + section.plain { border-top: 1px solid var(--slip); }
+        .sec-head { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 48px; align-items: end; margin-bottom: 48px; }
+        .sec-head h2 { font-size: clamp(2.1rem, 4.4vw, 3.3rem); line-height: 1.02; }
+        .sec-head p { margin: 0; color: var(--ink-2); max-width: 34em; }
+
+        .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; counter-reset: s; border-top: 2px solid var(--ink); }
+        .steps li { counter-increment: s; padding: 22px 28px 0 0; }
+        .steps li + li { padding-left: 28px; border-left: 1px solid var(--slip); }
+        .steps li::before { content: counter(s); display: block; font: 800 3.4rem/1 var(--display); color: var(--violet); margin-bottom: 14px; }
+        .steps h3 { font-size: 1.35rem; margin-bottom: 8px; letter-spacing: -0.01em; }
+        .steps p { margin: 0; color: var(--ink-2); }
+
+        .features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 64px; margin: 0; }
+        .features div { display: grid; grid-template-columns: 220px 1fr; gap: 20px; padding: 20px 0; border-bottom: 1px solid var(--slip); }
+        .features dt { font: 700 1.05rem var(--body); }
+        .features dd { margin: 0; color: var(--ink-2); }
+
+        .private { background: var(--ink); color: #fff; }
+        .private .sec-head p { color: rgba(255, 255, 255, 0.72); }
+        .promises { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 64px; }
+        .promises li { padding-left: 22px; border-left: 3px solid var(--sail); }
+        .promises b { display: block; font: 700 1.15rem var(--body); margin-bottom: 4px; }
+        .promises span { color: rgba(255, 255, 255, 0.72); }
+        .private a.more { display: inline-block; margin-top: 40px; color: #fff; font-weight: 600; }
+
+        .start .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+        .choice { padding: 32px; border-radius: 28px; background: var(--white); border: 1px solid var(--slip); display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+        .choice.first { background: var(--violet); color: #fff; border-color: var(--violet); }
+        .choice h3 { font-size: 1.7rem; }
+        .choice p { margin: 0 0 8px; color: var(--ink-2); }
+        .choice.first p { color: rgba(255, 255, 255, 0.82); }
+        .choice.first .btn-main { background: #fff; color: var(--violet-deep); }
+        .choice.first .btn-main:hover { background: var(--paper); }
+        .guest { margin: 24px 0 0; color: var(--ink-2); }
+
+        footer { padding: 36px 0 calc(env(safe-area-inset-bottom) + 40px); border-top: 1px solid var(--slip); color: var(--ink-3); font-size: 0.92rem; }
+        footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; }
+        footer nav { display: flex; gap: 22px; }
+
+        @media (max-width: 1100px) {
+            .hero .wrap { grid-template-columns: 1fr; gap: 48px; padding-top: calc(env(safe-area-inset-top) + 100px); padding-bottom: 64px; }
+            .demo { max-width: 640px; }
+        }
+        @media (max-width: 900px) {
+            .hero .wrap { grid-template-columns: 1fr; gap: 48px; padding-top: calc(env(safe-area-inset-top) + 100px); padding-bottom: 64px; }
+            .sec-head { grid-template-columns: 1fr; gap: 14px; }
+            .steps { grid-template-columns: 1fr; border-top: 0; }
+            .steps li, .steps li + li { padding: 20px 0; border-left: 0; border-top: 1px solid var(--slip); }
+            .steps li:first-child { border-top: 2px solid var(--ink); }
+            .features, .promises, .start .choices { grid-template-columns: 1fr; }
+            .features div { grid-template-columns: 1fr; gap: 4px; }
+            section.plain { padding: 72px 0; }
+        }
+        @media (max-width: 560px) {
+            .bar nav a.text { display: none; }
+            .demo { grid-template-columns: 1fr; }
+            .inbox { display: grid; grid-template-columns: 1fr 1fr; }
+            .demo-h.inbox-h { margin-bottom: 8px; }
+            .ctas .btn { flex: 1 1 100%; }
+            .choice { padding: 24px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            *, *::before, *::after { transition: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <header class="bar">
+        <div class="wrap">
+            <a class="brand" href="./" aria-label="Vela home">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8.5 6 L8.5 18 L4 17 Z" fill="rgba(164,108,245,0.35)" stroke="#b17aff" stroke-width="1.5" stroke-linejoin="round"/>
+                    <line x1="9.5" y1="4" x2="9.5" y2="20" stroke="#d9d9e6" stroke-width="1.8" stroke-linecap="round"/>
+                    <path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="#ff2a5f" stroke="#ff2a5f" stroke-width="1.5" stroke-linejoin="round"/>
+                </svg>Vela</a>
+            <nav aria-label="Main">
+                <a class="text" href="#how">How it works</a>
+                <a class="text" href="#private">Privacy</a>
+                <a class="btn btn-line" href="../index.html?auth=signin">Sign in</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div class="wrap">
+                <div>
+                    <h1><span>Every rupee,</span><span>in one place.</span></h1>
+                    <p class="lead">Your bank already sends a message for every payment. Vela turns those messages into your month: what came in, what went out, and what's left.</p>
+                    <div class="ctas">
+                        <a class="btn btn-main" href="../index.html?auth=signup">Create a free account</a>
+                        <a class="btn btn-line" href="../index.html?auth=signin">Sign in</a>
+                    </div>
+                    <p class="note">Works in your browser today. The Android app is coming to Google Play.</p>
+                </div>
+
+                <div class="demo" id="demo" aria-label="Example: four bank messages filed into December">
+                    <div>
+                        <p class="demo-h inbox-h">Messages from your bank</p>
+                        <ul class="inbox">
+                            <li class="sms" data-k="1" tabindex="0"><small>Bank, 8:42 am</small>Rs. 2,450.00 debited from A/C ***4821 at KEELLS SUPER</li>
+                            <li class="sms" data-k="2" tabindex="0"><small>Dialog, 10:15 am</small>Your bill payment of Rs. 1,890.00 was successful</li>
+                            <li class="sms" data-k="3" tabindex="0"><small>Bank, 6:03 pm</small>Card ***4821 used for Rs. 650.00 at PICKME</li>
+                            <li class="sms" data-k="4" tabindex="0"><small>Bank, 25 Dec</small>Rs. 185,000.00 credited to A/C ***4821. SALARY</li>
+                        </ul>
+                    </div>
+                    <div class="month-card">
+                        <p class="demo-h"><span>December in Vela</span></p>
+                        <ul class="month">
+                            <li class="row" data-k="4"><i style="--c:#0f9d63" aria-hidden="true">＋</i><div><b>Salary</b><span>Income</span></div><em class="in">+Rs. 185,000</em></li>
+                            <li class="row" data-k="1"><i style="--c:#f59e0b" aria-hidden="true">🛒</i><div><b>Keells Super</b><span>Groceries</span></div><em>-Rs. 2,450</em></li>
+                            <li class="row" data-k="2"><i style="--c:#e11d48" aria-hidden="true">📶</i><div><b>Dialog</b><span>Phone bill</span></div><em>-Rs. 1,890</em></li>
+                            <li class="row" data-k="3"><i style="--c:#2563eb" aria-hidden="true">🚗</i><div><b>PickMe</b><span>Transport</span></div><em>-Rs. 650</em></li>
+                        </ul>
+                        <div class="totals">
+                            <div><span>Budget used</span><strong>Rs. 4,990 of Rs. 60,000</strong></div>
+                            <div class="meter" aria-hidden="true"><span id="meter"></span></div>
+                            <div><span>Left this month</span><strong>Rs. 180,010</strong></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="plain on-light" id="how">
+            <div class="wrap">
+                <div class="sec-head">
+                    <h2>How it works</h2>
+                    <p>No typing every coffee. Vela listens for the same messages you already get from your bank and its app.</p>
+                </div>
+                <ol class="steps">
+                    <li><h3>You pay as usual</h3><p>Card, transfer, ATM, Koko or a bill. Your bank sends its message like always.</p></li>
+                    <li><h3>Vela writes it down</h3><p>Amount, shop, account and category, read on your phone. When a message isn't clear, Vela asks you before adding it.</p></li>
+                    <li><h3>You see your month</h3><p>Income, spending, the budget left, and which bills are due next, on one screen.</p></li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="plain on-light">
+            <div class="wrap">
+                <div class="sec-head">
+                    <h2>Everything your money needs</h2>
+                    <p>Built for how money works in Sri Lanka: rupees and dollars, card instalments, bills and salary day.</p>
+                </div>
+                <dl class="features">
+                    <div><dt>Budgets</dt><dd>A monthly limit, by category or from your salary.</dd></div>
+                    <div><dt>Bills and reminders</dt><dd>Rent, phone, subscriptions and card plans, before they're due.</dd></div>
+                    <div><dt>Funds and goals</dt><dd>Split your salary into funds and save for anything.</dd></div>
+                    <div><dt>Rupees and dollars</dt><dd>Live rates, trips abroad, and your card's foreign charge learned for you.</dd></div>
+                    <div><dt>Vela AI</dt><dd>Ask "where did my money go this month?" in plain words.</dd></div>
+                    <div><dt>Reports</dt><dd>A PDF for a month or a whole year, and a spreadsheet export.</dd></div>
+                    <div><dt>Phone and computer</dt><dd>Sign in to see the same money everywhere.</dd></div>
+                    <div><dt>Your way</dt><dd>Your own color, font, text size and Home layout.</dd></div>
+                </dl>
+            </div>
+        </section>
+
+        <section class="plain private" id="private">
+            <div class="wrap">
+                <div class="sec-head">
+                    <h2>Private from the start</h2>
+                    <p>Vela is a money app, so it is careful with your money's details.</p>
+                </div>
+                <ul class="promises">
+                    <li><b>Bank messages stay on your phone</b><span>Vela reads them there. They are never sent to an AI.</span></li>
+                    <li><b>No account needed</b><span>Without one, everything stays on your device.</span></li>
+                    <li><b>Locked when you want</b><span>A PIN or your fingerprint, and amounts you can hide.</span></li>
+                    <li><b>Yours to delete</b><span>Delete your account and all of its data from Settings.</span></li>
+                </ul>
+                <a class="more" href="../privacy.html">Read the privacy policy</a>
+            </div>
+        </section>
+
+        <section class="plain start on-light" id="start">
+            <div class="wrap">
+                <div class="sec-head">
+                    <h2>Start with this month</h2>
+                    <p>It's free. Your entries sync between your devices when you have an account.</p>
+                </div>
+                <div class="choices">
+                    <div class="choice first">
+                        <h3>New to Vela</h3>
+                        <p>Create an account with Google or your email in under a minute.</p>
+                        <a class="btn btn-main" href="../index.html?auth=signup">Create a free account</a>
+                    </div>
+                    <div class="choice">
+                        <h3>Already using Vela</h3>
+                        <p>Sign in to see your money on this device.</p>
+                        <a class="btn btn-line" href="../index.html?auth=signin">Sign in</a>
+                    </div>
+                </div>
+                <p class="guest">Just trying it? <a href="../index.html">Open Vela without an account</a>.</p>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="wrap">
+            <span>Vela by Zyton Labs, made in Sri Lanka</span>
+            <nav aria-label="Footer">
+                <a href="../privacy.html">Privacy policy</a>
+                <a href="../privacy.html#delete">Delete your data</a>
+            </nav>
+        </div>
+    </footer>
+
+    <script>
+        // The one moving moment: each bank message gets a tick and its line appears in December, one after another.
+        (function () {
+            var demo = document.getElementById('demo');
+            var meter = document.getElementById('meter');
+            var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            var rows = demo.querySelectorAll('.row');
+            var sms = demo.querySelectorAll('.sms');
+            var order = ['1', '2', '3', '4'];
+            var find = function (list, k) { for (var i = 0; i < list.length; i++) if (list[i].getAttribute('data-k') === k) return list[i]; return null; };
+            var show = function () {
+                for (var i = 0; i < sms.length; i++) sms[i].classList.add('filed');
+                for (var j = 0; j < rows.length; j++) rows[j].classList.add('in-view');
+                meter.style.setProperty('--w', '8.3%');
+            };
+            if (still) { show(); } else {
+                document.documentElement.classList.add('js-anim');
+                order.forEach(function (k, i) {
+                    setTimeout(function () {
+                        find(sms, k).classList.add('filed');
+                        find(rows, k).classList.add('in-view');
+                        if (i === order.length - 1) meter.style.setProperty('--w', '8.3%');
+                    }, 700 + i * 650);
+                });
+            }
+            // Point at a message (or its line) to see which is which.
+            var light = function (k, on) {
+                var a = find(sms, k), b = find(rows, k);
+                if (a) a.classList.toggle('lit', on);
+                if (b) b.classList.toggle('lit', on);
+            };
+            [sms, rows].forEach(function (list) {
+                for (var i = 0; i < list.length; i++) (function (el) {
+                    var k = el.getAttribute('data-k');
+                    el.addEventListener('mouseenter', function () { light(k, true); });
+                    el.addEventListener('mouseleave', function () { light(k, false); });
+                    el.addEventListener('focus', function () { light(k, true); });
+                    el.addEventListener('blur', function () { light(k, false); });
+                })(list[i]);
+            });
+        })();
+    </script>
+</body>
+</html>

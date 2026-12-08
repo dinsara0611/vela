@@ -21,13 +21,6 @@
             var root = document.documentElement;
             root.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
             if (!onboarded) root.classList.add('needs-auth');
-            // The Vela website intro: on the web only, before sign-in, once per visit ("Open Vela" goes on to sign-in).
-            try {
-                var native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || (location.hostname === 'localhost' && !location.port);
-                var installed = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
-                var skip = navigator.webdriver || /index\.html$/.test(location.pathname) || /[?&]app\b/.test(location.search) || sessionStorage.getItem('vela-intro-done') === '1';
-                if (!onboarded && !native && !installed && !skip) root.classList.add('show-intro');
-            } catch (e) { /* no intro */ }
             if (locked) root.classList.add('is-locked');
             // Customize Vela: accent colour, font and text size (kept on this phone).
             try {
@@ -64,7 +57,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.76.0">
+    <link rel="stylesheet" href="style.css?v=4.76.1">
 </head>
 <body data-view="dashboard">
 
@@ -2118,89 +2111,6 @@
 
     <!-- ================= AUTH & ONBOARDING ================= -->
 
-    <!-- Vela website intro (web visitors before sign-in). "Open Vela" hides it and shows sign-in. -->
-    <div class="intro" id="intro" aria-label="About Vela">
-        <header class="intro-bar">
-            <span class="intro-brand"><svg class="intro-logo" aria-hidden="true"><use href="#logo-sail"/></svg>Vela</span>
-            <nav class="intro-nav">
-                <a href="#intro-how">How it works</a>
-                <a href="#intro-privacy">Privacy</a>
-                <button type="button" class="btn btn-primary intro-btn-sm" data-intro-open="signin">Open Vela</button>
-            </nav>
-        </header>
-
-        <section class="intro-hero">
-            <div class="intro-hero-text">
-                <h1 class="intro-title">Every rupee,<br>in one place.</h1>
-                <p class="intro-lead">Your bank sends a message for every payment. Vela turns those messages into a clear record of where your money goes, with budgets, bills and savings in rupees or dollars.</p>
-                <div class="intro-ctas">
-                    <button type="button" class="btn btn-primary" data-intro-open="signup">Start free</button>
-                    <button type="button" class="btn btn-secondary" data-intro-open="signin">I have an account</button>
-                </div>
-                <p class="intro-small">Free to use in your browser. The Android app is coming to Google Play.</p>
-            </div>
-
-            <div class="intro-demo" aria-label="Example: a bank message becomes a Vela entry">
-                <div class="intro-sms">
-                    <span class="intro-sms-from">Your bank &middot; now</span>
-                    <p>Rs. 2,450.00 debited from A/C ***4821 at KEELLS SUPER on 09/12. Avl bal Rs. 48,310.00</p>
-                    <span class="intro-scan" aria-hidden="true"></span>
-                </div>
-                <svg class="intro-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg>
-                <div class="intro-entry">
-                    <span class="intro-entry-icon"><svg aria-hidden="true"><use href="#c-Food"/></svg></span>
-                    <span class="intro-entry-text"><strong>Keells Super</strong><span>Groceries &middot; card ***4821</span></span>
-                    <span class="intro-entry-amt">-Rs. 2,450.00</span>
-                    <span class="intro-entry-tag">Recorded by itself</span>
-                </div>
-                <p class="intro-demo-note">Example. On Android, Vela reads bank SMS and bank app alerts on your phone.</p>
-            </div>
-        </section>
-
-        <section class="intro-sec" id="intro-how">
-            <h2 class="intro-h2">How it works</h2>
-            <ol class="intro-steps">
-                <li><strong>You pay as usual.</strong><span>Card, transfer, ATM or Koko. Your bank sends its message like always.</span></li>
-                <li><strong>Vela writes it down.</strong><span>Amount, shop, account and category, read on your phone. If something isn't clear, Vela asks you first.</span></li>
-                <li><strong>You see the whole month.</strong><span>What came in, what went out, what's left in the budget and which bills are due next.</span></li>
-            </ol>
-        </section>
-
-        <section class="intro-sec">
-            <h2 class="intro-h2">Everything for your money</h2>
-            <dl class="intro-features">
-                <div><dt>Budgets</dt><dd>A monthly limit, by category or from your income.</dd></div>
-                <div><dt>Bills and reminders</dt><dd>Rent, phone, subscriptions and card plans, before they're due.</dd></div>
-                <div><dt>Funds and goals</dt><dd>Split your salary into funds and save for anything.</dd></div>
-                <div><dt>Rupees and dollars</dt><dd>Live rates, trips, and your bank's foreign card charge learned for you.</dd></div>
-                <div><dt>Vela AI</dt><dd>Ask &ldquo;where did my money go this month?&rdquo; in plain words.</dd></div>
-                <div><dt>Reports</dt><dd>A PDF for a month or a year, and a spreadsheet export.</dd></div>
-                <div><dt>Every device</dt><dd>Sign in to keep the same money on your phone and computer.</dd></div>
-                <div><dt>Your look</dt><dd>Your own color, font, text size and Home layout.</dd></div>
-            </dl>
-        </section>
-
-        <section class="intro-sec intro-privacy" id="intro-privacy">
-            <h2 class="intro-h2">Private by default</h2>
-            <ul class="intro-promises">
-                <li><strong>Bank messages stay on your phone.</strong> Vela reads them there and never sends them to an AI.</li>
-                <li><strong>No account needed.</strong> Without one, everything stays on this device.</li>
-                <li><strong>Locked when you want.</strong> PIN or fingerprint, and amounts you can hide.</li>
-                <li><strong>Yours to delete.</strong> Delete your account and all its data from Settings.</li>
-            </ul>
-            <a class="intro-link" href="privacy.html">Read the privacy policy</a>
-        </section>
-
-        <section class="intro-end">
-            <h2 class="intro-h2">Start with this month.</h2>
-            <button type="button" class="btn btn-primary" data-intro-open="signup">Open Vela</button>
-        </section>
-
-        <footer class="intro-foot">
-            <span>Vela by Zyton Labs &middot; Made in Sri Lanka</span>
-            <a href="privacy.html">Privacy policy</a>
-        </footer>
-    </div>
     <div class="auth" id="auth-overlay-container">
         <div class="auth-panel">
             <div class="auth-step active" id="auth-step-1">
@@ -2284,7 +2194,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.76.0"></script>
+    <script src="app.js?v=4.76.1"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
