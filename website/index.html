@@ -285,6 +285,15 @@
         .salary .whole { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; color: #fff; border-radius: 22px; background: linear-gradient(120deg, #5b21b6, #6d28d9 55%, #ff2a5f); font: 800 1.4rem var(--display); letter-spacing: -.02em; z-index: 2; }
         /* The pieces under the bar get its round outer corners, so no square color corner shows past it */
         .salary .seg:first-of-type { border-radius: 22px 0 0 22px; } .salary .seg:last-of-type { border-radius: 0 22px 22px 0; }
+        .salary .seg small { font-weight: 600; opacity: .8; margin-left: 6px; }
+        .anim .salary { z-index: 3; } .jars { position: relative; z-index: 1; }
+        /* The water: a gently moving surface on top of each fill */
+        .jar .fill::before { content: ''; position: absolute; left: 0; width: 200%; top: -9px; height: 10px; background: var(--c2);
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M0 6 Q15 0 30 6 T60 6 T90 6 T120 6 V10 H0Z'/%3E%3C/svg%3E") repeat-x 0 0 / 50% 100%;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M0 6 Q15 0 30 6 T60 6 T90 6 T120 6 V10 H0Z'/%3E%3C/svg%3E") repeat-x 0 0 / 50% 100%;
+            animation: wave 3.2s linear infinite; }
+        @keyframes wave { to { transform: translateX(-50%); } }
+        @media (prefers-reduced-motion: reduce) { .jar .fill::before { animation: none; } }
         .salary .whole small { font: 600 .85rem var(--body); opacity: .85; }
         html:not(.anim) .salary .whole { position: static; flex: 1; }
         html:not(.anim) .salary .seg { display: none; }
@@ -317,7 +326,22 @@
         .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
         @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
         html:not(.anim) .typing { display: none; }
-        .ai .fine { margin-top: 18px; font-size: .85rem; color: rgba(255, 255, 255, .55); max-width: 30em; }
+        .ai-points { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 14px; max-width: 30em; }
+        .ai-points li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; font-size: .92rem; line-height: 1.5; color: rgba(255, 255, 255, .7); }
+        .ai-points b { color: #fff; font-weight: 700; }
+        .ai-points i { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: rgba(196, 181, 253, .12); color: var(--lilac); }
+        .ai-points svg, .ask-go svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .sugg { display: flex; flex-wrap: wrap; gap: 8px; }
+        .sugg span { padding: 7px 12px; border-radius: 99px; font-size: .8rem; color: var(--lilac); box-shadow: inset 0 0 0 1px rgba(196, 181, 253, .35); }
+        .ask { display: flex; align-items: center; gap: 10px; margin-top: 4px; padding: 8px 8px 8px 16px; border-radius: 99px; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); min-height: 48px; font-size: .92rem; }
+        .ask-t { color: #fff; white-space: nowrap; overflow: hidden; }
+        .ask-t:not(:empty)::after { content: ''; display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -2px; background: var(--lilac); animation: caret 1s steps(1) infinite; }
+        @keyframes caret { 50% { opacity: 0; } }
+        .ask-t:not(:empty) + .ask-ph { display: none; }
+        .ask-ph { color: rgba(255, 255, 255, .4); }
+        .ask-go { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--violet); color: #fff; flex: none; }
+        .w { display: inline; }
+        html:not(.anim) .ask { display: none; }
 
         /* ============ 5. Words ============ */
         .ticker { position: relative; z-index: 3; background: var(--cream); border-radius: 50% 50% 0 0 / 110px 110px 0 0; margin-top: -110px; padding: 130px 0 90px; overflow: hidden; }
@@ -438,8 +462,13 @@
             .ring b { font-size: 1.05rem; } .ring b small { font-size: .6rem; }
             .cats { gap: 9px; margin-top: 12px; } .cats li { grid-template-columns: 84px 1fr 60px; font-size: .82rem; }
             .feed { margin-top: 12px; padding-top: 10px; }
-            .jars { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 26px; }
-            .jar { height: 150px; }
+            /* One row of four, so each drop falls straight into its own jar */
+            .jars { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 26px; }
+            .jar { height: 180px; border-radius: 18px 18px 22px 22px; }
+            .jar .top { top: 10px; left: 10px; right: 10px; font-size: .7rem; }
+            .jar .lab { padding: 10px; }
+            .jar .lab b { font-size: .98rem; }
+            .jar .lab span { display: block; font-size: .68rem; line-height: 1.25; }
             .salary { height: 60px; } .salary .whole { font-size: 1.1rem; padding: 0 18px; } .salary .seg { font-size: .72rem; }
             .funds-h { margin-bottom: 26px; }
             .chat { padding: 16px; } .msg { font-size: .85rem; }
@@ -622,10 +651,10 @@
                 </div>
                 <div class="salary" aria-label="Salary of $3,200 split into four funds">
                     <div class="whole"><span>Salary</span><span>$3,200 <small>this month</small></span></div>
-                    <span class="seg" style="--c:#7c3aed;--f:35">Rent</span>
-                    <span class="seg" style="--c:#e11d48;--f:15">Bills</span>
-                    <span class="seg" style="--c:#0f9d63;--f:20">Savings</span>
-                    <span class="seg" style="--c:#f59e0b;--f:30">Everyday</span>
+                    <span class="seg" style="--c:#7c3aed;--f:35">Rent <small>$1,120</small></span>
+                    <span class="seg" style="--c:#e11d48;--f:15">Bills <small>$480</small></span>
+                    <span class="seg" style="--c:#0f9d63;--f:20">Savings <small>$640</small></span>
+                    <span class="seg" style="--c:#f59e0b;--f:30">Everyday <small>$960</small></span>
                 </div>
                 <div class="jars">
                     <div class="jar" style="--c:#6d28d9;--c2:#a78bfa;--h:88%"><div class="top"><span>35%</span></div><span class="fill"></span><div class="lab"><b>$1,120</b><span>Rent</span></div></div>
@@ -643,7 +672,11 @@
                     <span class="small">Vela AI</span>
                     <h2>Ask about your money <em class="s">in plain words.</em></h2>
                     <p class="lede">Where did it go? Can I afford it? Vela AI answers from your own entries, only when you ask.</p>
-                    <p class="fine">You choose to turn it on. Bank messages themselves are never sent to an AI.</p>
+                    <ul class="ai-points">
+                        <li><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></i><span><b>Answers from your own entries.</b> Your budgets, bills and spending, nothing made up.</span></li>
+                        <li><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></i><span><b>Off until you turn it on.</b> It runs only when you ask a question.</span></li>
+                        <li><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></i><span><b>Bank messages stay on your phone.</b> They are never sent to an AI.</span></li>
+                    </ul>
                 </div>
                 <div class="chat" aria-label="Example conversation with Vela AI">
                     <div class="chat-top"><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg></i>Vela AI<span>Example</span></div>
@@ -655,6 +688,8 @@
                     <div class="msg me c3">Can I afford a $300 phone?</div>
                     <div class="typing t2" aria-hidden="true"><i></i><i></i><i></i></div>
                     <div class="msg bot c4">Yes. After your bills you'd still have <b>$410</b> free this month. Waiting until the 1st keeps your savings goal on track.</div>
+                    <div class="sugg" aria-hidden="true"><span>Where can I save?</span><span>Compare with last month</span></div>
+                    <div class="ask" aria-hidden="true"><span class="ask-t" id="askT"></span><span class="ask-ph" id="askPh">Ask about your money</span><b class="ask-go"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></b></div>
                 </div>
             </div>
         </section>
@@ -1039,6 +1074,13 @@
         var mo = { p: 0 };
         paintMonth(0);
         var segs = gsap.utils.toArray('.salary .seg'), jars = gsap.utils.toArray('.jar');
+        // Where a piece must move so its centre sits over jar i, dy pixels below the jar's top edge (scaling keeps the centre)
+        var overJar = function (i, dy) {
+            var s = segs[i].getBoundingClientRect(), j = jars[i].getBoundingClientRect();
+            var gx = gsap.getProperty(segs[i], 'x'), gy = gsap.getProperty(segs[i], 'y') - gsap.getProperty(jars[i], 'y');
+            return { x: (j.left + j.width / 2) - (s.left + s.width / 2 - gx), y: (j.top + dy) - (s.top + s.height / 2 - gy) };
+        };
+        var segW = function (i) { return segs[i].offsetWidth || 1; };
         var jarDelta = function (i) {
             var s = segs[i].getBoundingClientRect(), j = jars[i].getBoundingClientRect();
             var gx = gsap.getProperty(segs[i], 'x'), gy = gsap.getProperty(segs[i], 'y');
@@ -1046,6 +1088,20 @@
         };
         // Big screens: each scene holds still while you scroll through it, and its title arrives on the way in.
         // Phones and short screens: nothing is held or hidden; the same story plays as the section passes by.
+        // The AI's answers appear word by word: wrap each word of their text (not the little chart) in a span
+        document.querySelectorAll('.chat .msg.bot').forEach(function (m) {
+            Array.prototype.slice.call(m.childNodes).forEach(function wrap(n) {
+                if (n.nodeType === 3) {
+                    var frag = document.createDocumentFragment();
+                    n.textContent.split(/(\s+)/).forEach(function (part) {
+                        if (!part) return;
+                        if (/^\s+$/.test(part)) frag.appendChild(document.createTextNode(part));
+                        else { var w = document.createElement('span'); w.className = 'w'; w.textContent = part; frag.appendChild(w); }
+                    });
+                    n.parentNode.replaceChild(frag, n);
+                } else if (n.nodeType === 1 && n.tagName === 'B') n.className = 'w';
+            });
+        });
         var mm = gsap.matchMedia();
         mm.add({ wide: '(min-width: 861px) and (min-height: 600px)', narrow: '(max-width: 860px), (max-height: 599px)' }, function (ctx) {
             var wide = ctx.conditions.wide;
@@ -1065,36 +1121,64 @@
                 .fromTo(mo, { p: 0 }, { p: 1, duration: 1.6, ease: 'none', onUpdate: function () { paintMonth(mo.p); } })
                 .to({}, { duration: .2 });
 
-            // 3. The salary bar breaks into funds that pour into their jars
+            // 3. The salary bar splits into its four funds; each one flies over its jar, becomes a drop and falls in,
+            //    and the jar fills (with a moving water surface) while its amount counts up
             gsap.set('.jar .fill', { scaleY: 0 });
             gsap.set('.jar .lab', { y: 20, opacity: 0 });
             intro('#funds', [['.funds-h > *', { y: 50, opacity: 0, stagger: .06, duration: .4 }], ['.salary', { y: 60, opacity: 0, duration: .4 }], ['.jar', { y: 60, opacity: 0, stagger: .05, duration: .4 }]]);
-            gsap.timeline({ scrollTrigger: trig('#funds', 220) })
+            var amounts = [1120, 480, 640, 960], shown = amounts.map(function () { return { v: 0 }; });
+            var labs = gsap.utils.toArray('.jar .lab b');
+            var paintAmt = function (i) { labs[i].textContent = '$' + Math.round(shown[i].v).toLocaleString('en-US'); };
+            amounts.forEach(function (_, i) { paintAmt(i); });
+            var ft = gsap.timeline({ scrollTrigger: trig('#funds', 220) })
                 .to({}, { duration: .1 })
                 .to('.salary .whole', { opacity: 0, duration: .25 })
-                .to(segs, { x: function (i) { return (i - 1.5) * 12; }, borderRadius: 16, duration: .3 }, '<')
-                .to(segs, { x: function (i) { return jarDelta(i).x; }, y: function (i) { return jarDelta(i).y; }, scaleY: .35, opacity: 0, stagger: .08, duration: .6, ease: 'power2.in' })
-                .to('.salary', { boxShadow: '0 0 0 0 rgba(45, 27, 105, 0)', duration: .2 }, '-=.3')
-                .to('.jar .fill', { scaleY: 1, stagger: .08, duration: .5, ease: 'power2.out' }, '-=.5')
-                .to('.jar .lab', { y: 0, opacity: 1, stagger: .08, duration: .3 }, '<.2')
-                .to({}, { duration: .3 });
+                .to('.salary', { boxShadow: '0 0 0 0 rgba(45, 27, 105, 0)', duration: .25 }, '<')
+                .to(segs, { x: function (i) { return (i - 1.5) * 14; }, borderRadius: 16, duration: .3 }, '<');
+            var t0 = ft.duration();
+            segs.forEach(function (seg, i) {
+                var at = t0 + i * .32;
+                ft.to(seg, { color: 'rgba(255, 255, 255, 0)', duration: .12 }, at)
+                  .to(seg, { x: function () { return overJar(i, -40).x; }, y: function () { return overJar(i, -40).y; }, scaleX: function () { return 60 / segW(i); }, scaleY: .75, borderRadius: 40, duration: .42, ease: 'power2.inOut' }, at)
+                  .to(seg, { y: function () { return overJar(i, 70).y; }, scaleX: function () { return 24 / segW(i); }, scaleY: .4, opacity: 0, duration: .22, ease: 'power2.in' }, at + .42)
+                  .to(jars[i].querySelector('.fill'), { scaleY: 1, duration: .55, ease: 'power1.out' }, at + .58)
+                  .to(jars[i], { y: 5, duration: .08, yoyo: true, repeat: 1, ease: 'power1.out' }, at + .6)
+                  .to(shown[i], { v: amounts[i], duration: .55, ease: 'power1.out', onUpdate: function () { paintAmt(i); } }, at + .58)
+                  .to(jars[i].querySelector('.lab'), { y: 0, opacity: 1, duration: .3 }, at + .62);
+            });
+            ft.to({}, { duration: .35 });
 
             // 4. A conversation with Vela AI appears as you scroll
-            gsap.set('.chat .msg:not(.c1), .chat .typing', { opacity: 0, y: 20 });
+            gsap.set('.chat .msg, .chat .typing, .sugg', { opacity: 0, y: 20 });
             gsap.set('.chat .typing', { display: 'none' });
             intro('#ai', [['.ai-txt > *', { y: 50, opacity: 0, stagger: .06, duration: .4 }], ['.chat', { y: 90, opacity: 0, duration: .5 }]]);
-            // It plays by itself (like a real chat) once the section is in view: no long scroll here.
-            gsap.timeline({ paused: true, scrollTrigger: { trigger: '#ai', start: wide ? 'top 35%' : 'top 55%', toggleActions: 'play none none none' } })
-                .set('.t1', { display: 'flex' }, .3)
-                .to('.t1', { opacity: 1, y: 0, duration: .3 })
-                .set('.t1', { display: 'none' }, '+=1')
-                .to('.c2', { opacity: 1, y: 0, duration: .5, ease: 'power2.out' })
-                .from('.c2 .mini i', { scaleX: 0, stagger: .12, duration: .6, ease: 'power2.out' }, '<.2')
-                .to('.c3', { opacity: 1, y: 0, duration: .45, ease: 'power2.out' }, '+=.9')
-                .set('.t2', { display: 'flex' }, '+=.3')
-                .to('.t2', { opacity: 1, y: 0, duration: .3 })
-                .set('.t2', { display: 'none' }, '+=1')
-                .to('.c4', { opacity: 1, y: 0, duration: .5, ease: 'power2.out' });
+            // Big screens: the section holds still while the chat plays by itself (a real chat's pace); phones just play it
+            if (wide) ScrollTrigger.create({ trigger: '#ai', start: 'top top', end: '+=110%', pin: true });
+            var askT = document.getElementById('askT');
+            var typeQ = function (tl, text, at) {
+                var o = { n: 0 };
+                tl.to(o, { n: text.length, duration: text.length * .045, ease: 'none', onUpdate: function () { askT.textContent = text.slice(0, Math.round(o.n)); } }, at)
+                  .to('.ask-go', { scale: .85, duration: .1, yoyo: true, repeat: 1 })
+                  .call(function () { askT.textContent = ''; });
+            };
+            var at = gsap.timeline({ paused: true, scrollTrigger: { trigger: '#ai', start: wide ? 'top 30%' : 'top 55%', toggleActions: 'play none none none' } });
+            typeQ(at, 'Where did my money go this month?', .4);
+            at.to('.c1', { opacity: 1, y: 0, duration: .35, ease: 'power2.out' })
+              .set('.t1', { display: 'flex' }, '+=.2')
+              .to('.t1', { opacity: 1, y: 0, duration: .25 })
+              .set('.t1', { display: 'none' }, '+=1')
+              .to('.c2', { opacity: 1, y: 0, duration: .3, ease: 'power2.out' })
+              .from('.c2 .w', { opacity: 0, stagger: .035, duration: .2 }, '<')
+              .from('.c2 .mini > div', { opacity: 0, y: 6, stagger: .12, duration: .3 }, '-=.1')
+              .from('.c2 .mini i', { scaleX: 0, stagger: .12, duration: .7, ease: 'power2.out' }, '<');
+            typeQ(at, 'Can I afford a $300 phone?', '+=.8');
+            at.to('.c3', { opacity: 1, y: 0, duration: .35, ease: 'power2.out' })
+              .set('.t2', { display: 'flex' }, '+=.2')
+              .to('.t2', { opacity: 1, y: 0, duration: .25 })
+              .set('.t2', { display: 'none' }, '+=1.1')
+              .to('.c4', { opacity: 1, y: 0, duration: .3, ease: 'power2.out' })
+              .from('.c4 .w', { opacity: 0, stagger: .035, duration: .2 }, '<')
+              .to('.sugg', { opacity: 1, y: 0, duration: .4, ease: 'power2.out' }, '+=.3');
         });
 
         // 6b. The feature cards fade in, one after another (fade only, so nothing can slide over anything)
