@@ -45,6 +45,7 @@
         *, *::before, *::after { box-sizing: border-box; }
         html { -webkit-text-size-adjust: 100%; }
         html:not(.anim) { scroll-behavior: smooth; }
+        section[id]:not(.scene):not(#top) { scroll-margin-top: 90px; }
         body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.6 var(--body); overflow-x: hidden; }
         a { color: inherit; }
         svg { display: block; }
@@ -354,6 +355,17 @@
         .bell { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: #fff; box-shadow: 0 16px 30px -18px rgba(45, 27, 105, .6); }
         .bell b { display: block; font-size: .9rem; } .bell span { font-size: .75rem; color: var(--ink-3); }
 
+        /* ============ 6b. Everything in Vela ============ */
+        .more { background: var(--cream); padding: 110px var(--gut) 40px; }
+        .more-in { max-width: 1240px; margin: 0 auto; }
+        .more-h { max-width: 40em; margin-bottom: 44px; }
+        .feats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+        .feats li { background: #fff; border: 1px solid var(--slip); border-radius: 22px; padding: 24px; }
+        .feats i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: color-mix(in srgb, var(--c) 12%, #fff); color: var(--c); margin-bottom: 16px; }
+        .feats svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+        .feats h3 { font-size: 1.2rem; letter-spacing: -.02em; line-height: 1.2; }
+        .feats p { margin: 8px 0 0; color: var(--ink-2); font-size: .97rem; line-height: 1.55; }
+
         /* ============ 7. Private, stacked ============ */
         .stack { background: var(--paper); padding: 110px var(--gut); }
         .stack-in { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 60px; max-width: 1240px; margin: 0 auto; align-items: start; }
@@ -435,6 +447,9 @@
             .dvis { height: 160px; }
             .anim .track-clip { margin-left: calc(-1 * var(--gut)); margin-right: calc(-1 * var(--gut)); padding-left: var(--gut); padding-right: var(--gut); }
             .stack-in, .start-in { grid-template-columns: 1fr; gap: 30px; }
+            .more { padding: 80px var(--gut) 20px; }
+            .more-h { margin-bottom: 28px; }
+            .feats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
             .stack-h { position: static; }
             .plinth { height: 430px; } .flat { scale: .8; }
         }
@@ -443,6 +458,10 @@
             .anim .month .pin, .anim .funds .pin, .anim .ai .pin { height: auto; overflow: visible; padding: 96px var(--gut); }
         }
         @media (max-width: 560px) {
+            .feats { grid-template-columns: 1fr; }
+            .feats li { display: grid; grid-template-columns: 46px 1fr; column-gap: 14px; padding: 18px; }
+            .feats i { grid-row: span 2; margin: 0; }
+            .feats p { margin-top: 4px; font-size: .93rem; }
             .hero { padding: 8px; }
             .h-left h1 { font-size: clamp(2.9rem, 14vw, 4rem); }
             .h-right p { font-size: clamp(2.7rem, 13.5vw, 3.8rem); }
@@ -478,6 +497,7 @@
             <a href="#month">Your month</a>
             <a href="#funds">Funds and goals</a>
             <a href="#ai">Vela AI</a>
+            <a href="#more">Features</a>
             <a href="#private">Privacy</a>
             <a href="contact.html">Contact us</a>
             <a class="btn btn-main" href="../index.html?auth=signup" data-new>Create a free account</a>
@@ -662,6 +682,28 @@
             </div>
         </section>
 
+        <!-- 6b. Everything in Vela -->
+        <section class="more" id="more">
+            <div class="more-in">
+                <div class="more-h">
+                    <span class="small">Everything in Vela</span>
+                    <h2>One app for <em class="s">the whole month.</em></h2>
+                    <p class="lede">Free to start, on Android and in any browser.</p>
+                </div>
+                <ul class="feats">
+                    <li><i style="--c:#0f9d63"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 8h5M9.5 11.5h5M11 18h2"/></svg></i><h3>Reads your bank alerts</h3><p>On Android, Vela reads bank SMS and bank app alerts from supported banks and fills in each payment. You confirm it, and each method has its own switch.</p></li>
+                    <li><i style="--c:#e11d48"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></i><h3>Bills and subscriptions</h3><p>Rent, phone, Netflix, card instalments. Vela reminds you the day before, and marks them paid when the payment arrives.</p></li>
+                    <li><i style="--c:#f59e0b"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V12l6 4"/></svg></i><h3>Budgets</h3><p>One limit for the month, or one per category. You see what's left before you spend, not after.</p></li>
+                    <li><i style="--c:#6d28d9"><svg viewBox="0 0 24 24"><path d="M5 7h14v12a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19z"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/></svg></i><h3>Funds, goals and debts</h3><p>Split each salary into funds, save toward goals, and keep track of money you lent or borrowed.</p></li>
+                    <li><i style="--c:#2563eb"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"/></svg></i><h3>17 currencies</h3><p>Live exchange rates. Spend in dollars, see it in rupees, and Vela learns what your card charges for foreign payments.</p></li>
+                    <li><i style="--c:#0891b2"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></i><h3>Insights and reports</h3><p>Where your money went, month after month, your savings rate, and a PDF report you can keep or share.</p></li>
+                    <li><i style="--c:#db2777"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg></i><h3>Home screen widgets</h3><p>Balance, budget, bills, goals, recent entries and a quick add button, right on your Android home screen.</p></li>
+                    <li><i style="--c:#7c3aed"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg></i><h3>Vela AI</h3><p>Ask about your month in plain words. It only runs when you ask, and bank messages are never sent to it.</p></li>
+                    <li><i style="--c:#ea580c"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="10" r="1.3"/><circle cx="14.5" cy="8.5" r="1.3"/><circle cx="15.5" cy="13.5" r="1.3"/><path d="M12 20.5a2 2 0 0 1 0-4h1.5"/></svg></i><h3>Your own look</h3><p>Pick any color, even from a photo. Fonts, text size, dark or light, and an app icon in your color.</p></li>
+                </ul>
+            </div>
+        </section>
+
         <!-- 7. Private -->
         <section class="stack" id="private">
             <div class="stack-in">
@@ -826,7 +868,7 @@
         var menuBtn = document.getElementById('menuBtn'), menu = document.getElementById('menu');
         var setMenu = function (open) {
             menuBtn.setAttribute('aria-expanded', open); menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-            if (open) { menu.hidden = false; requestAnimationFrame(function () { menu.classList.add('open'); }); }
+            if (open) { menu.hidden = false; requestAnimationFrame(function () { if (menuBtn.getAttribute('aria-expanded') === 'true') menu.classList.add('open'); }); }
             else { menu.classList.remove('open'); setTimeout(function () { if (!menu.classList.contains('open')) menu.hidden = true; }, 300); }
         };
         menuBtn.addEventListener('click', function () { setMenu(menuBtn.getAttribute('aria-expanded') !== 'true'); });
@@ -915,7 +957,7 @@
             gsap.ticker.add(function (t) { lenis.raf(t * 1000); });
             gsap.ticker.lagSmoothing(0);
             document.querySelectorAll('a[href^="#"]').forEach(function (a) {
-                a.addEventListener('click', function (e) { var t = document.querySelector(a.getAttribute('href')); if (t) { e.preventDefault(); lenis.scrollTo(t, { duration: 2 }); } });
+                a.addEventListener('click', function (e) { var t = document.querySelector(a.getAttribute('href')); if (t) { e.preventDefault(); lenis.scrollTo(t, { duration: 2, offset: t.classList.contains('scene') || t.id === 'top' ? 0 : -90 }); } });
             });
         }
         var W = function () { return innerWidth; }, H = function () { return innerHeight; };
@@ -966,7 +1008,7 @@
             restAt[i] = at + .5;
         });
         rest.to({}, { duration: .5 });
-        var ENTER = .95, HOLD = 4.2; // screen heights of scrolling: while the panel rises, then while it is held
+        var ENTER = .95, HOLD = 2.8; // screen heights of scrolling: while the panel rises, then while it is held
         var introLen = rest.duration() * ENTER / HOLD;
         intro.timeScale(intro.duration() / introLen);
         bits.forEach(function (b, i) { landAt[i] = introLen + restAt[i]; });
@@ -1016,7 +1058,7 @@
 
             // 2. Scroll through a month: day 1 to day 31; balance, ring and categories follow
             intro('#month', [['.month-txt > *', { y: 50, opacity: 0, stagger: .06, duration: .4 }], ['.dash', { y: 90, opacity: 0, duration: .5 }]]);
-            gsap.timeline({ scrollTrigger: trig('#month', 360) })
+            gsap.timeline({ scrollTrigger: trig('#month', 230) })
                 .to({}, { duration: .1 })
                 .fromTo(mo, { p: 0 }, { p: 1, duration: 1.6, ease: 'none', onUpdate: function () { paintMonth(mo.p); } })
                 .to({}, { duration: .2 });
@@ -1025,7 +1067,7 @@
             gsap.set('.jar .fill', { scaleY: 0 });
             gsap.set('.jar .lab', { y: 20, opacity: 0 });
             intro('#funds', [['.funds-h > *', { y: 50, opacity: 0, stagger: .06, duration: .4 }], ['.salary', { y: 60, opacity: 0, duration: .4 }], ['.jar', { y: 60, opacity: 0, stagger: .05, duration: .4 }]]);
-            gsap.timeline({ scrollTrigger: trig('#funds', 340) })
+            gsap.timeline({ scrollTrigger: trig('#funds', 220) })
                 .to({}, { duration: .1 })
                 .to('.salary .whole', { opacity: 0, duration: .25 })
                 .to(segs, { x: function (i) { return (i - 1.5) * 12; }, borderRadius: 16, duration: .3 }, '<')
@@ -1039,20 +1081,24 @@
             gsap.set('.chat .msg:not(.c1), .chat .typing', { opacity: 0, y: 20 });
             gsap.set('.chat .typing', { display: 'none' });
             intro('#ai', [['.ai-txt > *', { y: 50, opacity: 0, stagger: .06, duration: .4 }], ['.chat', { y: 90, opacity: 0, duration: .5 }]]);
-            gsap.timeline({ scrollTrigger: trig('#ai', 320) })
-                .to({}, { duration: .1 })
-                .set('.t1', { display: 'flex' })
-                .to('.t1', { opacity: 1, y: 0, duration: .15 })
-                .set('.t1', { display: 'none' }, '+=.2')
-                .to('.c2', { opacity: 1, y: 0, duration: .3 })
-                .from('.c2 .mini i', { scaleX: 0, stagger: .05, duration: .3 }, '<')
-                .to('.c3', { opacity: 1, y: 0, duration: .25 }, '+=.1')
-                .set('.t2', { display: 'flex' })
-                .to('.t2', { opacity: 1, y: 0, duration: .15 })
-                .set('.t2', { display: 'none' }, '+=.2')
-                .to('.c4', { opacity: 1, y: 0, duration: .3 })
-                .to({}, { duration: .3 });
+            // It plays by itself (like a real chat) once the section is in view: no long scroll here.
+            gsap.timeline({ paused: true, scrollTrigger: { trigger: '#ai', start: wide ? 'top 35%' : 'top 55%', toggleActions: 'play none none none' } })
+                .set('.t1', { display: 'flex' }, .3)
+                .to('.t1', { opacity: 1, y: 0, duration: .3 })
+                .set('.t1', { display: 'none' }, '+=1')
+                .to('.c2', { opacity: 1, y: 0, duration: .5, ease: 'power2.out' })
+                .from('.c2 .mini i', { scaleX: 0, stagger: .12, duration: .6, ease: 'power2.out' }, '<.2')
+                .to('.c3', { opacity: 1, y: 0, duration: .45, ease: 'power2.out' }, '+=.9')
+                .set('.t2', { display: 'flex' }, '+=.3')
+                .to('.t2', { opacity: 1, y: 0, duration: .3 })
+                .set('.t2', { display: 'none' }, '+=1')
+                .to('.c4', { opacity: 1, y: 0, duration: .5, ease: 'power2.out' });
         });
+
+        // 6b. The feature cards fade in, one after another (fade only, so nothing can slide over anything)
+        gsap.from('.more-h > *', { opacity: 0, y: 30, stagger: .06, duration: .6, ease: 'power2.out', clearProps: 'transform,opacity', scrollTrigger: { trigger: '.more-h', start: 'top 88%', once: true } });
+        gsap.set('.feats li', { opacity: 0 });
+        ScrollTrigger.batch('.feats li', { start: 'top 92%', once: true, onEnter: function (els) { gsap.to(els, { opacity: 1, stagger: .08, duration: .6, ease: 'power2.out', clearProps: 'opacity' }); } });
 
         // 5. Two rows of words slide opposite ways
         gsap.fromTo('#rowA', { x: 0 }, { x: function () { return -W() * .4; }, ease: 'none', scrollTrigger: { trigger: '.ticker', start: 'top bottom', end: 'bottom top', scrub: true, invalidateOnRefresh: true } });
@@ -1061,7 +1107,7 @@
         // 6. Step cards slide sideways while the section holds
         var track = document.getElementById('track');
         var dist = function () { return Math.max(0, track.scrollWidth - track.clientWidth); };
-        gsap.to(track, { x: function () { return -dist(); }, ease: 'none', scrollTrigger: { trigger: '#steps', start: 'top top', end: function () { return '+=' + (dist() * 1.8 + H() * .6); }, pin: true, scrub: 1.2, invalidateOnRefresh: true } });
+        gsap.to(track, { x: function () { return -dist(); }, ease: 'none', scrollTrigger: { trigger: '#steps', start: 'top top', end: function () { return '+=' + (dist() * 1.25 + H() * .35); }, pin: true, scrub: 1.2, invalidateOnRefresh: true } });
 
         // 7. Each privacy card settles back as the next one stacks on it
         var cards = gsap.utils.toArray('.cards li');
