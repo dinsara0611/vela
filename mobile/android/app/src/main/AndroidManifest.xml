@@ -32,6 +32,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="io.github.dinsara0611.vela" android:host="auth-callback" />
             </intent-filter>
+            <!-- "Open Vela" on the website (Android phone): io.github.dinsara0611.vela://open just opens the app -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="io.github.dinsara0611.vela" android:host="open" />
+            </intent-filter>
         </activity>
 
         <!-- The app icon. Launchers for the same screen: the usual sail, in December the sail with a Santa hat, and the

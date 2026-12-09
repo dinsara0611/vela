@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.76.7';
+const APP_VERSION = '4.76.8';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11160,6 +11160,7 @@ const handleGoogleSignIn = async () => {
 };
 
 const handleNativeAuthRedirect = async (url) => {
+    if (url && url.startsWith('io.github.dinsara0611.vela://open')) return; // opened from the website's "Open Vela": nothing more to do
     if (url && !url.startsWith(NATIVE_AUTH_REDIRECT)) signStep('Opened by a link that is not the sign-in link');
     if (!url || !url.startsWith(NATIVE_AUTH_REDIRECT)) return;
     signStep('Back from Google');

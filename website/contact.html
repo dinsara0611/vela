@@ -391,16 +391,25 @@
             a.classList.add('is-loading');
             document.getElementById('leaveText').textContent = /privacy/.test(url.pathname) ? 'Opening the privacy policy' : /website\//.test(url.pathname) ? 'Opening the Vela website' : 'Opening Vela';
             try { if (/website\//.test(url.pathname)) sessionStorage.setItem('vela-arrive', '1'); } catch (err) { /* storage blocked */ }
+            // On an Android phone with Vela installed, open the app itself; without it, Android opens Vela on the web instead
+            var appBase = new URL('../', location.href).pathname;
+            if (/Android/i.test(navigator.userAgent) && (url.pathname === appBase || url.pathname === appBase + 'index.html')) {
+                url = { href: 'intent://open#Intent;scheme=io.github.dinsara0611.vela;package=io.github.dinsara0611.vela;S.browser_fallback_url=' + encodeURIComponent(url.href) + ';end' };
+                toApp = true;
+            }
             if (still) { location.href = url.href; return; }
             morphLeave(a, url, e);
         });
-        addEventListener('pageshow', function (e) {
-            if (!e.persisted) return;
+        var toApp = false;
+        var undoLeave = function () {
             root.classList.remove('leaving', 'arriving');
             document.querySelectorAll('.is-loading').forEach(function (el) { el.classList.remove('is-loading'); });
             document.querySelectorAll('.morph').forEach(function (el) { el.remove(); });
             document.querySelectorAll('a[style*="visibility"]').forEach(function (el) { el.style.visibility = ''; });
-        });
+        };
+        addEventListener('pageshow', function (e) { if (e.persisted) undoLeave(); });
+        // Back from the Vela app: the website page stayed open behind it
+        document.addEventListener('visibilitychange', function () { if (toApp && document.visibilityState === 'visible') { toApp = false; undoLeave(); } });
     })();
     </script>
 </body>
