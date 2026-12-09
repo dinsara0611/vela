@@ -994,7 +994,8 @@
             gsap.ticker.add(function (t) { lenis.raf(t * 1000); });
             gsap.ticker.lagSmoothing(0);
             document.querySelectorAll('a[href^="#"]').forEach(function (a) {
-                a.addEventListener('click', function (e) { var t = document.querySelector(a.getAttribute('href')); if (t) { e.preventDefault(); lenis.scrollTo(t, { duration: 2, offset: t.classList.contains('scene') || t.id === 'top' ? 0 : -90 }); } });
+                a.addEventListener('click', function (e) { var t = document.querySelector(a.getAttribute('href')); if (t) { e.preventDefault(); if (t.id === 'top') lenis.scrollTo(0, { duration: 2 }); // the very top (the held hero would stop one screen short)
+                    else lenis.scrollTo(t, { duration: 2, offset: t.classList.contains('scene') ? 0 : -90 }); } });
             });
         }
         var W = function () { return innerWidth; }, H = function () { return innerHeight; };
@@ -1125,6 +1126,7 @@
             //    and the jar fills (with a moving water surface) while its amount counts up
             gsap.set('.jar .fill', { scaleY: 0 });
             gsap.set('.jar .lab', { y: 20, opacity: 0 });
+            gsap.set(segs, { autoAlpha: 0 }); // hidden under the bar until it splits
             intro('#funds', [['.funds-h > *', { y: 50, opacity: 0, stagger: .06, duration: .4 }], ['.salary', { y: 60, opacity: 0, duration: .4 }], ['.jar', { y: 60, opacity: 0, stagger: .05, duration: .4 }]]);
             var amounts = [1120, 480, 640, 960], shown = amounts.map(function () { return { v: 0 }; });
             var labs = gsap.utils.toArray('.jar .lab b');
@@ -1132,6 +1134,7 @@
             amounts.forEach(function (_, i) { paintAmt(i); });
             var ft = gsap.timeline({ scrollTrigger: trig('#funds', 220) })
                 .to({}, { duration: .1 })
+                .set(segs, { autoAlpha: 1 })
                 .to('.salary .whole', { opacity: 0, duration: .25 })
                 .to('.salary', { boxShadow: '0 0 0 0 rgba(45, 27, 105, 0)', duration: .25 }, '<')
                 .to(segs, { x: function (i) { return (i - 1.5) * 14; }, borderRadius: 16, duration: .3 }, '<');
