@@ -575,7 +575,7 @@
                 <div class="dash" aria-label="Example month in Vela">
                     <div class="dash-top">
                         <div><small>Left this month</small><strong>$<span id="mLeft">864</span></strong><p>of $3,200 that came in, after rent</p></div>
-                        <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d28d9"/><stop offset="1" stop-color="#ff2a5f"/></linearGradient></defs><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" id="mRing" cx="60" cy="60" r="50"/></svg><b><span id="mPct">81</span>%<small>of budget</small></b></div>
+                        <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d28d9"/><stop offset="1" stop-color="#ff2a5f"/></linearGradient></defs><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" id="mRing" cx="60" cy="60" r="50"/></svg><b><span><span id="mPct">81</span>%</span><small>of budget</small></b></div>
                     </div>
                     <ul class="cats">
                         <li><b>Food</b><span class="track-b"><i id="cFood" style="--c:var(--c-food);--k:.78"></i></span><em>$<span id="vFood">468</span></em></li>
@@ -813,7 +813,7 @@
         if (setUp) {
             document.querySelectorAll('[data-new], [data-open]').forEach(function (a) {
                 a.setAttribute('href', '../index.html');
-                if (a.classList.contains('opt')) { a.querySelector('b').textContent = 'Open Vela'; a.querySelector('div span').textContent = 'Vela is already set up in this browser.'; }
+                if (a.classList.contains('opt')) { a.querySelector('b').textContent = 'Open Vela'; a.querySelector(':scope > div > span').textContent = 'Vela is already set up in this browser.'; }
                 else a.firstChild.nodeValue = 'Open Vela ';
             });
             document.querySelectorAll('.opt[data-open], .ctas [data-open]').forEach(function (o) { o.remove(); });
@@ -937,25 +937,33 @@
         };
         gsap.set(bits, { xPercent: -50, yPercent: -50 });
         var landAt = [];
-        // The payments scatter in while the panel rises, so the scene is never empty when it locks in place
-        gsap.timeline({ scrollTrigger: { trigger: '#sort', start: 'top 95%', end: 'top top', scrub: 1.2, invalidateOnRefresh: true } })
+        // One timeline for the whole scene (two timelines on the same chips fought each other when scrolling fast,
+        // leaving chips scattered). It starts while the panel rises, so the scene is never empty when it locks in place.
+        var intro = gsap.timeline()
             .from('.sort-h.one', { y: 60, opacity: 0, duration: .5 })
-            .fromTo(bits, { x: 0, y: 0, scale: .4, opacity: 0 }, { x: function (i) { return spotAt(i).x; }, y: function (i) { return spotAt(i).y; }, scale: 1, opacity: 1, rotate: function (i) { return [-6, 5, -3, 7, -8, 4, -5, 6, -4, 8, -7, 3][i] * (small() ? .5 : 1); }, stagger: .03, duration: .6, ease: 'back.out(1.5)', immediateRender: false }, '<.1')
+            .fromTo(bits, { x: 0, y: 0, scale: .4, opacity: 0, rotate: 0 }, { x: function (i) { return spotAt(i).x; }, y: function (i) { return spotAt(i).y; }, scale: 1, opacity: 1, rotate: function (i) { return [-6, 5, -3, 7, -8, 4, -5, 6, -4, 8, -7, 3][i] * (small() ? .5 : 1); }, stagger: .03, duration: .6, ease: 'back.out(1.5)' }, '<.1')
             .from('.trays .tray', { y: 50, opacity: 0, stagger: .05, duration: .4 }, '<.2');
-        gsap.set(bits, { opacity: 0, scale: .4 });
-        var st = gsap.timeline({ scrollTrigger: { trigger: '#sort', start: 'top top', end: '+=420%', pin: true, scrub: 1.2, invalidateOnRefresh: true,
-            onUpdate: function () { var tm = st.time(); setTrays(function (bi) { return tm >= landAt[bi]; }); } } });
-        st.to({}, { duration: .15 }).to(bits, { y: '-=16', rotate: function (i) { return [4, -5, 3, -6, 5, -4, 6, -3, 5, -6, 4, -5][i]; }, duration: .5, ease: 'sine.inOut' })
-          .to('.sort-h.one', { y: -30, opacity: 0, duration: .3 })
-          .fromTo('.sort-h.two', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: .4 }, '<.1');
-        var t0 = st.duration();
+        var rest = gsap.timeline();
+        rest.to({}, { duration: .15 }).to(bits, { y: '-=16', rotate: function (i) { return [4, -5, 3, -6, 5, -4, 6, -3, 5, -6, 4, -5][i] * (small() ? .5 : 1); }, duration: .5, ease: 'sine.inOut' })
+            .to('.sort-h.one', { y: -30, opacity: 0, duration: .3 })
+            .fromTo('.sort-h.two', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: .4 }, '<.1');
+        var r0 = rest.duration(), restAt = [];
         bits.forEach(function (b, i) {
-            var at = t0 + i * .07;
-            st.to(b, { x: function () { return trayPos(i).x; }, y: function () { return trayPos(i).y; }, rotate: 0, scale: .5, duration: .5, ease: 'power2.in' }, at)
-              .to(b, { opacity: 0, duration: .06, ease: 'none' }, at + .46);
-            landAt[i] = at + .5;
+            var at = r0 + i * .07;
+            rest.to(b, { x: function () { return trayPos(i).x; }, y: function () { return trayPos(i).y; }, rotate: 0, scale: .5, duration: .5, ease: 'power2.in' }, at)
+                .to(b, { opacity: 0, duration: .06, ease: 'none' }, at + .46);
+            restAt[i] = at + .5;
         });
-        st.to({}, { duration: .5 });
+        rest.to({}, { duration: .5 });
+        var ENTER = .95, HOLD = 4.2; // screen heights of scrolling: while the panel rises, then while it is held
+        var introLen = rest.duration() * ENTER / HOLD;
+        intro.timeScale(intro.duration() / introLen);
+        bits.forEach(function (b, i) { landAt[i] = introLen + restAt[i]; });
+        ScrollTrigger.create({ trigger: '#sort', start: 'top top', end: '+=' + (HOLD * 100) + '%', pin: true });
+        var st = gsap.timeline({ scrollTrigger: { trigger: '#sort', start: 'top ' + (ENTER * 100) + '%', end: function () { return '+=' + Math.round(H() * (ENTER + HOLD)); }, scrub: 1.2, invalidateOnRefresh: true } });
+        // Follow the timeline itself (it eases after the scroll), so the totals count up and back down with the chips
+        st.eventCallback('onUpdate', function () { var tm = st.time(); setTrays(function (bi) { return tm >= landAt[bi]; }); });
+        st.add(intro, 0).add(rest, introLen);
         setTrays(function () { return false; });
 
         // 2. Scroll through a month: day 1 to day 31; balance, ring and categories follow

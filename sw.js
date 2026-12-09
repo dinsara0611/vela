@@ -1,13 +1,13 @@
 /* Vela service worker — offline support for the app shell. */
-const VERSION = '4.76.5';
+const VERSION = '4.76.6';
 const SHELL_CACHE = `vela-shell-${VERSION}`;
 const CDN_CACHE = 'vela-cdn-v1';
 
 const SHELL = [
   './',
   './index.html',
-  './style.css?v=4.76.5',
-  './app.js?v=4.76.5',
+  './style.css?v=4.76.6',
+  './app.js?v=4.76.6',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
@@ -52,14 +52,19 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  // Page navigations: network first so updates arrive, cached shell when offline.
+  // Page navigations: network first so updates arrive, cached copy when offline.
+  // Only the app's own page is kept as the app shell; the website, contact and privacy pages are kept as themselves
+  // (before, opening any of them replaced the app's offline copy, so Vela could open the website when offline).
   if (request.mode === 'navigate') {
+    const scope = new URL(self.registration.scope).pathname;
+    const isApp = url.pathname === scope || url.pathname === `${scope}index.html`;
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
-        event.waitUntil(putInCache(SHELL_CACHE, './index.html', response.clone()));
+        event.waitUntil(putInCache(SHELL_CACHE, isApp ? './index.html' : new Request(url.origin + url.pathname), response.clone()));
         return response;
       } catch (err) {
+        if (!isApp) return (await caches.match(url.origin + url.pathname)) || Response.error();
         return (await caches.match('./index.html', { ignoreSearch: true })) || (await caches.match('./')) || Response.error();
       }
     })());
