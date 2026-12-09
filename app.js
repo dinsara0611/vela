@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.76.8';
+const APP_VERSION = '4.76.9';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -989,6 +989,11 @@ const normalizeState = (raw) => {
     // Saved before the switch existed: the budget was on. A new start: off until you turn it on.
     base.config.budgetOn = cfg.budgetOn === undefined ? !!(raw && raw.transactions && raw.transactions.length) : cfg.budgetOn === true;
     Object.assign(base.config, normalizeSectionConfig(cfg));
+    // First-run introduction and the new-user reminders (tour, Home bank card, subscription reminder offers).
+    base.config.tourDone = cfg.tourDone === true;
+    base.config.bankNudgeNew = cfg.bankNudgeNew === true;
+    base.config.bankNudgeDone = cfg.bankNudgeDone === true;
+    base.config.subReminderAsked = Array.isArray(cfg.subReminderAsked) ? cfg.subReminderAsked.map((x) => String(x).slice(0, 80)).slice(-200) : [];
     if (cfg.lastCategory && typeof cfg.lastCategory === 'object') {
         base.config.lastCategory = { ...base.config.lastCategory, ...cfg.lastCategory };
     } else if (typeof cfg.lastCategory === 'string') {
@@ -2560,6 +2565,29 @@ const LOOK_SIZES = [['small', 'Small', '93.75%'], ['normal', 'Normal', ''], ['la
 const LOOK_HOME = [['recent', '.recent-card', 'Recent transactions'], ['trip', '#dash-trip', 'Trip'], ['funds', '#dash-sections', 'Funds'], ['fixed', '#dash-fixed', 'Fixed costs'], ['tiles', '.tile-row', 'Savings and debts'], ['accounts', '#accounts-card', 'Accounts'], ['due', '#due-section', 'Bills due'], ['cashflow', '.cashflow-card', 'Cash flow chart']];
 // Launcher icons in the Android app (VelaIcon.java); the drawings here are previews of them.
 const LOOK_ICONS = [['vela', 'Vela', ['#241a4e', '#0b0a12'], false], ['light', 'Light', ['#ffffff', '#ede7fb'], false], ['midnight', 'Midnight', ['#141418', '#000000'], false], ['ocean', 'Ocean', ['#0ea5e9', '#1e3a8a'], true], ['sunset', 'Sunset', ['#f97316', '#be185d'], true]];
+// "My color": the icon in Vela's own color. Android can't paint an icon, so there is one icon per ready-made color
+// (VelaIcon.COLORS) and a color of your own gets the closest one.
+const colorIconKey = () => {
+    if (look.accent !== 'custom') return LOOK_ACCENTS.some((a) => a[0] === look.accent) ? look.accent : 'violet';
+    if (!isHex(look.custom)) return 'violet';
+    const [r, g, b] = hexRgb(look.custom);
+    let best = 'violet'; let bestD = Infinity;
+    LOOK_ACCENTS.filter((a) => !a[3]).forEach(([k, , c]) => { const [r2, g2, b2] = hexRgb(c); const d = (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2; if (d < bestD) { bestD = d; best = k; } });
+    return best;
+};
+const colorIconColors = (k) => {
+    const a = LOOK_ACCENTS.find((x) => x[0] === k) || LOOK_ACCENTS[0];
+    return a[3] ? [a[2], a[3]] : [a[2], rgbHex(...hexRgb(a[2]).map((v) => v * 0.55))];
+};
+// After the color changes: an icon set to "My color" follows it (it shows after you leave Vela).
+const followColorIcon = async () => {
+    if (!lookIcon || !lookIcon.startsWith('c_')) return;
+    const want = `c_${colorIconKey()}`;
+    if (want === lookIcon) return;
+    const plugin = nativePlugin('AppIcon');
+    if (!plugin) return;
+    try { lookIcon = (await plugin.set({ icon: want })).icon; } catch (e) { /* older app build: icon stays */ }
+};
 // Your own colour: any colour from the colour slider or a photo. Vela works out the lighter and darker shades it
 // needs (text, buttons, glows, the balance card, the bottom bar) for dark and light, like the ready-made colours.
 const isHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -2702,6 +2730,7 @@ const saveLook = () => {
     try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch (e) { /* storage full or blocked: the look still applies now */ }
     applyLook();
     renderLook();
+    followColorIcon();
 };
 const lookIconSvg = ([, , [a, b], white]) => {
     const id = `lg-${a.slice(1)}${b.slice(1)}`;
@@ -2732,8 +2761,8 @@ const renderLook = () => {
     const sizes = LOOK_SIZES.map(([k, name]) => `<button type="button" data-look-size="${k}" ${pressed(look.size === k)}>${name}</button>`).join('');
     const fonts = LOOK_FONTS.map(([k, name, sub, fam]) => `<button type="button" class="look-font" data-look-font="${k}" ${pressed(look.font === k)}><strong style="font-family:${fam}">${name} 1,250</strong><span>${sub}</span></button>`).join('');
     const icons = lookIcon ? `<section class="look-sec"><h3 class="look-h">App icon</h3>
-        <div class="look-icons">${LOOK_ICONS.map((ic) => `<button type="button" class="look-icon" data-look-icon="${ic[0]}" ${pressed(lookIcon === ic[0])}>${lookIconSvg(ic)}${ic[1]}</button>`).join('')}</div>
-        <p class="look-note">The new icon shows on your home screen after you leave Vela. Some phones move it to the app list; add it back to the home screen from there. In December the Vela icon wears a Santa hat.</p></section>` : '';
+        <div class="look-icons">${LOOK_ICONS.map((ic) => `<button type="button" class="look-icon" data-look-icon="${ic[0]}" ${pressed(lookIcon === ic[0])}>${lookIconSvg(ic)}${ic[1]}</button>`).join('')}<button type="button" class="look-icon" data-look-icon="color" ${pressed(lookIcon.startsWith('c_'))}>${lookIconSvg(['color', '', colorIconColors(colorIconKey()), true])}My color</button></div>
+        <p class="look-note">My color follows the color you choose above. The new icon shows on your home screen after you leave Vela. Some phones move it to the app list; add it back to the home screen from there. In December the Vela icon wears a Santa hat.</p></section>` : '';
     const n = look.order.length;
     const home = look.order.map((k, i) => {
         const def = LOOK_HOME.find((h) => h[0] === k);
@@ -2781,7 +2810,7 @@ const lookClick = async (e) => {
         const plugin = nativePlugin('AppIcon');
         if (!plugin) return;
         try {
-            lookIcon = (await plugin.set({ icon: d.lookIcon })).icon;
+            lookIcon = (await plugin.set({ icon: d.lookIcon === 'color' ? `c_${colorIconKey()}` : d.lookIcon })).icon;
             showToast('New icon set. It shows after you leave Vela.', 'success');
         } catch (err) { showToast('Couldn\u2019t change the icon on this phone.', 'error'); }
         renderLook();
@@ -4922,6 +4951,8 @@ const smsApply = (i, accountId) => {
     saveState();
     queueSync('transaction', rec.id, 'upsert');
     renderActive();
+    // A subscription paid by card (bank SMS or bank app alert) that Vela doesn't know yet: offer a monthly reminder.
+    if (!matched && !rec.recurringId) setTimeout(() => offerSubscriptionReminder(rec), 1400);
     return rec;
 };
 // Same type and amount as an expected payment due within two weeks either side: it's that payment, early or late.
@@ -5494,6 +5525,7 @@ const initSms = () => {
 
 /* ---- Settings > Bank connections: real status from Android, one control per connection ---- */
 let bankStatus = null; // last answer from the phone (null on the web)
+let bankStatusKnown = false; // the phone answered once (the Home bank card waits for it, so it never flashes)
 const agoLabel = (ms) => {
     if (!ms) return '';
     const min = Math.round((Date.now() - ms) / 60000);
@@ -5663,6 +5695,8 @@ const refreshBankStatus = async () => {
         try { bankStatus = await plugin.status(); } catch (e) { bankStatus = null; }
     } else bankStatus = null;
     if ($('bank-card')) renderBankConnections();
+    bankStatusKnown = true;
+    renderBankNudge();
     return bankStatus;
 };
 const setBankPaused = async (paused) => {
@@ -5982,6 +6016,7 @@ const countUp = (el, to, cur) => {
    15. Rendering — Home
    ========================================================================= */
 const renderDashboard = () => {
+    renderBankNudge();
     const cur = dcur();
     const now = new Date();
     const s = monthStats();
@@ -7327,9 +7362,42 @@ const submitTx = async () => {
         showToast(elsewhere ? `Saved to ${elsewhere.name}` : id ? 'Saved' : `${txType === 'income' ? 'Income' : 'Expense'} added: ${formatCurrency(amount, currency)}`, 'success');
         const now = new Date();
         if (txType === 'expense' && inMonth(record, now.getFullYear(), now.getMonth())) setTimeout(() => budgetAlert(category), 400);
+        if (txType === 'expense' && !id) setTimeout(() => offerSubscriptionReminder(record), 1200);
     }
     renderActive();
     return true;
+};
+
+// A subscription you just paid (Netflix, Spotify, anything filed under Subscriptions) that Vela doesn't know as a
+// subscription yet: offer to make it a monthly one, so it is reminded the day before and logged on time.
+// Asked once per name; "Not now" isn't asked again for that name.
+const isSubscriptionEntry = (t) => t && t.type === 'expense' && !t.recurringId
+    && (t.category === 'Subscriptions' || SUB_SLUGS.has((brandOfName(t.desc) || {}).slug));
+const offerSubscriptionReminder = (record) => {
+    if (!isSubscriptionEntry(record) || isConfirmOpen() || document.querySelector('.sheet-overlay.active')) return;
+    const key = String(record.desc || '').trim().toLowerCase();
+    if (!key) return;
+    const slug = (brandOfName(record.desc) || {}).slug;
+    const known = mySubscriptions().some((b) => b.name.trim().toLowerCase() === key || (slug && (brandOfName(b.name) || {}).slug === slug));
+    const asked = state.config.subReminderAsked || [];
+    if (known || asked.includes(key)) return;
+    state.config.subReminderAsked = [...asked, key].slice(-200);
+    saveState();
+    const next = addMonthsSafe(parseDate(record.date), 1);
+    showConfirm({
+        title: `Remind you about ${record.desc}?`,
+        message: `Make ${record.desc} a monthly subscription of ${formatCurrency(record.amount, record.currency)}. Vela reminds you the day before it's due (next: ${shortDate(toISODate(next))}) and it shows in Plan > Fixed.`,
+        confirmLabel: 'Set a reminder',
+        cancelLabel: 'Not now',
+        danger: false,
+        onConfirm: () => {
+            pickSubscription(record.desc);
+            $('bill-amount').value = record.amount;
+            fillCurrencySelect($('bill-currency'), record.currency);
+            if ($('bill-next')) $('bill-next').value = toISODate(next);
+            if ($('bill-account') && record.accountId && [...$('bill-account').options].some((o) => o.value === record.accountId)) $('bill-account').value = record.accountId;
+        }
+    });
 };
 
 const deleteTx = (id) => {
@@ -9024,6 +9092,23 @@ const fundPortions = () => {
             o[k] += take; o[''] -= take;
         });
     });
+    // What a fund spent from elsewhere (another account, or no account) still comes out of the fund: take it from
+    // what the fund holds in its other accounts, so its shares always add up to its real balance and no account
+    // shows fund money that was already spent (Plan > Funds: "In its funds" matching "Total in funds").
+    Object.values(out).forEach((o) => {
+        const keys = Object.keys(o);
+        const owed = -keys.reduce((a, k) => a + Math.min(0, o[k]), 0);
+        if (!(owed > 0.004)) return;
+        const pos = keys.filter((k) => o[k] > 0);
+        const have = pos.reduce((a, k) => a + o[k], 0);
+        if (!(have > 0)) return;
+        const take = Math.min(owed, have);
+        pos.forEach((k) => { o[k] -= (take * o[k]) / have; });
+        // The negatives shrink by the same total (a fund in deficit keeps what is still missing).
+        const negs = keys.filter((k) => o[k] < 0);
+        const negSum = -negs.reduce((a, k) => a + o[k], 0);
+        negs.forEach((k) => { o[k] += (take * -o[k]) / negSum; });
+    });
     Object.values(out).forEach((o) => Object.keys(o).forEach((k) => { o[k] = round2(o[k]); }));
     return out;
 };
@@ -9913,7 +9998,10 @@ const saveUnassigned = () => {
 const planSectionsHtml = () => {
     const cur = dcur();
     const viewing = viewAccountObj();
-    const shown = fundsFor(viewing ? viewing.id : null);
+    // Viewing one account: its funds, plus any other fund that still holds money in it, so "Total in funds"
+    // and "In its funds" always count the same funds.
+    const por0 = viewing ? fundPortions() : null;
+    const shown = viewing ? secList().filter((x) => fundsFor(viewing.id).includes(x) || ((por0[x.id] || {})[viewing.id] || 0) > 0.004) : fundsFor(null);
     if (!secList().length) {
         const tpl = (key, title, desc) => `<button type="button" class="sec-template" data-sec-template="${key}">
             <span class="sec-template-icons">${SECTION_TEMPLATES[key].map(([n, , , color, ic]) => secBadge({ color, icon: ic }, ' is-mini')).join('')}</span>
@@ -9931,7 +10019,10 @@ const planSectionsHtml = () => {
     const bal = sectionBalances();
     const now = new Date();
     const mo = sectionMonth(now.getFullYear(), now.getMonth());
-    const total = shown.reduce((a, x) => a + Math.max(0, bal[x.id] || 0), 0);
+    // Viewing one account: what each fund holds in that account (the same numbers as "In its funds" below).
+    const por = por0;
+    const shownBal = Object.fromEntries(shown.map((x) => [x.id, viewing ? round2(Math.max(0, (por[x.id] || {})[viewing.id] || 0)) : bal[x.id] || 0]));
+    const total = round2(shown.reduce((a, x) => a + Math.max(0, shownBal[x.id] || 0), 0));
     const shortSum = round2(shown.reduce((a, x) => a + Math.min(0, bal[x.id] || 0), 0));
     const waiting = undividedIncomes().filter((t) => !viewing || t.accountId === viewing.id);
     const loose = unassignedExpenses().filter((t) => !viewing || t.accountId === viewing.id);
@@ -9944,9 +10035,9 @@ const planSectionsHtml = () => {
         <article class="card glow sec-summary" style="--glow:var(--primary)">
             <div class="card-head" style="margin-bottom:var(--sp-1)"><span class="card-sub">Total in funds${viewing ? ` · ${escapeHtml(viewing.name)}` : ''}</span><button type="button" class="btn btn-primary btn-xs" data-action="sec-new">${icon('i-plus', 'ic ic-sm')} New fund</button></div>
             <div class="big-number amount" data-countup="${total}">${escapeHtml(formatCurrency(total, cur))}</div>
-            <div style="margin-top:var(--sp-3)">${secStackBar(shown.map((x) => [x, bal[x.id] || 0]))}</div>
+            <div style="margin-top:var(--sp-3)">${secStackBar(shown.map((x) => [x, shownBal[x.id] || 0]))}</div>
             ${shortSum < -0.004 ? `<div class="fund-short">${icon('i-alert', 'ic ic-sm')}<span><strong>${escapeHtml(formatCurrency(-shortSum, cur))} short</strong> in ${plural(shown.filter((x) => bal[x.id] < -0.004).length, 'fund')}: expenses were paid from ${shown.filter((x) => bal[x.id] < -0.004).length === 1 ? 'it' : 'them'} before money was put in.</span><button type="button" class="btn btn-secondary btn-xs" data-fund-repair="all">Fix</button></div>` : ''}
-            ${total > 0 ? `<div class="sec-legend">${shown.filter((x) => (bal[x.id] || 0) > 0).map((x) => `<span style="--cat:var(--pal-${x.color})"><i></i>${escapeHtml(x.name)} <b>${Math.round(((bal[x.id] || 0) / total) * 100)}%</b></span>`).join('')}</div>` : ''}
+            ${total > 0 ? `<div class="sec-legend">${shown.filter((x) => (shownBal[x.id] || 0) > 0).map((x) => `<span style="--cat:var(--pal-${x.color})"><i></i>${escapeHtml(x.name)} <b>${Math.round(((shownBal[x.id] || 0) / total) * 100)}%</b></span>`).join('')}</div>` : ''}
             ${(() => {
         // Do the funds hold exactly the money in the accounts?
         // Each line opens the details (tap or hold): what each fund holds, and the entries that are not in a fund.
@@ -11261,15 +11352,126 @@ const setAuthMode = (mode) => {
 const completeOnboarding = async () => {
     await withBusy($('btn-complete-onboarding'), async () => {
         state.auth.completedOnboarding = true;
+        // A new user: Home reminds them to connect their bank until they do (or tap "Not now").
+        if (!state.config.tourDone) state.config.bankNudgeNew = true;
         saveState();
         hideAuth();
         updateUserProfileUI();
         switchTab('dashboard', { fromHistory: true });
         flushSync();
         scheduleReminders();
-        showToast("You're all set. Tap + to add your first entry.", 'success');
+        if (!state.config.tourDone) setTimeout(() => startTour(), 500);
+        else showToast("You're all set. Tap + to add your first entry.", 'success');
     });
 };
+
+/* ---- First-run introduction: a step-by-step tour of the main places, then bank tracking ----
+   Shown once after "Start using Vela"; Settings > App > Show the introduction again replays it. */
+const tourBankOn = () => !!(bankStatus && (bankStatus.smsEnabled || bankStatus.notifEnabled));
+const TOUR_STEPS = () => [
+    { title: 'Welcome to Vela', text: 'A quick tour of where everything is. It takes about a minute, and you can skip it any time.' },
+    { target: '.fab', title: 'Add money in and out', text: 'Tap + to add an expense or income. Type the amount and Vela picks the category for you.' },
+    { tab: 'dashboard', title: 'Home', text: "Your month at a glance: what came in, what went out, what's left, and the bills coming up." },
+    { tab: 'activity', title: 'Activity', text: 'Every entry by month. Search, filter, and tap one to edit or mark it paid.' },
+    { tab: 'plan', title: 'Plan', text: 'Budgets, fixed bills and subscriptions (with reminders before they are due), funds, goals and debts.' },
+    { tab: 'analytics', title: 'Insights', text: 'Where your money went and came from, your savings rate, and a monthly PDF report.' },
+    { tab: 'settings', title: 'Connect your bank', bank: true,
+        text: isNative() ? 'Turn on bank tracking in Settings › Bank connections: Vela reads your bank SMS and bank app alerts and adds the payments for you. You confirm each one.'
+            : 'On the Android app, Vela reads your bank SMS and adds payments for you. Here you can paste a bank SMS in Settings › Bank connections, or add entries with +.' }
+];
+let tourIdx = -1;
+const tourTarget = (step) => {
+    const sel = step.target || (step.tab ? `.tab[data-tab="${step.tab}"], .side-link[data-tab="${step.tab}"]` : null);
+    return sel ? [...document.querySelectorAll(sel)].find((el) => el.getClientRects().length && el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden') || null : null;
+};
+const startTour = () => {
+    if (!$('tour')) {
+        const el = document.createElement('div');
+        el.id = 'tour';
+        el.className = 'tour';
+        el.setAttribute('role', 'dialog');
+        el.setAttribute('aria-modal', 'true');
+        el.setAttribute('aria-labelledby', 'tour-title');
+        el.innerHTML = `<div class="tour-spot" aria-hidden="true"></div><div class="tour-card"><span class="tour-count" id="tour-count"></span><h2 class="tour-title" id="tour-title"></h2><p class="tour-text" id="tour-text"></p><div class="tour-dots" id="tour-dots" aria-hidden="true"></div><div class="tour-actions"><button type="button" class="btn btn-ghost btn-sm" data-tour="skip">Skip</button><span class="tour-spacer"></span><button type="button" class="btn btn-secondary btn-sm" data-tour="back">Back</button><button type="button" class="btn btn-primary btn-sm" data-tour="next">Next</button></div></div>`;
+        document.body.appendChild(el);
+        el.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-tour]');
+            if (!b) return;
+            const what = b.dataset.tour;
+            if (what === 'skip') endTour();
+            else if (what === 'back') showTourStep(tourIdx - 1);
+            else if (what === 'bank') { endTour(); openBankSetup(); }
+            else if (tourIdx >= TOUR_STEPS().length - 1) endTour();
+            else showTourStep(tourIdx + 1);
+        });
+        addEventListener('resize', () => { if (tourIdx >= 0) placeTour(); });
+    }
+    $('tour').classList.add('active');
+    showTourStep(0);
+};
+const showTourStep = (i) => {
+    const steps = TOUR_STEPS();
+    tourIdx = Math.max(0, Math.min(i, steps.length - 1));
+    const step = steps[tourIdx];
+    if (step.tab && step.tab !== 'settings') switchTab(step.tab, { fromHistory: true });
+    $('tour-count').textContent = `Step ${tourIdx + 1} of ${steps.length}`;
+    $('tour-title').textContent = step.title;
+    $('tour-text').textContent = step.text;
+    $('tour-dots').innerHTML = steps.map((_, k) => `<i${k === tourIdx ? ' class="on"' : ''}></i>`).join('');
+    const back = $('tour').querySelector('[data-tour="back"]');
+    back.hidden = tourIdx === 0;
+    const next = $('tour').querySelector('[data-tour="next"]');
+    const last = tourIdx === steps.length - 1;
+    next.textContent = last ? (step.bank && !tourBankOn() ? 'Later' : 'Done') : tourIdx === 0 ? "Let's go" : 'Next';
+    next.className = last && step.bank && !tourBankOn() ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm';
+    let bankBtn = $('tour').querySelector('[data-tour="bank"]');
+    if (last && step.bank && !tourBankOn()) {
+        if (!bankBtn) { bankBtn = document.createElement('button'); bankBtn.type = 'button'; bankBtn.className = 'btn btn-primary btn-sm'; bankBtn.dataset.tour = 'bank'; bankBtn.textContent = 'Set up now'; next.after(bankBtn); }
+    } else if (bankBtn) bankBtn.remove();
+    placeTour();
+    ($('tour').querySelector('[data-tour="bank"]') || next).focus({ preventScroll: true });
+};
+const placeTour = () => {
+    const step = TOUR_STEPS()[tourIdx];
+    const spot = $('tour').querySelector('.tour-spot');
+    const card = $('tour').querySelector('.tour-card');
+    const t = step && tourTarget(step);
+    if (!t) { spot.hidden = true; card.style.top = ''; card.style.bottom = ''; card.dataset.place = 'center'; return; }
+    const r = t.getBoundingClientRect();
+    const pad = 6;
+    spot.hidden = false;
+    Object.assign(spot.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
+    // The card goes on the side with more room.
+    const below = r.top < innerHeight / 2;
+    card.dataset.place = below ? 'below' : 'above';
+    card.style.top = below ? `${Math.min(r.bottom + 16, innerHeight - 220)}px` : '';
+    card.style.bottom = below ? '' : `${Math.max(innerHeight - r.top + 16, 16)}px`;
+};
+const endTour = () => {
+    tourIdx = -1;
+    if ($('tour')) $('tour').classList.remove('active');
+    state.config.tourDone = true;
+    saveState();
+    switchTab('dashboard', { fromHistory: true });
+};
+// Settings > Bank connections, scrolled into view.
+const openBankSetup = () => {
+    switchTab('settings', { fromHistory: true });
+    setTimeout(() => { const g = $('bank-group'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250);
+};
+
+/* ---- Home: "Connect your bank" for new users, until bank tracking is on or they say no ---- */
+const bankNudgeHtml = () => {
+    if (!state.auth.completedOnboarding || !state.config.bankNudgeNew || state.config.bankNudgeDone || tourBankOn()) return '';
+    if (isNative() && !bankStatusKnown) return '';
+    const text = isNative() ? 'Let Vela read your bank SMS and bank app alerts (ComBank, Sampath, HNB, BOC and more) and add payments for you.'
+        : 'Paste a bank SMS and Vela fills in the entry. On the Android app it reads them for you.';
+    return `<section class="card sec-divide-card bank-nudge">
+        <span class="sec-divide-icon">${icon('i-bank')}</span>
+        <span class="sec-divide-text"><strong>Connect your bank</strong><span>${escapeHtml(text)}</span></span>
+        <span class="sec-divide-actions"><button type="button" class="btn btn-primary btn-sm" data-action="bank-nudge-open">Set up</button><button type="button" class="btn btn-secondary btn-sm" data-action="bank-nudge-done">Not now</button></span></section>`;
+};
+const renderBankNudge = () => { const el = $('dash-bank-nudge'); if (el) el.innerHTML = bankNudgeHtml(); };
 
 /* =========================================================================
    28. App lock (PIN + fingerprint)
@@ -12326,6 +12528,9 @@ const initEvents = () => {
         if (d.subPick !== undefined) { pickSubscription(d.subPick); return; }
         if (d.action === 'add-trip') { openTrips(); return; }
         if (d.action === 'add-subscription') { openSubscriptions(); return; }
+        if (d.action === 'start-tour') { startTour(); return; }
+        if (d.action === 'bank-nudge-open') { openBankSetup(); return; }
+        if (d.action === 'bank-nudge-done') { state.config.bankNudgeDone = true; saveState(); renderBankNudge(); showToast('You can turn on bank tracking any time in Settings › Bank connections.', 'info'); return; }
         if (d.action === 'trip-start') { startTrip(); return; }
         if (d.action === 'trip-end') { endTrip(); return; }
         if (d.action === 'trip-delete') { deleteTrip(); return; }

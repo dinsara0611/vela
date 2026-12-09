@@ -70,6 +70,8 @@
 
         /* Navigation pill */
         .nav { position: fixed; top: calc(env(safe-area-inset-top) + 18px); left: 0; right: 0; z-index: 50; display: flex; justify-content: center; pointer-events: none; padding: 0 12px; }
+        /* A soft fade behind the floating pill, so page content scrolling under it doesn't show around its edges. */
+        .nav::before { content: ''; position: absolute; left: 0; right: 0; top: calc(-18px - env(safe-area-inset-top)); height: calc(100% + 40px + env(safe-area-inset-top)); background: linear-gradient(var(--paper) 55%, rgba(246, 242, 251, 0)); pointer-events: none; z-index: -1; }
         .nav-pill { pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 16px; border-radius: 999px; background: rgba(255, 255, 255, .86); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 10px 30px -16px rgba(23, 18, 46, .45), inset 0 0 0 1px rgba(255, 255, 255, .7); }
         .brand { display: inline-flex; align-items: center; gap: 8px; font: 800 1.2rem var(--display); text-decoration: none; letter-spacing: -.02em; min-height: 44px; margin-right: 10px; }
         .brand svg { width: 26px; height: 26px; }
@@ -377,7 +379,7 @@
         .start .lede { margin: 16px 0 22px; }
         .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; }
         .chips span { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--slip); background: #fff; font-size: .82rem; font-weight: 600; color: var(--ink-2); }
-        .opt { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 20px; border: 2px solid var(--slip); background: #fff; text-decoration: none; margin-bottom: 12px; transition: border-color .15s, transform .15s; }
+        .opt { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 20px; border: 2px solid var(--slip); background: #fff; text-decoration: none; margin-bottom: 12px; transition: border-color .15s; } /* no transform transition: it lagged behind the scroll animation and let the cards slide onto the list below */
         .opt:hover { border-color: var(--violet); }
         .opt:active { transform: scale(.99); }
         .opt.on { border-color: var(--ink); }
@@ -1070,7 +1072,11 @@
 
         // 8. The last section rises in
         gsap.from('.plinth', { y: 100, opacity: 0, ease: 'power2.out', scrollTrigger: { trigger: '.start', start: 'top 95%', end: 'top 30%', scrub: 1.2 } });
-        gsap.from('.start-txt > *', { y: 40, opacity: 0, stagger: .05, ease: 'power2.out', scrollTrigger: { trigger: '.start', start: 'top 90%', end: 'top 25%', scrub: 1.2 } });
+        // Played once, not tied to the scroll: stopping part-way used to leave the choice cards shifted onto the
+        // list under them. They always finish in place (and the transforms are cleared afterwards).
+        // The block rises as one piece (its parts moving one by one could leave the list below on top of a card); the parts only fade in turn
+        gsap.from('.start-txt', { y: 40, duration: .7, ease: 'power2.out', clearProps: 'transform', scrollTrigger: { trigger: '.start-txt', start: 'top 92%', once: true } });
+        gsap.from('.start-txt > *', { opacity: 0, stagger: .06, duration: .6, ease: 'power2.out', clearProps: 'opacity', scrollTrigger: { trigger: '.start-txt', start: 'top 92%', once: true } });
 
         addEventListener('load', function () { ScrollTrigger.refresh(); });
     });

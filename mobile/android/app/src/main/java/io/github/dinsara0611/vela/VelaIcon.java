@@ -22,13 +22,21 @@ final class VelaIcon {
 
     /** Icons people can choose in Settings > Customize Vela ("vela" = the usual sail, with the hat in December). */
     static final String[] CHOICES = { "vela", "light", "midnight", "ocean", "sunset" };
+    /** "My color": the icon in Vela's color, "c_" + one of these (the app picks the closest for a color of your own). */
+    static final String[] COLORS = { "violet", "indigo", "blue", "cyan", "teal", "green", "gold", "orange", "red", "pink", "aurora", "ocean", "sunset", "forest", "flame", "galaxy", "candy", "lagoon", "royal", "lime" };
+
+    static boolean known(String icon) {
+        if (icon == null) return false;
+        for (String s : CHOICES) if (s.equals(icon)) return true;
+        if (icon.startsWith("c_")) for (String s : COLORS) if (s.equals(icon.substring(2))) return true;
+        return false;
+    }
     private static final String PREFS = "vela_icon";
     private static final String KEY = "icon";
 
     static String chosen(Context c) {
         String v = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "vela");
-        for (String s : CHOICES) if (s.equals(v)) return v;
-        return "vela";
+        return known(v) ? v : "vela";
     }
 
     static void choose(Context c, String icon) {
@@ -37,6 +45,7 @@ final class VelaIcon {
 
     private static String aliasFor(String icon) {
         if ("vela".equals(icon)) return isDecember() ? "LauncherXmas" : "LauncherDefault";
+        if (icon.startsWith("c_")) return "LauncherC" + Character.toUpperCase(icon.charAt(2)) + icon.substring(3);
         return "Launcher" + Character.toUpperCase(icon.charAt(0)) + icon.substring(1);
     }
 
@@ -44,7 +53,8 @@ final class VelaIcon {
         try {
             PackageManager pm = c.getPackageManager();
             String want = aliasFor(chosen(c));
-            String[] all = { "LauncherDefault", "LauncherXmas", "LauncherLight", "LauncherMidnight", "LauncherOcean", "LauncherSunset" };
+            java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList("LauncherDefault", "LauncherXmas", "LauncherLight", "LauncherMidnight", "LauncherOcean", "LauncherSunset"));
+            for (String k : COLORS) all.add("LauncherC" + Character.toUpperCase(k.charAt(0)) + k.substring(1));
             // Turn the wanted one on first, then the others off: there is always a way to open Vela.
             set(pm, new ComponentName(c, c.getPackageName() + "." + want), true);
             for (String a : all) if (!a.equals(want)) set(pm, new ComponentName(c, c.getPackageName() + "." + a), false);

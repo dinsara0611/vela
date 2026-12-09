@@ -22,9 +22,7 @@ public class AppIconPlugin extends Plugin {
     @PluginMethod
     public void set(PluginCall call) {
         String icon = call.getString("icon", "vela");
-        boolean known = false;
-        for (String s : VelaIcon.CHOICES) if (s.equals(icon)) known = true;
-        if (!known) { call.reject("Unknown icon"); return; }
+        if (!VelaIcon.known(icon)) { call.reject("Unknown icon"); return; }
         VelaIcon.choose(getContext(), icon);
         JSObject ret = new JSObject();
         ret.put("icon", icon);

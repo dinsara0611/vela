@@ -122,6 +122,268 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- "My color" app icons: one per Vela color (Settings > Customize Vela) -->
+        <activity-alias
+            android:name=".LauncherCViolet"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_violet"
+            android:roundIcon="@mipmap/ic_launcher_c_violet"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCIndigo"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_indigo"
+            android:roundIcon="@mipmap/ic_launcher_c_indigo"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCBlue"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_blue"
+            android:roundIcon="@mipmap/ic_launcher_c_blue"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCCyan"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_cyan"
+            android:roundIcon="@mipmap/ic_launcher_c_cyan"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCTeal"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_teal"
+            android:roundIcon="@mipmap/ic_launcher_c_teal"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCGreen"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_green"
+            android:roundIcon="@mipmap/ic_launcher_c_green"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCGold"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_gold"
+            android:roundIcon="@mipmap/ic_launcher_c_gold"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCOrange"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_orange"
+            android:roundIcon="@mipmap/ic_launcher_c_orange"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCRed"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_red"
+            android:roundIcon="@mipmap/ic_launcher_c_red"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCPink"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_pink"
+            android:roundIcon="@mipmap/ic_launcher_c_pink"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCAurora"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_aurora"
+            android:roundIcon="@mipmap/ic_launcher_c_aurora"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCOcean"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_ocean"
+            android:roundIcon="@mipmap/ic_launcher_c_ocean"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCSunset"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_sunset"
+            android:roundIcon="@mipmap/ic_launcher_c_sunset"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCForest"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_forest"
+            android:roundIcon="@mipmap/ic_launcher_c_forest"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCFlame"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_flame"
+            android:roundIcon="@mipmap/ic_launcher_c_flame"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCGalaxy"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_galaxy"
+            android:roundIcon="@mipmap/ic_launcher_c_galaxy"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCCandy"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_candy"
+            android:roundIcon="@mipmap/ic_launcher_c_candy"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCLagoon"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_lagoon"
+            android:roundIcon="@mipmap/ic_launcher_c_lagoon"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCRoyal"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_royal"
+            android:roundIcon="@mipmap/ic_launcher_c_royal"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherCLime"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_c_lime"
+            android:roundIcon="@mipmap/ic_launcher_c_lime"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Widgets: the fingerprint check before amounts show on the home screen. -->
         <activity
             android:name=".WidgetUnlockActivity"
