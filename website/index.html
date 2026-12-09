@@ -62,7 +62,7 @@
         .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 26px; border-radius: 999px; font: 600 1rem var(--body); text-decoration: none; border: 2px solid transparent; cursor: pointer; transition: background .15s, transform .15s; }
         .btn:active { transform: scale(.97); }
         .btn-main { background: var(--violet); color: #fff; box-shadow: 0 12px 28px -12px rgba(109, 40, 217, .9); }
-        .btn-main:hover { background: var(--violet-deep); }
+        .btn-main:hover { background-color: var(--violet-deep); }
         .btn-main svg { width: 18px; height: 18px; transition: transform .35s var(--ease); }
         .btn-main:hover svg { transform: translateX(3px); }
         .btn-line { border-color: currentColor; }
@@ -113,8 +113,11 @@
         .leave-in svg { width: 64px; height: 64px; }
         .leave-in b { width: 120px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .25); overflow: hidden; position: relative; }
         .leave-in b::after { content: ''; position: absolute; inset: 0; background: #fff; transform-origin: 0 50%; transform: scaleX(0); }
+        .morph { position: fixed; z-index: 99; border-radius: 999px; pointer-events: none; display: grid; place-items: center; box-shadow: 0 14px 30px -12px rgba(109, 40, 217, .8); }
+        .morph.spin::after { content: ''; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid #fff; border-right-color: transparent; animation: spin .7s linear infinite; }
+        .btn-main { background-image: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .28) 50%, transparent 65%); background-size: 260% 100%; background-position: 130% 0; background-repeat: no-repeat; }
+        .btn-main:hover { background-position: -30% 0; transition: background-position .9s cubic-bezier(.22, 1, .36, 1), background-color .15s, transform .25s, box-shadow .25s; transform: translateY(-2px); box-shadow: 0 18px 34px -14px rgba(109, 40, 217, .95); }
         .leaving .leave { visibility: visible; pointer-events: auto; }
-        .leaving .leave i { transform: scale(var(--s, 200)); transition: transform .7s cubic-bezier(.7, 0, .2, 1); }
         .leaving .leave-in { opacity: 1; transition: opacity .3s .35s; }
         .leaving .leave-in svg { animation: sail 1.2s var(--ease) .3s both; }
         .leaving .leave-in b::after { transform: scaleX(1); transition: transform 1.4s cubic-bezier(.3, 0, .2, 1) .35s; }
@@ -835,6 +838,33 @@
             var b = e.target.closest && e.target.closest('.btn'); if (!b) return;
             var r = b.getBoundingClientRect(); b.style.setProperty('--rx', (e.clientX - r.left) + 'px'); b.style.setProperty('--ry', (e.clientY - r.top) + 'px');
         });
+        // Leaving: the tapped button shrinks into a round spinner, then grows to fill the screen in violet, and the sail shows
+        var morphLeave = function (a, url, e) {
+            var r = a.getBoundingClientRect();
+            var isBtn = a.classList.contains('btn') || a.classList.contains('opt') || a.classList.contains('way');
+            var bg = getComputedStyle(a).backgroundColor;
+            if (!a.classList.contains('btn-main')) bg = '#6d28d9';
+            var h = isBtn ? Math.min(r.height, 60) : 44;
+            var w0 = isBtn ? r.width : 44;
+            var x0 = isBtn ? r.left : (e.clientX || innerWidth / 2) - 22, y0 = isBtn ? r.top + (r.height - h) / 2 : (e.clientY || innerHeight / 2) - 22;
+            var cx = x0 + w0 / 2, cy = y0 + h / 2;
+            var m = document.createElement('div');
+            m.className = 'morph';
+            m.style.cssText = 'left:' + x0 + 'px;top:' + y0 + 'px;width:' + w0 + 'px;height:' + h + 'px;background:' + bg;
+            document.body.appendChild(m);
+            if (isBtn) a.style.visibility = 'hidden';
+            var grow = function () {
+                m.classList.remove('spin');
+                var S = 2 * Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) / h + 1;
+                m.animate([{ transform: 'scale(1)' }, { transform: 'scale(' + S + ')' }], { duration: 750, easing: 'cubic-bezier(.7, 0, .2, 1)', fill: 'forwards' });
+                setTimeout(function () { root.classList.add('leaving'); }, 320);
+                setTimeout(function () { location.href = url.href; }, 1400);
+            };
+            if (!isBtn || !m.animate) { if (m.animate) grow(); else location.href = url.href; return; }
+            m.animate([{ left: x0 + 'px', width: w0 + 'px', borderRadius: '999px' }, { left: (cx - h / 2) + 'px', width: h + 'px', borderRadius: '999px' }], { duration: 340, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards' });
+            setTimeout(function () { m.classList.add('spin'); }, 220);
+            setTimeout(grow, 760);
+        };
         document.addEventListener('click', function (e) {
             var a = e.target.closest && e.target.closest('a[href]');
             if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank') return;
@@ -847,17 +877,15 @@
             document.getElementById('leaveText').textContent = /contact\.html/.test(href) ? 'Opening Contact' : /privacy/.test(href) ? 'Opening the privacy policy' : 'Opening Vela';
             try { if (/website\//.test(url.pathname)) sessionStorage.setItem('vela-arrive', '1'); } catch (err) { /* storage blocked */ }
             if (still) { location.href = url.href; return; }
-            var x = e.clientX || innerWidth / 2, y = e.clientY || innerHeight / 2;
-            leave.style.setProperty('--x', x + 'px'); leave.style.setProperty('--y', y + 'px');
-            leave.style.setProperty('--s', Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) / 10 + 2));
-            setTimeout(function () { root.classList.add('leaving'); }, 160);
-            setTimeout(function () { location.href = url.href; }, 1000);
+            morphLeave(a, url, e);
         });
         // Coming back with the Back button: undo the page change and the spinners
         addEventListener('pageshow', function (e) {
             if (!e.persisted) return;
             root.classList.remove('leaving', 'arriving');
             document.querySelectorAll('.is-loading').forEach(function (el) { el.classList.remove('is-loading'); });
+            document.querySelectorAll('.morph').forEach(function (el) { el.remove(); });
+            document.querySelectorAll('a[style*="visibility"]').forEach(function (el) { el.style.visibility = ''; });
         });
 
         /* ---------- Progress line ---------- */

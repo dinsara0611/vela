@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.76.3';
+const APP_VERSION = '4.76.4';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11058,6 +11058,9 @@ const resetToSignedOut = () => {
     state.settingsUser = null;
     state.settingsSig = null;
     state.auth = { user: null, isMock: true, completedOnboarding: false };
+    // Signed out: nothing is left on this device to protect, so the app PIN goes too (it was asked for with nothing behind it).
+    state.config.lock = { enabled: false, hash: null, salt: null, biometric: false };
+    document.documentElement.classList.remove('is-locked');
     saveState();
     scheduleReminders();
     updateUserProfileUI();
@@ -13785,6 +13788,12 @@ const init = () => {
     if (state.auth.completedOnboarding) hideAuth();
     else showAuth(1);
     openAuthFromLink();
+    // A PIN left over from before signing out (older versions kept it) guards nothing: no account, no entries. Drop it.
+    if (state.config.lock.enabled && !state.auth.user && !state.auth.completedOnboarding
+        && !state.transactions.length && !state.savings.length && !state.debts.length && !state.recurring.length) {
+        state.config.lock = { enabled: false, hash: null, salt: null, biometric: false };
+        saveState();
+    }
     if (state.config.lock.enabled) showLock();
     else document.documentElement.classList.remove('is-locked');
 
