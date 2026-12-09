@@ -283,6 +283,8 @@
         .anim .salary { overflow: visible; }
         .salary .seg { position: relative; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: .9rem; background: var(--c); flex: var(--f) 1 0; white-space: nowrap; will-change: transform; }
         .salary .whole { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; color: #fff; border-radius: 22px; background: linear-gradient(120deg, #5b21b6, #6d28d9 55%, #ff2a5f); font: 800 1.4rem var(--display); letter-spacing: -.02em; z-index: 2; }
+        /* The pieces under the bar get its round outer corners, so no square color corner shows past it */
+        .salary .seg:first-of-type { border-radius: 22px 0 0 22px; } .salary .seg:last-of-type { border-radius: 0 22px 22px 0; }
         .salary .whole small { font: 600 .85rem var(--body); opacity: .85; }
         html:not(.anim) .salary .whole { position: static; flex: 1; }
         html:not(.anim) .salary .seg { display: none; }
