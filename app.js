@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.76.6';
+const APP_VERSION = '4.76.7';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -13633,8 +13633,8 @@ const initNative = () => {
     if (splash) setTimeout(() => splash.hide({ fadeOutDuration: 250 }).catch(() => {}), 150);
 };
 
-/* ---- Splash: violet circle, the sail sails in, the bar loads; then the circle shrinks away (~1.2 s, tap to skip) ---- */
-const SPLASH_MS = 1250; // the bar is full by ~1.2 s
+/* ---- Splash: the mark draws on, then the screen slides up after ~0.9 s ---- */
+const SPLASH_MS = 760; // the logo is drawn by ~0.66 s
 let splashEnded = false;
 let splashResolve;
 const splashDone = new Promise((r) => { splashResolve = r; });
@@ -13647,7 +13647,7 @@ const endSplash = () => {
     try { sessionStorage.setItem('vela-splash', '1'); } catch (e) { /* storage blocked */ }
     if (!el) { splashResolve(); return; }
     el.classList.add('out');
-    setTimeout(() => { el.remove(); document.body.style.overflow = ''; splashResolve(); }, 580);
+    setTimeout(() => { el.remove(); document.body.style.overflow = ''; splashResolve(); }, 500);
 };
 const runSplash = () => {
     const el = $('splash');

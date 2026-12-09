@@ -3919,77 +3919,86 @@ body:has(#modal-quick-add.active) .fab .ic { transform: rotate(135deg); }
 .sync-detail[data-error="true"] { color: var(--warning); font-weight: 600; }
 #profile-badge[data-error="true"] .status-dot { background: var(--warning); }
 
-/* ---------- Splash: a violet circle fills the black screen, Vela's sail sails in over a wave while the bar loads,
-   then the circle shrinks into the middle and shows the app (the same page change as the Vela website).
-   Black first, so it follows Android's black launch screen without a flash. Transform and opacity only. ---------- */
+/* ---------- Splash: the sail draws on in three quick strokes, then the screen slides up ---------- */
 .splash {
     position: fixed;
     inset: 0;
     z-index: 2000;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     padding: 32px;
-    background: #000;
-    color: #fff;
+    background: #000000;
+    color: #faf9ff;
     overflow: hidden;
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
+    transform: translateY(0);
+    opacity: 1;
+    transition: transform 0.5s cubic-bezier(0.77, 0, 0.175, 1), opacity 0.5s cubic-bezier(0.77, 0, 0.175, 1);
+    will-change: transform;
 }
-.splash-disc {
-    position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
-    background: radial-gradient(circle at 50% 42%, #7c3aed, #5b21b6 55%, #3b0f80);
-    transform: scale(0); will-change: transform;
+.splash.out { transform: translateY(-100%); opacity: 0; pointer-events: none; }
+.splash-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; text-align: center; pointer-events: none; }
+.splash-mark { width: 128px; height: 128px; display: flex; align-items: center; justify-content: center; }
+.splash-mark svg { width: 100%; height: 100%; filter: drop-shadow(0 4px 25px rgba(var(--primary-hi-rgb), 0.45)); }
+.splash-mark path { stroke-dasharray: 700; stroke-dashoffset: 700px; opacity: 0; }
+.play .sp-a { animation: spStroke 0.48s cubic-bezier(0.65, 0, 0.35, 1) 30ms forwards; }
+.play .sp-b { animation: spStroke 0.48s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards; }
+.play .sp-c { animation: spStroke 0.48s cubic-bezier(0.65, 0, 0.35, 1) 0.18s forwards; }
+@keyframes spStroke {
+    0% { stroke-dashoffset: 700px; opacity: 0; }
+    15% { opacity: 1; }
+    100% { stroke-dashoffset: 0; opacity: 1; }
 }
-.splash-center { position: relative; display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; pointer-events: none; opacity: 0; }
-.splash-mark { position: relative; width: 112px; height: 124px; display: flex; flex-direction: column; align-items: center; }
-.splash-mark > svg:not(.splash-wave) { width: 104px; height: 104px; position: relative; filter: drop-shadow(0 10px 24px rgba(20, 0, 60, 0.45)); }
-.splash-glow { position: absolute; left: 50%; top: 46%; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.28), transparent); opacity: 0; }
-.splash-wave { width: 112px; height: 12px; margin-top: -6px; }
-.splash-wave path { stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; }
-.splash-title { margin: 0; font-family: var(--font-display); font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; color: #fff; }
-.splash-sub { margin-top: 8px; display: block; font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, 0.78); }
-.splash-text { display: flex; flex-direction: column; align-items: center; }
-.splash-bar { width: 132px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); overflow: hidden; position: relative; }
-.splash-bar::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #fff, #ffc2d3); transform-origin: 0 50%; transform: scaleX(0); }
-
-/* Playing (the page adds .play at once; the Android app adds it when its launch screen is gone) */
-.play .splash-disc { transform: scale(var(--disc, 60)); animation: spDisc 0.6s cubic-bezier(0.7, 0, 0.2, 1) forwards; }
-.play { animation: spGround 0s linear 0.6s forwards; }
-.play .splash-center { opacity: 1; }
-.play .splash-mark > svg:not(.splash-wave) { animation: spSail 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both; }
-.play .splash-glow { animation: spGlow 1.6s ease-out 0.35s both; }
-.play .splash-wave path { animation: spWave 0.7s cubic-bezier(0.65, 0, 0.35, 1) 0.3s forwards; }
-.play .splash-title { animation: spUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both; }
-.play .splash-sub { animation: spUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.5s both; }
-.play .splash-bar { animation: spUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both; }
-.play .splash-bar::after { animation: spLoad 0.75s cubic-bezier(0.3, 0, 0.2, 1) 0.45s forwards; }
-@keyframes spDisc { from { transform: scale(0); } to { transform: scale(var(--disc, 60)); } }
-@keyframes spGround { to { background: transparent; } }
-@keyframes spSail { from { opacity: 0; transform: translateY(26px) rotate(-14deg) scale(0.86); } 60% { transform: translateY(-3px) rotate(3deg) scale(1.02); } to { opacity: 1; transform: none; } }
-@keyframes spGlow { 0% { opacity: 0; transform: scale(0.6); } 40% { opacity: 1; } 100% { opacity: 0.55; transform: scale(1.1); } }
-@keyframes spWave { from { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
-@keyframes spUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-@keyframes spLoad { to { transform: scaleX(1); } }
-
-/* Leaving: the words fade, the violet circle shrinks into the middle and the app is there */
-.splash.out { pointer-events: none; background: transparent; animation: none; }
-.splash.out .splash-disc { animation: spShut 0.55s cubic-bezier(0.7, 0, 0.2, 1) forwards; }
-@keyframes spShut { from { transform: scale(var(--disc, 60)); } to { transform: scale(0); } }
-.splash.out .splash-center { opacity: 0; transform: scale(0.92); transition: opacity 0.22s ease, transform 0.3s ease; }
+.splash-text { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.splash-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 500;
+    line-height: 1.1;
+    text-transform: uppercase;
+    letter-spacing: 0.35em;
+    padding-left: 0.35em;
+    color: #ffffff;
+    opacity: 0;
+}
+.play .splash-title { animation: spUp 0.32s ease-out 0.15s both; }
+.splash-sub {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.35em;
+    padding-left: 0.35em;
+    color: var(--primary);
+    opacity: 0;
+}
+.play .splash-sub { animation: spUp 0.32s ease-out 0.24s both; }
+@keyframes spUp {
+    0% { opacity: 0; filter: blur(4px); transform: translateY(12px); }
+    100% { opacity: 1; filter: blur(0); transform: translateY(0); }
+}
+.splash-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--primary) 35%, #ff2a5f 65%, transparent);
+    box-shadow: 0 0 20px rgba(var(--primary-hi-rgb), 0.8);
+    pointer-events: none;
+}
 @media (min-width: 640px) {
-    .splash-title { font-size: 40px; }
-    .splash-sub { font-size: 15px; }
+    .splash-mark { width: 144px; height: 144px; }
+    .splash-title { font-size: 32px; }
+    .splash-sub { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .splash .splash-disc { transform: scale(var(--disc, 60)); }
-    .play { background: transparent; }
-    .splash .splash-center { opacity: 1; }
-    .splash .splash-wave path { stroke-dashoffset: 0; opacity: 1; }
-    .splash .splash-glow { opacity: 0.55; }
-    .splash .splash-bar::after { transform: scaleX(1); }
-    .splash *, .splash { animation: none !important; transition: none !important; }
-    .splash.out { opacity: 0; }
+    .splash-mark path { stroke-dashoffset: 0; opacity: 1; animation: none; }
+    .splash-title, .splash-sub { animation: none !important; opacity: 1; }
 }
 
 /* Upcoming entries (dated after today): shown, not counted yet */
@@ -5836,6 +5845,7 @@ html.is-december:not(.no-snow) .hero-amount.is-masked::after { animation-delay: 
    so it stays smooth on Android WebView; it stops when the screen is hidden and is off with reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
     /* Splash (shown under a second): the light line sweeps along the bottom. */
+    .splash-line { background-size: 220% 100%; animation: velaSweep 1.6s linear infinite; }
 
     /* Sign-in hero: two soft glows drift behind the card. */
     .auth-hero::before, .auth-hero::after {
