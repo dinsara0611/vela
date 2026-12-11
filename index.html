@@ -57,7 +57,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.77.0">
+    <link rel="stylesheet" href="style.css?v=4.78.0">
 </head>
 <body data-view="dashboard">
 
@@ -200,15 +200,15 @@
                 <span class="brand-mark" aria-hidden="true"><svg><use href="#logo-sail"/></svg></span>
                 <span class="gradient-text">Vela</span>
             </div>
-            <button class="btn btn-primary btn-block" type="button" data-action="quick-add"><svg class="ic"><use href="#i-plus"/></svg> New entry</button>
+            <button class="btn btn-primary btn-block" type="button" data-action="quick-add" data-tip="New entry" aria-label="New entry"><svg class="ic"><use href="#i-plus"/></svg> New entry</button>
             <nav class="sidebar-nav">
-                <button class="side-link active" type="button" data-tab="dashboard"><svg class="ic"><use href="#i-home"/></svg>Home</button>
-                <button class="side-link" type="button" data-tab="activity"><svg class="ic"><use href="#i-activity"/></svg>Activity</button>
-                <button class="side-link" type="button" data-tab="plan"><svg class="ic"><use href="#i-plan"/></svg>Plan</button>
-                <button class="side-link" type="button" data-tab="analytics"><svg class="ic"><use href="#i-pie"/></svg>Insights</button>
-                <button class="side-link" type="button" data-tab="settings"><svg class="ic"><use href="#i-settings"/></svg>Settings</button>
+                <button class="side-link active" type="button" data-tab="dashboard" data-tip="Home"><svg class="ic"><use href="#i-home"/></svg>Home</button>
+                <button class="side-link" type="button" data-tab="activity" data-tip="Activity"><svg class="ic"><use href="#i-activity"/></svg>Activity</button>
+                <button class="side-link" type="button" data-tab="plan" data-tip="Plan"><svg class="ic"><use href="#i-plan"/></svg>Plan</button>
+                <button class="side-link" type="button" data-tab="analytics" data-tip="Insights"><svg class="ic"><use href="#i-pie"/></svg>Insights</button>
+                <button class="side-link" type="button" data-tab="settings" data-tip="Settings"><svg class="ic"><use href="#i-settings"/></svg>Settings</button>
             </nav>
-            <button class="sidebar-profile" type="button" data-tab="settings">
+            <button class="sidebar-profile" type="button" data-tab="settings" data-tip="Your account">
                 <span class="avatar avatar-sm" data-avatar></span>
                 <span class="sidebar-profile-text"><span data-user-name>Guest</span><span data-user-kind>On this device</span></span>
             </button>
@@ -2200,7 +2200,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.77.0"></script>
+    <script src="app.js?v=4.78.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

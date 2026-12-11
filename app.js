@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.77.0';
+const APP_VERSION = '4.78.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -373,7 +373,7 @@ const fitAmounts = (els) => {
     const items = [];
     // 1. write: every amount back to its full text and normal size
     els.forEach((el) => {
-        if (!el || !el.isConnected || el.dataset.v === undefined || el.classList.contains('hero-amount')) return;
+        if (!el || !el.isConnected || el.dataset.v === undefined || el.classList.contains('hero-amount') || el.classList.contains('dk-amt')) return;
         const t = fitTries(el);
         el.style.fontSize = '';
         if (el.textContent !== t.full) el.textContent = t.full;
@@ -1616,6 +1616,7 @@ const switchTab = (tab, { fromHistory = false } = {}) => {
             history.replaceState({ vela: 'tab', tab, fromHome: !!st.fromHome }, '');
         }
     }
+    if (tab === 'dashboard' && currentTab !== 'dashboard') deskPlay = true;
     currentTab = tab;
     document.body.dataset.view = tab;
     document.querySelectorAll('.tab[data-tab], .side-link[data-tab]').forEach((el) => {
@@ -6123,6 +6124,225 @@ const renderDashboard = () => {
         : starterHtml();
 
     renderTrendChart();
+    renderDesk();
+};
+
+/* =========================================================================
+   15b. Home on a computer (1100 px and wider): a dashboard made for a big screen.
+   Phones keep the Home above. Same numbers, same buttons (the click handler already knows every data-* here).
+   ========================================================================= */
+const DESK_MQ = window.matchMedia('(min-width: 1100px)');
+const deskOn = () => DESK_MQ.matches;
+let deskPlay = true; // the entrance animation plays when you come to Home, not on every refresh
+let deskPlayTimer = 0;
+// Crossing 1100 px (a window made wider or narrower): draw Home for the new size.
+DESK_MQ.addEventListener('change', () => { deskPlay = true; if (currentTab === 'dashboard') renderActive(); });
+// A window made narrower or wider: the big amounts size themselves again.
+let deskFitTimer = 0;
+window.addEventListener('resize', () => { clearTimeout(deskFitTimer); deskFitTimer = setTimeout(() => { ['dk-spent', 'dk-bal'].forEach((id) => { const el = $(id); if (el && !el.classList.contains('is-masked')) shrinkToFit(el); }); }, 160); });
+let deskRange = (() => { try { return localStorage.getItem('VELA_DESK_RANGE') === 'months' ? 'months' : 'days'; } catch (e) { return 'days'; } })();
+const deskArrow = () => `<svg class="ic dk-arrow" aria-hidden="true"><use href="#i-arrow-up"/></svg>`;
+const deskSegs = (pct, n = 10) => {
+    const on = pct > 0 ? Math.max(1, Math.min(n, Math.round((pct / 100) * n))) : 0; // any spending shows at least one
+    return Array.from({ length: n }, (_, i) => `<i class="${i < on ? 'on' : ''}" style="--i:${i}"></i>`).join('');
+};
+const deskNiceMax = (v) => {
+    if (!(v > 0)) return 1;
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    const n = v / p;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+};
+// Income and spending for the last 8 days or the last 8 months (money that really moved).
+const deskSeries = () => {
+    const now = new Date();
+    const moved = viewTx().filter((t) => !isUpcoming(t) && (t.type === 'income' || t.type === 'expense'));
+    const sums = (list) => ({ inc: sumDisplay(list.filter((t) => t.type === 'income')), out: sumDisplay(list.filter((t) => t.type === 'expense')) });
+    const out = [];
+    for (let i = 7; i >= 0; i--) {
+        if (deskRange === 'months') {
+            const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            out.push({ label: d.toLocaleDateString('en-US', { month: 'short' }), long: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), now: i === 0, ...sums(moved.filter((t) => inMonth(t, d.getFullYear(), d.getMonth()))) });
+        } else {
+            const iso = toISODate(addDays(now, -i));
+            const d = parseDate(iso);
+            out.push({ label: i === 0 ? 'Today' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), long: d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), now: i === 0, ...sums(moved.filter((t) => t.date === iso)) });
+        }
+    }
+    return out;
+};
+const deskChartHtml = (cur) => {
+    const data = deskSeries();
+    const top = deskNiceMax(Math.max(...data.map((d) => Math.max(d.inc, d.out))));
+    const grid = [1, 0.75, 0.5, 0.25, 0].map((f) => `<span style="--y:${f}"><b>${f ? escapeHtml(formatCompact(top * f, cur)) : '0'}</b></span>`).join('');
+    const cols = data.map((d, i) => {
+        const empty = d.inc <= 0 && d.out <= 0;
+        const hi = (d.inc / top) * 100;
+        const ho = (d.out / top) * 100;
+        const bar = (cls, h, z) => `<span class="dk-bar ${cls}" style="--h:${Math.max(h, 12).toFixed(1)}%;z-index:${z}"><i></i></span>`;
+        // The shorter one is drawn in front, so both always show.
+        const bars = empty ? '<span class="dk-empty"></span>'
+            : `${hi > 0 ? bar('dk-in', hi, hi <= ho ? 2 : 1) : ''}${ho > 0 ? bar('dk-out', ho, ho < hi ? 2 : 1) : ''}`;
+        const said = `${d.long}: income ${formatCurrency(d.inc, cur)}, spent ${formatCurrency(d.out, cur)}`;
+        return `<div class="dk-col${d.now ? ' is-now' : ''}${empty ? ' is-empty' : ''}" style="--i:${i}" role="listitem" tabindex="0" aria-label="${escapeHtml(said)}">
+            <div class="dk-track">${bars}
+                <span class="dk-tip" aria-hidden="true"><strong>${escapeHtml(d.long)}</strong><span><i class="dk-key dk-key-in"></i>In ${escapeHtml(formatCurrency(d.inc, cur))}</span><span><i class="dk-key dk-key-out"></i>Spent ${escapeHtml(formatCurrency(d.out, cur))}</span></span>
+            </div>
+            <span class="dk-x">${escapeHtml(d.label)}</span>
+        </div>`;
+    }).join('');
+    const nothing = data.every((d) => d.inc <= 0 && d.out <= 0);
+    return `<div class="dk-plot"><div class="dk-grid-lines" aria-hidden="true">${grid}</div><div class="dk-cols" role="list" aria-label="Income and spending, ${deskRange === 'months' ? 'last 8 months' : 'last 8 days'}">${cols}</div>${nothing ? `<p class="dk-chart-empty">Nothing in or out in the ${deskRange === 'months' ? 'last 8 months' : 'last 8 days'} yet. Add an entry and it shows here.</p>` : ''}</div>`;
+};
+const deskSkeleton = () => `
+    <header class="dk-head dk-in-a" style="--i:0">
+        <h2 class="dk-title"><span class="dk-line">Your <span class="dk-chip" aria-hidden="true">${icon('i-wallet')}</span> money,</span><span class="dk-line">this <span class="dk-chip is-accent" aria-hidden="true">${icon('i-calendar')}</span> <em id="dk-month"></em></span></h2>
+        <div class="dk-head-actions">
+            <button type="button" class="dk-round" data-tab="settings" aria-label="Settings">${icon('i-settings')}</button>
+            <button type="button" class="dk-new" data-action="quick-add">${icon('i-plus')}New entry</button>
+        </div>
+    </header>
+    <div class="dk-pills dk-in-a" style="--i:1" id="dk-pills" role="group" aria-label="Show one account or all of them"></div>
+    <div class="dk-layout">
+        <section class="dk-card dk-spent dk-in-a" style="--i:2" aria-labelledby="dk-spent-h">
+            <div class="dk-card-head"><span class="dk-ico">${icon('i-arrow-up')}</span><h3 id="dk-spent-h">Spent this month</h3><button type="button" class="dk-more" data-goto-activity="expense" aria-label="See this month's spending">${deskArrow()}</button></div>
+            <div class="dk-big"><span class="amount dk-amt" id="dk-spent" data-cents></span><small id="dk-spent-of"></small><span class="dk-tag" id="dk-spent-tag"></span></div>
+            <div class="dk-segs" id="dk-spent-segs" aria-hidden="true"></div>
+            <p class="dk-foot" id="dk-spent-foot"></p>
+        </section>
+        <section class="dk-card dk-hl dk-balance dk-in-a" style="--i:3" aria-labelledby="dk-bal-h">
+            <div class="dk-card-head"><span class="dk-ico">${icon('i-wallet')}</span><h3 id="dk-bal-h">Balance</h3><button type="button" class="dk-more" id="dk-eye" data-hide-balance="" aria-pressed="false" aria-label="Hide balance"></button></div>
+            <div class="dk-big"><span class="amount dk-amt" id="dk-bal" data-cents></span><span class="dk-tag" id="dk-bal-tag"></span></div>
+            <div class="dk-segs" id="dk-bal-segs" aria-hidden="true"></div>
+            <p class="dk-foot" id="dk-bal-foot"></p>
+        </section>
+        <button type="button" class="dk-card dk-ai dk-in-a" style="--i:4" data-action="open-bot">
+            <svg class="dk-ai-sail" aria-hidden="true"><use href="#logo-sail"/></svg>
+            <span class="dk-ai-glow" aria-hidden="true"></span>
+            <span class="dk-ai-text">Ask Vela AI about your month ${icon('i-arrow-up', 'ic dk-arrow')}</span>
+            <span class="dk-ai-sub">"Where did my money go?" "Can I afford it?" Answers from your own entries.</span>
+            <span class="dk-ai-btn">Ask Vela AI <svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></span>
+        </button>
+        <section class="dk-card dk-stats dk-in-a" style="--i:5" aria-labelledby="dk-stats-h">
+            <div class="dk-card-head dk-stats-head">
+                <span class="dk-ico">${icon('i-chart')}</span><h3 id="dk-stats-h">Money in and out</h3>
+                <span class="dk-legend"><span><i class="dk-key dk-key-in"></i>Income</span><span><i class="dk-key dk-key-out"></i>Spent</span></span>
+                <div class="dk-seg" role="group" aria-label="Chart range"><button type="button" data-desk-range="days">8 days</button><button type="button" data-desk-range="months">8 months</button></div>
+            </div>
+            <div class="dk-chart" id="dk-chart"></div>
+        </section>
+        <section class="dk-card dk-recent dk-in-a" style="--i:6" aria-labelledby="dk-recent-h">
+            <div class="dk-card-head"><span class="dk-ico">${icon('i-list')}</span><h3 id="dk-recent-h">Recent entries</h3><button type="button" class="dk-link" data-recent-view-all>View all ${deskArrow()}</button></div>
+            <ul class="tx-list dk-tx" id="dk-recent"></ul>
+        </section>
+        <aside class="dk-side" aria-label="Shortcuts">
+            <div class="dk-tiles">
+                <button type="button" class="dk-tile dk-in-a" style="--i:2" data-action="add-income"><span class="dk-ico">${icon('i-arrow-down')}</span>Add income</button>
+                <button type="button" class="dk-tile dk-in-a" style="--i:3" data-action="add-expense"><span class="dk-ico">${icon('i-arrow-up')}</span>Add expense</button>
+            </div>
+            <div class="dk-links" id="dk-links"></div>
+        </aside>
+    </div>`;
+const deskLinkHtml = (i, attrs, ic, title, sub, extra = '') => `<button type="button" class="dk-linkcard dk-in-a" style="--i:${i}" ${attrs}>
+        <span class="dk-linkcard-top"><span class="dk-ico">${icon(ic)}</span>${deskArrow()}</span>
+        <strong>${escapeHtml(title)}</strong><span class="dk-linkcard-sub">${sub}</span>${extra}
+    </button>`;
+const renderDesk = () => {
+    const home = $('tab-dashboard');
+    if (!home) return;
+    let desk = $('desk');
+    if (!deskOn()) { if (desk) desk.hidden = true; return; }
+    if (!desk) {
+        desk = document.createElement('div');
+        desk.id = 'desk';
+        desk.className = 'desk';
+        desk.innerHTML = deskSkeleton();
+        home.prepend(desk);
+    }
+    desk.hidden = false;
+    const cur = dcur();
+    const s = monthStats();
+    const now = new Date();
+    // Coming to Home: the cards rise in, the bars grow and the numbers count up from zero.
+    if (deskPlay) {
+        deskPlay = false;
+        desk.classList.remove('is-play');
+        void desk.offsetWidth;
+        desk.classList.add('is-play');
+        ['dk-spent', 'dk-bal'].forEach((id) => { delete $(id).dataset.v; });
+        clearTimeout(deskPlayTimer);
+        deskPlayTimer = setTimeout(() => desk.classList.remove('is-play'), 2600);
+    }
+    $('dk-month').textContent = now.toLocaleDateString('en-US', { month: 'long' });
+
+    // Accounts as pills: tap one to see only it.
+    const v = viewId();
+    $('dk-pills').innerHTML = (state.accounts.length > 1 ? [`<button type="button" class="dk-pill" data-view-account="all" aria-pressed="${v === 'all'}">All accounts</button>`] : [])
+        .concat(state.accounts.map((a) => `<button type="button" class="dk-pill" data-view-account="${escapeHtml(a.id)}" data-hold-account="${escapeHtml(a.id)}" aria-pressed="${v === a.id}">${escapeHtml(a.name)}</button>`))
+        .concat(`<button type="button" class="dk-pill dk-pill-add" data-action="add-account">${icon('i-plus', 'ic ic-sm')}Add account</button>`)
+        .join('');
+
+    // Spent this month, against the budget.
+    countUp($('dk-spent'), s.spent, cur);
+    const withBudget = budgetOn() && s.budget > 0;
+    $('dk-spent-of').textContent = withBudget ? ` / ${formatCompact(s.budget, cur)}` : '';
+    const pct = Math.round(s.budgetPct);
+    $('dk-spent-tag').textContent = withBudget ? `${pct}%` : 'No budget';
+    $('dk-spent-tag').dataset.state = withBudget ? (budgetState(s.budgetPct) || 'ok') : 'off';
+    $('dk-spent-segs').innerHTML = deskSegs(withBudget ? s.budgetPct : 0);
+    $('dk-spent-segs').hidden = !withBudget;
+    const left = s.budget - s.spent;
+    $('dk-spent-foot').innerHTML = withBudget
+        ? (left >= 0 ? `<strong>${escapeHtml(formatCompact(left, cur))}</strong> left to spend in ${escapeHtml(now.toLocaleDateString('en-US', { month: 'long' }))}` : `<strong>${escapeHtml(formatCompact(-left, cur))}</strong> over the budget`)
+        : `<button type="button" class="dk-inline" data-goto-plan="budgets">Set a monthly budget</button>`;
+
+    // Balance, with its own eye (the same one as on the phone).
+    const hid = viewBalanceHidden();
+    const acc = viewAccountObj();
+    $('dk-bal-h').textContent = acc ? `${acc.name} balance` : state.accounts.length > 1 ? 'All accounts' : 'Balance';
+    const eye = $('dk-eye');
+    eye.setAttribute('aria-pressed', String(hid));
+    eye.setAttribute('aria-label', hid ? 'Show balance' : 'Hide balance');
+    eye.innerHTML = icon(hid ? 'i-eye-off' : 'i-eye');
+    if (hid) showHidden($('dk-bal'), cur); else countUp($('dk-bal'), viewBalance(), cur);
+    $('dk-bal').classList.toggle('is-negative', !hid && viewBalance() < -0.004);
+    const leftPct = s.income > 0 ? Math.max(0, Math.min(100, (s.net / s.income) * 100)) : 0;
+    $('dk-bal-tag').textContent = s.income > 0 ? (s.net < 0 ? 'Spent more than came in' : `${Math.round(leftPct)}% of income left`) : s.spent > 0 ? 'No income yet this month' : 'Nothing in or out yet';
+    $('dk-bal-segs').innerHTML = deskSegs(leftPct);
+    $('dk-bal-segs').hidden = !(s.income > 0);
+    $('dk-bal-foot').innerHTML = `In <strong>${escapeHtml(formatCompact(s.income, cur))}</strong> · out <strong>${escapeHtml(formatCompact(s.spent, cur))}</strong> this month`;
+
+    // The chart.
+    desk.querySelectorAll('[data-desk-range]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.deskRange === deskRange)));
+    $('dk-chart').innerHTML = deskChartHtml(cur);
+
+    // Recent entries.
+    const recent = sortByNewest(viewTx().filter((t) => !t.pending)).slice(0, 5);
+    $('dk-recent').innerHTML = recent.length ? recent.map((t) => txRow(t)).join('') : starterHtml();
+
+    // Shortcuts on the right.
+    const pays = paymentItems({ view: true });
+    const nextBill = pays[0] || null;
+    const soon = viewBills().filter((b) => b.nextDate).sort((a, b) => (a.nextDate > b.nextDate ? 1 : -1))[0];
+    const billSub = nextBill
+        ? `${escapeHtml(nextBill.name)} · ${escapeHtml(formatDisplay(nextBill.amount, nextBill.currency))} · ${escapeHtml(dueLabel(nextBill.due).text.toLowerCase())}`
+        : soon ? `Next: ${escapeHtml(soon.name)} · ${escapeHtml(dueLabel(soon.nextDate).text.toLowerCase())}` : 'Rent, phone, Netflix: get a reminder the day before';
+    const goals = viewGoals();
+    const gSaved = goals.reduce((a, g) => a + toDisplay(g.saved, g.currency), 0);
+    const gTarget = goals.reduce((a, g) => a + toDisplay(g.target, g.currency), 0);
+    const goalSub = goals.length ? `<strong>${escapeHtml(formatCompact(gSaved, cur))}</strong> saved of ${escapeHtml(formatCompact(gTarget, cur))}` : 'Save for a laptop, a trip or a rainy day';
+    const goalBar = goals.length && gTarget > 0 ? `<span class="dk-mini" aria-hidden="true"><i style="--w:${Math.min(100, (gSaved / gTarget) * 100).toFixed(1)}%"></i></span>` : '';
+    const { owedToYou, youOwe } = debtTotals();
+    const debtSub = owedToYou || youOwe
+        ? [owedToYou ? `<strong>${escapeHtml(formatCompact(owedToYou, cur))}</strong> owed to you` : '', youOwe ? `you owe <strong>${escapeHtml(formatCompact(youOwe, cur))}</strong>` : ''].filter(Boolean).join(' · ')
+        : 'Money you lent or borrowed';
+    const topCat = Object.entries(s.byCat).sort((a, b) => b[1] - a[1])[0];
+    const insSub = topCat ? `Most on <strong>${escapeHtml(catById(topCat[0]).name)}</strong>: ${escapeHtml(formatCompact(topCat[1], cur))} this month` : 'Where your money goes, month after month';
+    $('dk-links').innerHTML = [
+        deskLinkHtml(4, 'data-goto-plan="bills"', 'i-calendar', nextBill ? `${pays.length} payment${pays.length === 1 ? '' : 's'} coming` : 'Bills', billSub),
+        deskLinkHtml(5, 'data-goto-plan="goals"', 'i-target', 'Goals', goalSub, goalBar),
+        deskLinkHtml(6, 'data-goto-plan="debts"', 'i-users', 'Debts', debtSub),
+        deskLinkHtml(7, 'data-tab="analytics"', 'i-pie', 'Insights', insSub)
+    ].join('');
 };
 
 /* =========================================================================
@@ -12379,6 +12599,7 @@ const initEvents = () => {
         if (d.recentViewAll !== undefined) { openAllEntries(); return; }
         if (d.goto) { switchTab(d.goto); return; }
         if (d.gotoPlan) { goToPlan(d.gotoPlan); return; }
+        if (d.deskRange) { deskRange = d.deskRange === 'months' ? 'months' : 'days'; try { localStorage.setItem('VELA_DESK_RANGE', deskRange); } catch (err) { /* storage blocked */ } renderDesk(); return; }
         if (d.gotoActivity) {
             // From Insights: open the same period and accounts it shows, not only this month.
             if (currentTab === 'analytics') {
