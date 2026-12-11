@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.78.0';
+const APP_VERSION = '4.79.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1220,25 +1220,34 @@ const loadState = () => {
    ========================================================================= */
 const TOAST_ICONS = { success: 'i-check', error: 'i-x', warning: 'i-alert', info: 'i-info' };
 
+// One message at a time: a new one replaces the one showing (no stack of pop-ups), the same message tapped
+// again within a few seconds is not shown twice, and nothing piles up while Vela is in the background.
+let toastNow = null;
+let toastLast = { text: '', at: 0 };
 const showToast = (message, type = 'success') => {
     const container = $('toast-container');
-    if (!container) return;
+    if (!container || !message) return;
+    const now = Date.now();
+    if (toastLast.text === message && now - toastLast.at < 4000 && toastNow && toastNow.isConnected) return;
+    toastLast = { text: message, at: now };
+    if (document.hidden && type !== 'error') return;
     const toast = document.createElement('div');
     toast.className = `toast toast-${TOAST_ICONS[type] ? type : 'info'}`;
     toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
     toast.innerHTML = `<span class="toast-icon">${icon(TOAST_ICONS[type] || 'i-info')}</span><span class="toast-text"></span>`;
     toast.querySelector('.toast-text').textContent = message;
-    // Same message again (a button tapped twice): replace the old one instead of stacking them.
-    [...container.children].forEach((t) => { if (t.querySelector('.toast-text')?.textContent === message) t.remove(); });
-    container.appendChild(toast);
-    while (container.children.length > 3) container.firstElementChild.remove();
-    requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('visible')));
-    const dismiss = () => {
-        toast.classList.remove('visible');
-        setTimeout(() => toast.remove(), 300);
+    const dismiss = (el) => {
+        if (!el || !el.isConnected) return;
+        el.classList.remove('visible');
+        setTimeout(() => el.remove(), 300);
     };
-    toast.addEventListener('click', dismiss);
-    setTimeout(dismiss, type === 'error' || type === 'warning' ? 5000 : 3200);
+    [...container.children].forEach((t) => { if (t !== toastNow) t.remove(); });
+    if (toastNow) { const old = toastNow; old.classList.add('leaving'); dismiss(old); }
+    container.appendChild(toast);
+    toastNow = toast;
+    requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('visible')));
+    toast.addEventListener('click', () => dismiss(toast));
+    setTimeout(() => { dismiss(toast); if (toastNow === toast) toastNow = null; }, type === 'error' || type === 'warning' ? 5000 : 3200);
 };
 
 const showConfirm = ({ title, message, confirmLabel = 'Delete', cancelLabel = 'Cancel', danger = true, onConfirm }) => {
@@ -1378,6 +1387,15 @@ const showSheetElement = (id) => {
     }
 };
 
+// A sheet that can't be closed by tapping outside, Esc, Back or a swipe: the sign-in code check. The account stays
+// closed until the code is right, or the person taps Sign out.
+const sheetLocked = (id) => id === 'modal-mfa' && !!mfaGate && mfaGate.mode === 'login';
+const nudgeSheet = (id) => {
+    const sh = $(id) && $(id).querySelector('.sheet');
+    if (!sh) return;
+    sh.classList.remove('nudge'); void sh.offsetWidth; sh.classList.add('nudge');
+    haptic('HEAVY');
+};
 const hideSheet = (id) => {
     const overlay = $(id);
     if (!overlay) return;
@@ -1406,8 +1424,9 @@ const swapSheet = (fromId, toId) => {
     showSheetElement(toId);
 };
 
-const closeSheet = (id) => {
+const closeSheet = (id, force = false) => {
     if (!isSheetOpen(id)) return;
+    if (!force && sheetLocked(id)) { nudgeSheet(id); return; }
     const st = history.state;
     if (st && st.vela === 'sheet' && st.id === id) history.back();
     else hideSheet(id);
@@ -1445,7 +1464,7 @@ const initSheetDrag = () => {
             dragging = false;
             sheet.classList.remove('dragging');
             const velocity = dy / Math.max(1, performance.now() - startT);
-            if (dy > 110 || (dy > 30 && velocity > 0.6)) closeSheet(overlay.id);
+            if ((dy > 110 || (dy > 30 && velocity > 0.6)) && !sheetLocked(overlay.id)) closeSheet(overlay.id);
             else sheet.style.transform = '';
         };
         sheet.querySelectorAll('.sheet-grabber, .sheet-head').forEach((h) => {
@@ -1629,7 +1648,10 @@ const switchTab = (tab, { fromHistory = false } = {}) => {
     $('page-title').textContent = TAB_TITLES[tab];
     document.title = tab === 'dashboard' ? 'Vela · Money' : `${TAB_TITLES[tab]} · Vela`;
     window.scrollTo(0, 0);
+    const prevTab = playPage.last;
     renderActive();
+    if (prevTab !== tab) playPage(tab);
+    playPage.last = tab;
 };
 
 // The account bar at the top of Home, Activity and Insights: which account you're in, its balance, and Switch.
@@ -1816,6 +1838,7 @@ const handleWidgetUrl = (url) => {
 };
 const renderActiveNow = () => {
     renderViewBar();
+    renderPageHead();
     if (currentTab === 'dashboard') renderDashboard();
     else if (currentTab === 'activity') renderActivity();
     else if (currentTab === 'plan') renderPlan();
@@ -2508,6 +2531,7 @@ const premiumLogo = (slug) => `<img class="premium-pay-logo" src="logos/${slug}.
 const premiumCell = (v) => (v === true ? `<span class="premium-yes" aria-label="Yes">${icon('i-check', 'ic ic-sm')}</span>` : v === false ? '<span class="premium-no" aria-label="No">–</span>' : escapeHtml(v));
 const renderPremium = () => {
     const d = premiumDemo();
+    if (d && premiumStep >= 0) { $('premium-body').innerHTML = premiumStepsHtml(); return; }
     const plan = PREMIUM_PLANS.find((p) => p.id === (d ? d.plan : premiumPick.plan)) || PREMIUM_PLANS[0];
     const method = PREMIUM_METHODS.find((m) => m.id === (d ? d.method : premiumPick.method)) || PREMIUM_METHODS[0];
     const lkr = (v) => formatCurrency(v, 'LKR').replace(/\.00$/, '');
@@ -2528,6 +2552,7 @@ const renderPremium = () => {
                 <p class="premium-paid">Paid with <strong>${escapeHtml(method.name.toLowerCase())}</strong> <span class="premium-logos">${method.logos.map(premiumLogo).join('')}</span></p>
                 <p class="faint">Demo: <strong>no money was taken</strong> and nothing will be charged. It ends by itself in ${left} day${left === 1 ? '' : 's'}.</p>
             </div>
+            <button type="button" class="btn btn-primary btn-block" data-premium-guide>${icon('i-check', 'ic ic-sm')}Show me what I got, step by step</button>
             <h3 class="section-label">Included</h3>${features}
             <button type="button" class="btn btn-secondary btn-block" data-premium-end>End the demo</button>`;
         return;
@@ -2549,7 +2574,48 @@ const renderPremium = () => {
         <div class="premium-cta"><button type="button" class="btn btn-primary btn-block premium-start" data-premium-start>Try Premium free for 7 days</button>
         <p class="premium-cta-note">Then ${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)} with ${escapeHtml(method.name.toLowerCase())} · demo, nothing charged</p></div>`;
 };
-const openPremium = () => { renderPremium(); openSheet('modal-premium'); };
+// After Premium is turned on: a short guide, one step at a time, each with a button that opens that feature.
+const PREMIUM_STEPS = [
+    ['i-check', '#22c55e', 'Premium is on', 'Everything in Vela is open for you now. Here is what you got, one step at a time. You can skip any time.', null, null],
+    ['i-bank', '#22c55e', 'Bank tracking', 'Turn on bank SMS or bank app alerts. Vela finds each payment and asks before adding it, or adds it by itself if you allow it.', 'Open bank tracking', 'bank'],
+    ['i-bot', '#b17aff', 'Ask Vela AI', 'Type what you spent, like “kottu 1200 and bus 100”, or ask “where did my money go?”. It answers from your own entries.', 'Open Vela AI', 'bot'],
+    ['i-download', '#f59e0b', 'Monthly report', 'Make a clean PDF report of any month or year, with charts, to keep or share.', 'Make a report', 'pdf'],
+    ['i-image', '#f472b6', 'Make Vela yours', 'Pick your own color, font, text size, Home cards and app icon. Every screen follows your color.', 'Open Look', 'look'],
+    ['i-chart', '#a78bfa', 'Widgets on your home screen', 'Hold an empty spot on your phone’s home screen, tap Widgets, and add Vela: balance, budget, bills, goals, recent and quick add.', null, null]
+];
+let premiumStep = -1; // -1: the plan page; 0..n: the guide
+// Bank tracking and home screen widgets are in the Android app only, so the web guide leaves them out.
+const premiumSteps = () => PREMIUM_STEPS.filter((st) => isNative() || (st[5] !== 'bank' && !/^Widgets/.test(st[2])));
+const premiumStepsHtml = () => {
+    const i = Math.max(0, Math.min(premiumStep, premiumSteps().length - 1));
+    const [ic, tint, title, text, btn] = premiumSteps()[i];
+    const last = i === premiumSteps().length - 1;
+    return `<div class="pstep" style="--tint:${tint}" data-step="${i}">
+        <div class="pstep-top"><span class="pstep-count">Step ${i + 1} of ${premiumSteps().length}</span><button type="button" class="pstep-skip" data-premium-step="done">Skip</button></div>
+        <div class="pstep-bar" aria-hidden="true">${premiumSteps().map((_, k) => `<i class="${k < i ? 'is-done' : k === i ? 'is-now' : ''}"></i>`).join('')}</div>
+        <div class="pstep-card" aria-live="polite">
+            <span class="pstep-icon">${icon(ic, 'ic')}</span>
+            <h3 class="pstep-title">${escapeHtml(title)}</h3>
+            <p class="pstep-text">${escapeHtml(text)}</p>
+            ${btn ? `<button type="button" class="btn btn-secondary pstep-try" data-premium-try="${i}">${escapeHtml(btn)}</button>` : ''}
+        </div>
+        <div class="pstep-nav">
+            <button type="button" class="btn btn-secondary" data-premium-step="back" ${i === 0 ? 'disabled' : ''}>Back</button>
+            <button type="button" class="btn btn-primary" data-premium-step="${last ? 'done' : 'next'}">${last ? 'Done' : 'Next'}</button>
+        </div>
+    </div>`;
+};
+const premiumTry = (i) => {
+    const what = (premiumSteps()[i] || [])[5];
+    closeSheet('modal-premium');
+    setTimeout(() => {
+        if (what === 'bank') openBankSetup();
+        else if (what === 'bot') openBot();
+        else if (what === 'pdf') openPdfSheet();
+        else if (what === 'look') openLook();
+    }, 280);
+};
+const openPremium = () => { premiumStep = -1; renderPremium(); openSheet('modal-premium'); };
 
 /* Customize Vela (a Premium feature, open to everyone until Google Play payments are live).
    Accent colour, font and text size are kept on this phone (localStorage 'vela-look') so they apply before
@@ -2827,10 +2893,25 @@ const premiumClick = (e) => {
     if (method) { premiumPick.method = method.dataset.premiumMethod; renderPremium(); return; }
     if (e.target.closest('[data-premium-start]')) {
         state.config.premiumDemo = { plan: premiumPick.plan, method: premiumPick.method, since: Date.now() };
+        premiumStep = 0;
         saveState(); renderPremium(); updatePremiumDesc();
+        $('premium-body').scrollTop = 0;
+        haptic('MEDIUM');
         showToast('Premium demo is on for 7 days. No money was taken.', 'success');
         return;
     }
+    const step = e.target.closest('[data-premium-step]');
+    if (step) {
+        const v = step.dataset.premiumStep;
+        if (v === 'done') { premiumStep = -1; closeSheet('modal-premium'); return; }
+        premiumStep = Math.max(0, Math.min(premiumSteps().length - 1, premiumStep + (v === 'next' ? 1 : -1)));
+        haptic();
+        renderPremium();
+        return;
+    }
+    const tryIt = e.target.closest('[data-premium-try]');
+    if (tryIt) { premiumTry(Number(tryIt.dataset.premiumTry)); return; }
+    if (e.target.closest('[data-premium-guide]')) { premiumStep = 0; renderPremium(); return; }
     if (e.target.closest('[data-premium-end]')) {
         delete state.config.premiumDemo;
         saveState(); renderPremium(); updatePremiumDesc();
@@ -2838,6 +2919,9 @@ const premiumClick = (e) => {
     }
 };
 const updatePremiumDesc = () => {
+    // With Premium on, Vela's name becomes "Vela Premium" (top bar, side bar), the way other apps show it.
+    const on = !!premiumDemo();
+    if (document.body.classList.contains('is-premium') !== on) document.body.classList.toggle('is-premium', on);
     const el = $('premium-desc');
     if (!el) return;
     const d = premiumDemo();
@@ -6018,7 +6102,54 @@ const countUp = (el, to, cur) => {
 /* =========================================================================
    15. Rendering — Home
    ========================================================================= */
+// Phones: a big greeting at the top of Home ("Hi, Dinsara. Welcome back!"), on the colour panel.
+// Sign-in fields: an icon inside each box, and an eye to show or hide the password while typing.
+const enhanceAuthFields = () => {
+    document.querySelectorAll('#auth-overlay-container input.input:not([data-fx])').forEach((inp) => {
+        inp.dataset.fx = '1';
+        const kind = inp.type === 'password' ? 'i-lock' : inp.type === 'email' ? 'i-at' : 'i-user';
+        const wrap = document.createElement('div');
+        wrap.className = 'fx-wrap';
+        inp.parentNode.insertBefore(wrap, inp);
+        wrap.appendChild(inp);
+        wrap.insertAdjacentHTML('afterbegin', `<span class="fx-ico" aria-hidden="true">${icon(document.getElementById(kind) ? kind : 'i-info', 'ic')}</span>`);
+        if (inp.type === 'password') {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'fx-eye';
+            b.setAttribute('aria-label', 'Show password');
+            b.setAttribute('aria-pressed', 'false');
+            b.innerHTML = icon('i-eye', 'ic');
+            b.addEventListener('click', () => {
+                const show = inp.type === 'password';
+                inp.type = show ? 'text' : 'password';
+                b.setAttribute('aria-pressed', String(show));
+                b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                b.innerHTML = icon(show ? 'i-eye-off' : 'i-eye', 'ic');
+                inp.focus({ preventScroll: true });
+                const end = inp.value.length; try { inp.setSelectionRange(end, end); } catch (e) { /* ignore */ }
+            });
+            wrap.appendChild(b);
+        }
+    });
+};
+document.addEventListener('DOMContentLoaded', enhanceAuthFields);
+if (document.readyState !== 'loading') setTimeout(enhanceAuthFields, 0);
+const renderHello = () => {
+    const view = $('tab-dashboard');
+    if (!view) return;
+    let el = $('v5-hello');
+    if (!el) { el = document.createElement('div'); el.id = 'v5-hello'; el.className = 'v5-hello'; }
+    const h = new Date().getHours();
+    const first = state.auth.user && state.auth.user.full_name ? state.auth.user.full_name.trim().split(/\s+/)[0] : '';
+    const hi = first ? `Hi, ${first}.` : 'Hi there.';
+    const big = h < 5 ? 'Up late?' : h < 12 ? 'Good morning!' : h < 17 ? 'Good afternoon!' : 'Good evening!';
+    const key = hi + big;
+    if (el.dataset.key !== key) { el.dataset.key = key; el.innerHTML = `<span class="v5-hi">${escapeHtml(hi)}</span><strong class="v5-big">${escapeHtml(big)}</strong>`; }
+    if (view.firstElementChild !== el) view.prepend(el);
+};
 const renderDashboard = () => {
+    renderHello();
     renderBankNudge();
     const cur = dcur();
     const now = new Date();
@@ -6131,7 +6262,7 @@ const renderDashboard = () => {
    15b. Home on a computer (1100 px and wider): a dashboard made for a big screen.
    Phones keep the Home above. Same numbers, same buttons (the click handler already knows every data-* here).
    ========================================================================= */
-const DESK_MQ = window.matchMedia('(min-width: 1100px)');
+const DESK_MQ = window.matchMedia('(min-width: 960px)');
 const deskOn = () => DESK_MQ.matches;
 let deskPlay = true; // the entrance animation plays when you come to Home, not on every refresh
 let deskPlayTimer = 0;
@@ -6343,6 +6474,59 @@ const renderDesk = () => {
         deskLinkHtml(6, 'data-goto-plan="debts"', 'i-users', 'Debts', debtSub),
         deskLinkHtml(7, 'data-tab="analytics"', 'i-pie', 'Insights', insSub)
     ].join('');
+};
+
+/* ---- Every other page on a computer: the same big title, pills and motion as the dashboard Home ---- */
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const pgChip = (ic, accent) => `<span class="dk-chip${accent ? ' is-accent' : ''}" aria-hidden="true">${icon(ic, 'ic')}</span>`;
+const PAGE_HEADS = {
+    activity: () => ({
+        lines: [['Every', pgChip('i-activity'), 'entry,'], ['in', pgChip('i-calendar', true), `<em>${MONTHS_LONG[activityMonth.m]}</em>`]],
+        label: `Every entry in ${MONTHS_LONG[activityMonth.m]}`,
+        actions: `<button type="button" class="dk-round" data-action="open-bot" aria-label="Ask Vela AI">${icon('i-bot', 'ic')}</button><button type="button" class="dk-new" data-action="quick-add">${icon('i-plus', 'ic')}New entry</button>`
+    }),
+    plan: () => ({
+        lines: [['Plan', pgChip('i-target'), 'your'], ['money', pgChip('i-plan', true), 'ahead']],
+        label: 'Plan your money ahead',
+        actions: `<button type="button" class="dk-round" data-action="add-goal" aria-label="New goal">${icon('i-target', 'ic')}</button><button type="button" class="dk-new" data-action="add-bill">${icon('i-plus', 'ic')}Add a bill</button>`
+    }),
+    analytics: () => ({
+        lines: [['Where', pgChip('i-wallet'), 'your'], ['money', pgChip('i-pie', true), 'goes']],
+        label: 'Where your money goes',
+        actions: `<button type="button" class="dk-round" id="pg-pdf" aria-label="Monthly PDF report">${icon('i-download', 'ic')}</button><button type="button" class="dk-new" data-action="open-bot">${icon('i-bot', 'ic')}Ask Vela AI</button>`
+    }),
+    settings: () => ({
+        lines: [['Your', pgChip('i-settings'), 'Vela,'], ['your', pgChip('i-image', true), 'way']],
+        label: 'Your Vela, your way',
+        actions: `<button type="button" class="dk-round" data-action="open-premium" aria-label="Vela Premium">${icon('i-check', 'ic')}</button><button type="button" class="dk-new" data-action="open-look">${icon('i-image', 'ic')}Change the look</button>`
+    })
+};
+const renderPageHead = () => {
+    const make = PAGE_HEADS[currentTab];
+    const view = $(`tab-${currentTab}`);
+    if (!make || !view) return;
+    let head = view.querySelector(':scope > .pg-head');
+    const h = make();
+    const key = h.label;
+    if (!head) { head = document.createElement('header'); head.className = 'pg-head dk-head'; }
+    if (head.dataset.key !== key) {
+        head.dataset.key = key;
+        head.innerHTML = `<h2 class="dk-title" aria-label="${escapeHtml(h.label)}">${h.lines.map((l) => `<span class="dk-line" aria-hidden="true">${l.join(' ')}</span>`).join('')}</h2><div class="dk-head-actions">${h.actions}</div>`;
+    }
+    if (view.firstElementChild !== head) view.prepend(head);
+};
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#pg-pdf')) openPdfSheet(); });
+// Coming to a page on a computer: its pieces rise in one after another (once per visit, not on every refresh).
+let pgPlayTimer = 0;
+const playPage = (tab) => {
+    if (!DESK_MQ.matches || tab === 'dashboard') return;
+    const view = $(`tab-${tab}`);
+    if (!view) return;
+    document.querySelectorAll('.view.pg-play').forEach((v) => v.classList.remove('pg-play'));
+    void view.offsetWidth;
+    view.classList.add('pg-play');
+    clearTimeout(pgPlayTimer);
+    pgPlayTimer = setTimeout(() => view.classList.remove('pg-play'), 1600);
 };
 
 /* =========================================================================
@@ -8180,7 +8364,18 @@ const signInCard = () => `<div class="ai-offer">
         <div class="ai-offer-actions"><button type="button" class="btn btn-primary btn-sm" data-action="bot-signin">${icon('i-cloud', 'ic ic-sm')} Sign in</button></div>
     </div>`;
 
+// Faster first answer: the AI server sleeps when nobody uses it and takes a second or two to wake. Opening the
+// chat (or pointing at the Ask Vela AI card) wakes it with an empty "hello" that asks nothing and counts nothing.
+let aiWokeAt = 0;
+const wakeAi = () => {
+    if (!canSync() || !navigator.onLine || Date.now() - aiWokeAt < 4 * 60000) return;
+    aiWokeAt = Date.now();
+    try { fetch(`${SUPABASE_URL}/functions/v1/vela-ai`, { method: 'OPTIONS', cache: 'no-store' }).catch(() => {}); } catch (e) { /* ignore */ }
+};
+document.addEventListener('pointerover', (e) => { if (e.target && e.target.closest && e.target.closest('[data-action="open-bot"]')) wakeAi(); }, { passive: true });
+document.addEventListener('touchstart', (e) => { if (e.target && e.target.closest && e.target.closest('[data-action="open-bot"]')) wakeAi(); }, { passive: true });
 const openBot = () => {
+    wakeAi();
     const uid = state.auth.user ? state.auth.user.id : null;
     if (uid !== aiUserId) { aiUserId = uid; aiHistory = []; botStarted = false; $('bot-log').innerHTML = ''; }
     setBotMode();
@@ -12890,7 +13085,12 @@ const initEvents = () => {
 
     window.addEventListener('popstate', (e) => {
         if (isConfirmOpen()) closeConfirm();
-        if (openSheets.length) { hideSheet(openSheets[openSheets.length - 1]); return; }
+        if (openSheets.length) {
+            const top = openSheets[openSheets.length - 1];
+            if (sheetLocked(top)) { history.pushState({ vela: 'sheet', id: top, tab: currentTab }, ''); nudgeSheet(top); return; }
+            hideSheet(top);
+            return;
+        }
         const st = e.state;
         if (st && st.tab && st.tab !== currentTab) switchTab(st.tab, { fromHistory: true });
     });
@@ -13444,8 +13644,9 @@ const needsMfaCode = async () => {
 const askMfaCode = async () => {
     const factor = await mfaFactor();
     if (!factor) return true;
+    document.documentElement.classList.add('mfa-wait');
     return new Promise((resolve) => {
-        mfaGate = { mode: 'login', factorId: factor.id, resolve };
+        mfaGate = { mode: 'login', factorId: factor.id, resolve: (ok) => { document.documentElement.classList.remove('mfa-wait'); resolve(ok); } };
         showMfaSheet();
     });
 };
@@ -13478,7 +13679,7 @@ const submitMfa = async () => {
             if (err) { fieldError($('mfa-code'), approveCodeError(err)); return; }
         }
         mfaGate = null;
-        closeSheet('modal-mfa');
+        closeSheet('modal-mfa', true);
         if (g.mode === 'enrol') { showToast('Two-step verification is on', 'success'); renderSettings(); }
         if (g.mode === 'approve') endApproveWait(true, null, 'code');
         if (g.resolve) g.resolve(true);
@@ -13487,7 +13688,7 @@ const submitMfa = async () => {
 const cancelMfa = async () => {
     const g = mfaGate;
     mfaGate = null;
-    closeSheet('modal-mfa');
+    closeSheet('modal-mfa', true);
     if (!g || g.mode === 'approve') return; // back to waiting for the other phone
     if (g.mode === 'enrol') { try { await supabaseClient.auth.mfa.unenroll({ factorId: g.factorId }); } catch (e) { /* not finished: nothing to keep */ } return; }
     if (g.resolve) g.resolve(false);

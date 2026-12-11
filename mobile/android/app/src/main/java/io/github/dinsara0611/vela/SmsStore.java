@@ -206,7 +206,42 @@ final class SmsStore {
                 : BankSms.parse(o.optString("address"), o.optString("body"));
             if (BankSms.likelySame(info, item.optString("source", "sms"), item.optLong("date"), other, src, o.optLong("date"), SAME_WINDOW_MS)) return true;
         }
+        // Also one that was already added or ignored a moment ago (the SMS came first and Vela recorded it at once,
+        // then the bank app's notification arrived): the same money, so no second alert.
+        String src = item.optString("source", "sms");
+        long when = item.optLong("date");
+        for (String r : prefs(ctx).getStringSet(RECENT, new HashSet<>())) {
+            String[] f = r.split("\\|");
+            if (f.length < 6 || src.equals(f[5])) continue;
+            try {
+                if (f[0].equals(info.bank) && f[1].equals(info.direction) && f[2].equals(info.currency)
+                    && Math.abs(Long.parseLong(f[3]) - Math.round(info.value() * 100)) == 0
+                    && Math.abs(Long.parseLong(f[4]) - when) <= SAME_WINDOW_MS) return true;
+            } catch (NumberFormatException e) { /* skip */ }
+        }
         return false;
+    }
+
+    private static final String RECENT = "recentDone";
+
+    /** Remembers added/ignored detections for a short while (bank, direction, currency, cents, time, source; no text). */
+    private static void rememberRecent(Context ctx, java.util.List<JSONObject> items) {
+        long now = System.currentTimeMillis();
+        Set<String> keep = new HashSet<>();
+        for (String r : prefs(ctx).getStringSet(RECENT, new HashSet<>())) {
+            String[] f = r.split("\\|");
+            try { if (f.length >= 6 && now - Long.parseLong(f[4]) <= 2 * SAME_WINDOW_MS) keep.add(r); } catch (NumberFormatException e) { /* drop */ }
+        }
+        Set<String> fresh = new HashSet<>();
+        for (JSONObject o : items) {
+            BankSms.Info i = infoOf(o);
+            if (i == null) continue;
+            fresh.add(i.bank + "|" + i.direction + "|" + i.currency + "|" + Math.round(i.value() * 100) + "|" + o.optLong("date") + "|" + o.optString("source", "sms"));
+        }
+        if (fresh.isEmpty()) return;
+        if (keep.size() + fresh.size() > 60) keep.clear();
+        keep.addAll(fresh);
+        prefs(ctx).edit().putStringSet(RECENT, keep).apply();
     }
 
     // ---- encrypted storage ----
@@ -336,12 +371,14 @@ final class SmsStore {
         JSONArray list = all(ctx);
         JSONArray out = new JSONArray();
         Set<String> doneText = new HashSet<>();
+        java.util.List<JSONObject> gone = new java.util.ArrayList<>();
         for (int i = 0; i < list.length(); i++) {
             JSONObject o = list.optJSONObject(i);
             if (o == null) continue;
-            if (ids.contains(o.optString("id"))) doneText.add(textKey(o)); else out.put(o);
+            if (ids.contains(o.optString("id"))) { doneText.add(textKey(o)); gone.add(o); } else out.put(o);
         }
         save(ctx, out);
+        rememberRecent(ctx, gone);
         Set<String> done = handled(ctx);
         done.addAll(ids);
         done.addAll(doneText);
@@ -362,7 +399,7 @@ final class SmsStore {
             JSONObject o = list.optJSONObject(i);
             if (o != null) nm.cancel(notificationId(o.optString("id")));
         }
-        prefs(ctx).edit().remove(KEY).remove("pending").remove(HANDLED).remove("lastDetected").remove("hiddenAt").apply();
+        prefs(ctx).edit().remove(KEY).remove("pending").remove(HANDLED).remove(RECENT).remove("lastDetected").remove("hiddenAt").apply();
     }
 
     static int notificationId(String id) {

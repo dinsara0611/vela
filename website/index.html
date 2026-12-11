@@ -1153,10 +1153,15 @@
 
             // 2. Scroll through a month: day 1 to day 31; balance, ring and categories follow
             intro('#month', [['.month-txt > *', { y: 50, opacity: 0, stagger: .06, duration: .4 }], ['.dash', { y: 90, opacity: 0, duration: .5 }]]);
-            gsap.timeline({ scrollTrigger: trig('#month', 230) })
-                .to({}, { duration: .1 })
-                .fromTo(mo, { p: 0 }, { p: 1, duration: 1.6, ease: 'none', onUpdate: function () { paintMonth(mo.p); } })
-                .to({}, { duration: .2 });
+            // The month plays by itself when the section comes into view (day 1 to 31 in about 7 seconds), and again
+            // each time you come back to it. On big screens the section holds still for a while so it can be watched.
+            if (wide) ScrollTrigger.create({ trigger: '#month', start: 'top top', end: '+=140%', pin: true, invalidateOnRefresh: true });
+            var monthPlay = gsap.fromTo(mo, { p: 0 }, { p: 1, duration: 7, ease: 'power1.inOut', paused: true, onUpdate: function () { paintMonth(mo.p); } });
+            ScrollTrigger.create({
+                trigger: '#month', start: wide ? 'top 40%' : 'top 70%', end: 'bottom 10%',
+                onEnter: function () { monthPlay.restart(); }, onEnterBack: function () { monthPlay.restart(); },
+                onLeave: function () { monthPlay.pause(); }, onLeaveBack: function () { monthPlay.pause(); mo.p = 0; paintMonth(0); }
+            });
 
             // 3. The salary bar splits into its four funds; each one flies over its jar, becomes a drop and falls in,
             //    and the jar fills (with a moving water surface) while its amount counts up

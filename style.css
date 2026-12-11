@@ -2725,6 +2725,16 @@ button.plan-row:active,
     opacity: 1;
 }
 
+/* The message being replaced slides away on top, without pushing the new one down */
+.toast.leaving {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    transform: translateY(-10px) scale(0.97);
+    pointer-events: none;
+}
+
 .toast-icon {
     flex: none;
     width: 30px;
@@ -6147,8 +6157,8 @@ html[data-font="clear"] { --font-display: 'Atkinson Hyperlegible', system-ui, sa
 
 /* ---- the dashboard Home ---- */
 .desk[hidden] { display: none !important; }
-@media (max-width: 1099.98px) { .desk { display: none !important; } }
-@media (min-width: 1100px) {
+@media (max-width: 959.98px) { .desk { display: none !important; } }
+@media (min-width: 960px) {
     body[data-view="dashboard"] .content { max-width: 1320px; }
     body[data-view="dashboard"] .appbar .page-title { opacity: 0; }
     #tab-dashboard.active { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 18px 14px; }
@@ -6362,4 +6372,315 @@ html[data-font="clear"] { --font-display: 'Atkinson Hyperlegible', system-ui, sa
 @media (prefers-reduced-motion: reduce) {
     .desk.is-play *, .dk-ai-glow, .dk-ai-sail { animation: none !important; }
     .dk-card, .dk-tile, .dk-linkcard, .dk-new, .dk-round, .dk-pill { transition: none !important; }
+}
+
+/* Premium: the step-by-step guide after it is turned on */
+.pstep { display: flex; flex-direction: column; gap: 16px; padding-bottom: 8px; }
+.pstep-top { display: flex; align-items: center; justify-content: space-between; }
+.pstep-count { font-size: var(--fs-sm); color: var(--text-muted); font-weight: 600; }
+.pstep-skip { background: none; border: 0; color: var(--text-muted); font: inherit; font-size: var(--fs-sm); font-weight: 600; padding: 10px 4px; min-height: 44px; cursor: pointer; }
+.pstep-bar { display: flex; gap: 6px; }
+.pstep-bar i { flex: 1; height: 5px; border-radius: 99px; background: var(--border-strong); overflow: hidden; position: relative; }
+.pstep-bar i.is-done { background: var(--primary-solid); }
+.pstep-bar i.is-now::after { content: ''; position: absolute; inset: 0; background: var(--primary-solid); border-radius: inherit; transform-origin: left; animation: pstepFill 0.5s var(--ease-spring, ease) both; }
+.pstep-card { text-align: center; padding: 28px 20px 24px; border-radius: 24px; background: color-mix(in srgb, var(--tint) 10%, var(--bg-elevated)); border: 1px solid color-mix(in srgb, var(--tint) 28%, transparent); display: flex; flex-direction: column; align-items: center; gap: 10px; animation: pstepIn 0.42s var(--ease-spring, ease) both; }
+.pstep-icon { width: 72px; height: 72px; border-radius: 24px; display: grid; place-items: center; background: color-mix(in srgb, var(--tint) 22%, transparent); color: var(--tint); margin-bottom: 6px; animation: pstepPop 0.5s 0.08s var(--ease-spring, ease) both; }
+.pstep-icon .ic { width: 34px; height: 34px; }
+.pstep-title { margin: 0; font-size: 1.3rem; font-weight: 700; }
+.pstep-text { margin: 0; color: var(--text-muted); line-height: 1.5; max-width: 34ch; }
+.pstep-try { margin-top: 8px; }
+.pstep-nav { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+@keyframes pstepIn { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+@keyframes pstepPop { from { opacity: 0; transform: scale(0.6) rotate(-8deg); } }
+@keyframes pstepFill { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .pstep-card, .pstep-icon, .pstep-bar i.is-now::after { animation: none; } }
+
+/* Vela Premium: the name shows with "Premium" next to it, like other apps' premium versions */
+.vp-word, .vp-name { display: none; }
+body.is-premium .vp-name { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: -0.01em; line-height: 1; margin-bottom: 3px; color: var(--text); animation: vpIn 0.5s var(--ease-spring, ease) both; }
+body.is-premium .vp-word { display: inline-block; padding: 3px 7px 3px; border-radius: 99px; background: var(--primary-grad); color: var(--on-primary, #fff); font-size: 10.5px; font-weight: 700; letter-spacing: 0.01em; line-height: 1; box-shadow: 0 2px 10px -2px var(--primary-glow, transparent); }
+body.is-premium .sidebar-brand .vp-word { display: none; }
+body.is-premium .brand-mark { box-shadow: 0 0 0 2px var(--primary-solid), 0 0 18px -2px var(--primary-glow, transparent); border-radius: 12px; }
+@keyframes vpIn { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { body.is-premium .vp-name { animation: none; } }
+
+/* =========================================================================
+   Vela on a computer: every page in the dashboard style (1100 px and wider)
+   Big two-line title with icon chips, round cards, ink pills, Vela's own colour; pieces rise in on arrival.
+   ========================================================================= */
+.pg-head { display: none; }
+@media (min-width: 960px) {
+    .content { max-width: 1320px; }
+    .appbar .page-title { opacity: 0; }
+    .view > .pg-head { display: flex; grid-column: 1 / -1; margin: -6px 0 6px; }
+    .pg-head .dk-title em { color: var(--primary); }
+
+    /* page layouts: the title on top, the rest below it */
+    #tab-activity.active { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); column-gap: 18px; row-gap: 14px; }
+    #tab-activity > .pg-head { grid-row: 1; grid-column: 1 / -1; }
+    #tab-activity > .day-groups { grid-row: 2 / span 9; }
+    #tab-settings.active { gap: 14px; }
+    #tab-settings > .pg-head { grid-column: 1 / -1; }
+    #tab-plan.active, #tab-analytics.active { display: flex; flex-direction: column; gap: 14px; }
+    #tab-plan > *, #tab-analytics > * { margin-top: 0; margin-bottom: 0; }
+
+    /* cards: the dashboard's round cards */
+    .view:not(#tab-dashboard) .card:not(.hero-card),
+    .view:not(#tab-dashboard) .bubbles-card,
+    .view:not(#tab-dashboard) .summary-strip,
+    #tab-activity .day-group > .card,
+    #tab-activity .tx-list,
+    #tab-settings .settings-group > .card,
+    #tab-settings .list-card,
+    .plan-panel > .card:not(.hero-card),
+    .plan-panel .card:not(.hero-card) {
+        border-radius: 28px;
+        background: var(--dk-card);
+        border: 1px solid var(--dk-line);
+        box-shadow: none;
+        transition: transform 0.35s var(--dk-ease), box-shadow 0.35s var(--dk-ease), border-color 0.3s;
+    }
+    .view:not(#tab-dashboard) .card:not(.profile-card):hover,
+    #tab-activity .tx-list:hover { box-shadow: 0 22px 40px -30px rgba(0, 0, 0, 0.55); border-color: color-mix(in srgb, var(--primary-solid) 22%, var(--dk-line)); }
+    .view:not(#tab-dashboard) .bubbles-card { background: var(--dk-card); padding: 18px; }
+    .view:not(#tab-dashboard) .hero-card { border-radius: 28px; overflow: hidden; box-shadow: 0 24px 44px -26px var(--primary-glow); transition: transform 0.35s var(--dk-ease), box-shadow 0.35s var(--dk-ease); }
+    .view:not(#tab-dashboard) .hero-card:hover { transform: translateY(-2px); }
+    #tab-settings .profile-card::before { content: ''; position: absolute; inset: -60% -20% auto auto; width: 50%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.22), transparent 65%); pointer-events: none; }
+    #tab-activity .summary-strip { overflow: hidden; position: relative; background: var(--primary-grad) !important; border: 0 !important; box-shadow: 0 24px 44px -26px var(--primary-glow); --text: #fff; --text-2: rgba(255, 255, 255, 0.85); --text-3: rgba(255, 255, 255, 0.72); --income: #b6ffd9; --expense: #ffd1dc; color: #fff; }
+    #tab-activity .summary-strip::before { content: ''; position: absolute; inset: -50% -20% auto auto; width: 60%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.22), transparent 65%); pointer-events: none; }
+    #tab-activity .summary-item > span:first-child { color: rgba(255, 255, 255, 0.88); }
+    #tab-activity .summary-item { padding: 16px 20px; background: transparent; }
+    #tab-activity .summary-item + .summary-item { border-top: 1px solid rgba(255, 255, 255, 0.16); }
+    #tab-activity .summary-item:last-child { background: rgba(255, 255, 255, 0.1); }
+    .metric-grid { gap: 14px; }
+    .metric-grid > * { border-radius: 28px; background: var(--dk-card); border: 1px solid var(--dk-line); box-shadow: none; }
+    .settings-group .section-label, .settings-group > h2, .settings-group > h3 { padding-left: 6px; }
+
+    /* the account bar: a pill row like the dashboard's */
+    .view:not(#tab-dashboard) > .view-bar { border-radius: 999px; background: var(--dk-raise); border: 1px solid var(--dk-line); padding: 6px 6px 6px 8px; box-shadow: none; margin: 0; transition: transform 0.3s var(--dk-ease); }
+    .view:not(#tab-dashboard) > .view-bar:hover { transform: translateY(-1px); }
+    .view:not(#tab-dashboard) > .view-bar .view-bar-switch { border-radius: 999px; background: var(--dk-ink); color: var(--dk-on-ink); border: 0; padding: 0 16px; height: 38px; }
+    #tab-analytics > .view-bar, #tab-plan > .view-bar { align-self: flex-start; min-width: 360px; }
+
+    /* tabs and filters: ink pills */
+    .view:not(#tab-dashboard) .segmented { padding: 5px; gap: 4px; border-radius: 999px; background: var(--dk-card); border: 1px solid var(--dk-line); }
+    .view:not(#tab-dashboard) .segmented button { min-height: 42px; border-radius: 999px; font-family: var(--font-body); font-weight: 600; transition: background 0.3s var(--dk-ease), color 0.3s, transform 0.3s var(--dk-ease); }
+    .view:not(#tab-dashboard) .segmented button:hover:not([aria-pressed="true"]) { color: var(--text); background: var(--dk-raise); }
+    .view:not(#tab-dashboard) .segmented button[aria-pressed="true"] { background: var(--dk-ink); color: var(--dk-on-ink); box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.5); }
+    .view:not(#tab-dashboard) .chip { height: 42px; min-height: 0; padding: 0 16px; border-radius: 999px; background: var(--dk-raise); border: 1px solid var(--dk-line); color: var(--text); font-weight: 500; transition: transform 0.25s var(--dk-ease), background 0.25s, color 0.25s; }
+    .view:not(#tab-dashboard) .chip:hover { transform: translateY(-1px); }
+    .view:not(#tab-dashboard) .chip[aria-pressed="true"], .view:not(#tab-dashboard) .chip.active { background: var(--dk-ink); color: var(--dk-on-ink); border-color: transparent; }
+    .view:not(#tab-dashboard) .search-field { border-radius: 999px; background: var(--dk-raise); border: 1px solid var(--dk-line); }
+    #tab-activity .month-nav .icon-btn { border-radius: 50%; background: var(--dk-raise); border: 1px solid var(--dk-line); }
+    .view:not(#tab-dashboard) .btn-primary { border-radius: 999px; }
+
+    /* rows: a soft lift and the arrow moves, like the dashboard */
+    .view:not(#tab-dashboard) .tx, .view:not(#tab-dashboard) .row-btn { transition: background 0.2s, transform 0.25s var(--dk-ease); }
+    .view:not(#tab-dashboard) .tx:hover, .view:not(#tab-dashboard) .row-btn:hover { transform: translateX(3px); }
+    .view:not(#tab-dashboard) .row-btn:hover .chev { transform: translateX(3px); transition: transform 0.25s var(--dk-ease); }
+
+    /* arriving on a page: the title chips pop, then each piece rises in turn */
+    .view.pg-play > * { animation: dkRise 0.7s var(--dk-ease) both; }
+    .view.pg-play > :nth-child(2) { animation-delay: 0.07s; }
+    .view.pg-play > :nth-child(3) { animation-delay: 0.14s; }
+    .view.pg-play > :nth-child(4) { animation-delay: 0.21s; }
+    .view.pg-play > :nth-child(5) { animation-delay: 0.28s; }
+    .view.pg-play > :nth-child(6) { animation-delay: 0.35s; }
+    .view.pg-play > :nth-child(7) { animation-delay: 0.42s; }
+    .view.pg-play > :nth-child(n+8) { animation-delay: 0.49s; }
+    .view.pg-play .pg-head .dk-chip { animation: dkSeg 0.55s 0.25s var(--dk-pop) both; }
+    .view.pg-play .pg-head .dk-line + .dk-line .dk-chip { animation-delay: 0.38s; }
+    .view.pg-play .day-group { animation: dkRise 0.6s var(--dk-ease) both; }
+    .view.pg-play .day-group:nth-child(2) { animation-delay: 0.12s; }
+    .view.pg-play .day-group:nth-child(3) { animation-delay: 0.2s; }
+    .view.pg-play .day-group:nth-child(n+4) { animation-delay: 0.28s; }
+    .view.pg-play .chip-scroller .chip { animation: dkSeg 0.45s var(--dk-pop) both; }
+    .view.pg-play .chip-scroller .chip:nth-child(2n) { animation-delay: 0.05s; }
+    .view.pg-play .chip-scroller .chip:nth-child(3n) { animation-delay: 0.1s; }
+    .view.pg-play .metric-grid > * { animation: dkRise 0.6s var(--dk-ease) both; }
+    .view.pg-play .metric-grid > :nth-child(2) { animation-delay: 0.08s; }
+    .view.pg-play .metric-grid > :nth-child(3) { animation-delay: 0.16s; }
+    .view.pg-play .settings-group > * { animation: dkRise 0.6s var(--dk-ease) both; }
+}
+@media (min-width: 960px) and (prefers-reduced-motion: reduce) {
+    .view.pg-play > *, .view.pg-play *, .view:not(#tab-dashboard) .tx:hover, .view:not(#tab-dashboard) .row-btn:hover { animation: none !important; transform: none !important; }
+}
+
+/* The PIN screen on a computer: the card and the keys side by side, in the dashboard style */
+@media (min-width: 960px) and (min-height: 560px) {
+    .lock.active, html.is-locked .lock { display: grid; }
+    .lock { inset: 0; grid-template-columns: 440px 300px; grid-template-rows: auto auto; place-content: center; align-items: center; column-gap: 56px; row-gap: 18px; padding: 40px; }
+    .lock-head { grid-column: 1; grid-row: 1 / span 2; width: 100%; min-height: 380px; justify-content: center; border-radius: 36px; padding: 40px 32px; box-shadow: 0 40px 80px -40px var(--primary-glow, rgba(0, 0, 0, 0.6)); }
+    .lock-head .lock-title { font-size: 1.7rem; letter-spacing: -0.02em; }
+    .lock .keypad { grid-column: 2; grid-row: 1; align-self: end; margin: 0; gap: 16px 20px; }
+    .lock .key { border-radius: 50%; background: var(--dk-raise); border: 1px solid var(--dk-line); transition: transform 0.2s var(--dk-ease), background 0.2s, box-shadow 0.25s var(--dk-ease); }
+    .lock .key:hover { transform: translateY(-2px); box-shadow: 0 14px 24px -16px rgba(0, 0, 0, 0.6); }
+    .lock .key:active { transform: scale(0.94); background: var(--dk-ink); color: var(--dk-on-ink); }
+    .lock .key.plain { background: none; border: 0; box-shadow: none; }
+    .lock #btn-forgot-pin { grid-column: 2; grid-row: 2; align-self: start; justify-self: center; margin: 0; }
+}
+
+/* Waiting for the sign-in code: nothing of the account shows behind the code box */
+html.mfa-wait .main, html.mfa-wait .sidebar, html.mfa-wait .tabbar, html.mfa-wait .fab { visibility: hidden !important; }
+html.mfa-wait #modal-mfa { background: radial-gradient(60% 50% at 50% 20%, rgba(var(--primary-rgb), 0.3), transparent 70%), var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.mfa-wait #modal-mfa .sheet-grabber { visibility: hidden; }
+.sheet.nudge { animation: sheetNudge 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+@keyframes sheetNudge { 20%, 60% { translate: -8px 0; } 40%, 80% { translate: 8px 0; } }
+@media (prefers-reduced-motion: reduce) { .sheet.nudge { animation: none; } }
+
+/* =========================================================================
+   Vela 5 on phones: glass. One colour card at the top (a soft mesh in your Look colour), frosted glass cards on a
+   near-black page (white glass in light mode), a floating glass bar where the open page shows its name, and white
+   pills for the chosen option. Same layout and features as before; only the look changes.
+   ========================================================================= */
+.v5-hello { display: none; }
+@media (max-width: 959px) {
+    :root {
+        --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03));
+        --glass-line: rgba(255, 255, 255, 0.09);
+        --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        --glass-shadow: 0 24px 40px -32px rgba(0, 0, 0, 0.9);
+        --pill-on: #ffffff;
+        --pill-on-ink: #111114;
+    }
+    html[data-theme="light"] {
+        --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.78));
+        --glass-line: rgba(20, 18, 30, 0.07);
+        --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        --glass-shadow: 0 18px 34px -26px rgba(30, 20, 60, 0.35);
+        --pill-on: #131218;
+        --pill-on-ink: #ffffff;
+    }
+    html:not([data-theme="light"]) body { background: #060608; }
+
+    /* the colour card at the top: inset, round, with a moving glow in your colour */
+    .main.has-panel::before {
+        left: 8px; right: 8px; top: 6px; border-radius: 34px;
+        height: calc(var(--panel-h, 0px) - 6px);
+        background:
+            radial-gradient(70% 55% at 88% 12%, rgba(var(--primary-hi-rgb), 0.55), transparent 70%),
+            radial-gradient(60% 50% at 8% 95%, rgba(var(--primary-rgb), 0.5), transparent 70%),
+            var(--hero-bg);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 26px 50px -30px var(--primary-glow);
+        background-size: 140% 140%, 140% 140%, auto;
+        animation: v5Mesh 14s ease-in-out infinite alternate;
+    }
+    @keyframes v5Mesh { from { background-position: 0% 0%, 100% 100%, 0 0; } to { background-position: 30% 20%, 70% 80%, 0 0; } }
+
+    .v5-hello { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; margin: 4px 0 16px; color: #fff; animation: v5Hello 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .v5-hi { font-size: 14px; color: rgba(255, 255, 255, 0.72); font-weight: 500; }
+    .v5-big { font-family: var(--font-display); font-size: 2rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+    @keyframes v5Hello { from { opacity: 0; transform: translateY(10px); filter: blur(6px); } }
+
+    /* the account bar and the main card sit on the colour as frosted glass */
+    .on-panel.view-bar { border-radius: 22px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+    .hero-stack { border-radius: 24px !important; background: rgba(0, 0, 0, 0.22) !important; border: 1px solid rgba(255, 255, 255, 0.12) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1) !important; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+
+    /* every other card: glass */
+    .card:not(.hero-card):not(.on-panel),
+    .tx-list,
+    .list-card,
+    .metric,
+    .metric-grid > *,
+    .bubble-tile,
+    .tile {
+        background: var(--glass) !important;
+        border: 1px solid var(--glass-line) !important;
+        box-shadow: var(--glass-hi), var(--glass-shadow) !important;
+        border-radius: 26px;
+    }
+    .recent-card { background: none !important; border: 0 !important; box-shadow: none !important; }
+    .settings-group > .card, .settings-group .list-card { border-radius: 24px; }
+
+    /* home buttons: glass pills */
+    .home-actions .btn, .act-pill, .act-round { background: var(--glass) !important; border: 1px solid var(--glass-line) !important; box-shadow: var(--glass-hi) !important; color: var(--text) !important; }
+
+    /* chosen option: a white pill (black in light mode) */
+    .segmented { background: var(--glass) !important; border: 1px solid var(--glass-line) !important; box-shadow: var(--glass-hi); padding: 4px; }
+    .segmented button { transition: background 0.3s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .segmented button[aria-pressed="true"] { background: var(--pill-on) !important; color: var(--pill-on-ink) !important; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.6) !important; animation: v5Pick 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .on-panel .segmented, .on-panel.segmented { background: rgba(255, 255, 255, 0.1) !important; border-color: rgba(255, 255, 255, 0.14) !important; }
+    .main .on-panel .segmented button[aria-pressed="true"], .main .on-panel.segmented button[aria-pressed="true"] { background: #fff !important; color: #111114 !important; }
+    @keyframes v5Pick { from { transform: scale(0.9); } }
+    .chip { background: var(--glass) !important; border: 1px solid var(--glass-line) !important; box-shadow: var(--glass-hi); }
+    .chip[aria-pressed="true"], .chip.active { background: var(--pill-on) !important; color: var(--pill-on-ink) !important; border-color: transparent !important; }
+
+    /* the bar at the bottom: floating glass; the open page shows its name */
+    .tabbar {
+        display: flex !important; align-items: center; justify-content: space-between; gap: 4px;
+        max-width: 380px; height: 62px; padding: 6px !important; border-radius: 999px;
+        background: rgba(22, 22, 28, 0.62) !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 18px 40px -14px rgba(0, 0, 0, 0.8) !important;
+        -webkit-backdrop-filter: blur(22px) saturate(160%) !important; backdrop-filter: blur(22px) saturate(160%) !important;
+    }
+    html[data-theme="light"] .tabbar { background: rgba(255, 255, 255, 0.72) !important; border-color: rgba(20, 18, 30, 0.08) !important; box-shadow: inset 0 1px 0 #fff, 0 16px 34px -14px rgba(30, 20, 60, 0.35) !important; }
+    .tab { flex: 0 0 50px; height: 50px; flex-direction: row !important; gap: 0 !important; border-radius: 999px; font-size: 0 !important; color: rgba(255, 255, 255, 0.72) !important; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); transition: flex-basis 0.45s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s, color 0.3s, font-size 0.2s; overflow: hidden; white-space: nowrap; }
+    html[data-theme="light"] .tab { color: rgba(19, 18, 24, 0.6) !important; background: rgba(19, 18, 24, 0.05); box-shadow: none; }
+    .tab-icon { width: 40px !important; height: 40px !important; background: none !important; box-shadow: none !important; flex: none; }
+    .tab .ic { width: 21px !important; height: 21px !important; }
+    .tab.active { flex: 1 1 auto; max-width: 140px; padding-right: 16px; font-size: 14px !important; font-weight: 600; color: #fff !important; background: rgba(255, 255, 255, 0.2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 22px -6px rgba(var(--primary-hi-rgb), 0.7); }
+    html[data-theme="light"] .tab.active { color: #fff !important; background: var(--pill-on); }
+    .tab.active .ic { color: currentColor; }
+    .tab:active { transform: scale(0.94); }
+}
+@media (max-width: 959px) and (prefers-reduced-motion: reduce) {
+    .main.has-panel::before, .v5-hello, .segmented button[aria-pressed="true"] { animation: none !important; }
+    .tab { transition: none; }
+}
+@media (min-width: 960px) { .v5-hello { display: none !important; } }
+
+/* Sign-in fields: icon inside, the eye on passwords, a glow in your colour when typing */
+.fx-wrap { position: relative; display: block; }
+.fx-wrap > .input { padding-left: 46px; height: 54px; border-radius: 18px; transition: border-color 0.2s, box-shadow 0.25s, background 0.2s; }
+.fx-wrap > .input[type="password"], .fx-wrap > .input:has(+ .fx-eye) { padding-right: 52px; }
+.fx-wrap > .input:focus { border-color: var(--primary-solid); box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.18); outline: none; }
+.fx-ico { position: absolute; left: 16px; top: 50%; translate: 0 -50%; display: grid; place-items: center; color: var(--text-3); pointer-events: none; transition: color 0.2s; }
+.fx-ico .ic { width: 19px; height: 19px; }
+.fx-wrap:focus-within .fx-ico { color: var(--primary); }
+.fx-eye { position: absolute; right: 6px; top: 50%; translate: 0 -50%; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: var(--text-3); transition: background 0.2s, color 0.2s; }
+.fx-eye:hover { background: var(--surface-2); color: var(--text); }
+.fx-eye .ic { width: 20px; height: 20px; }
+.fx-eye[aria-pressed="true"] { color: var(--primary); }
+.fx-wrap > .input[type="password"] { letter-spacing: 0.18em; }
+.fx-wrap > .input[type="password"]::placeholder { letter-spacing: normal; }
+
+/* Sign in on a computer: the colour side on the left, the form on the right, all on one screen */
+@media (min-width: 960px) and (min-height: 600px) {
+    .auth.active, html.needs-auth .auth { display: grid; place-items: center; }
+    .auth { background: radial-gradient(50% 60% at 20% 30%, rgba(var(--primary-rgb), 0.22), transparent 70%), var(--bg); }
+    .auth-panel { max-width: 1060px !important; width: calc(100% - 64px); margin: 4vh auto !important; padding: 14px !important; border-radius: 40px !important; background: var(--bg-elevated) !important; }
+    #auth-step-1.active { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); column-gap: 44px; row-gap: 14px; align-content: center; }
+    #auth-step-1 > * { grid-column: 2; min-width: 0; }
+    #auth-step-1 > .auth-hero { grid-column: 1; grid-row: 1 / span 20; margin: 0; align-self: stretch; border-radius: 30px; padding: 56px 40px; display: flex; flex-direction: column; justify-content: center; min-height: min(640px, 84vh); text-align: left; }
+    #auth-step-1 > .auth-hero .auth-card { margin: 0 0 36px 6px; width: 250px; }
+    #auth-step-1 > .auth-hero .auth-big { font-size: clamp(44px, 4.4vw, 62px); }
+    #auth-step-1 > .auth-hero .auth-sub { margin: 0; max-width: 34ch; font-size: 16px; }
+    #auth-step-1 > .segmented { margin-top: 24px; }
+    #auth-step-1 > :last-child { margin-bottom: 20px; }
+    #auth-step-1 > *:not(.auth-hero) { margin-right: 26px; }
+}
+
+/* Small screens (Galaxy Z Fold front screen, small phones under 360 px): the same look, sized down so nothing is cut */
+@media (max-width: 359.98px) {
+    .tabbar { left: 8px !important; right: 8px !important; height: 56px; padding: 5px !important; gap: 3px; }
+    .tab { flex: 0 0 42px; height: 44px; }
+    .tab.active { flex: 1 1 auto; max-width: 110px; padding-right: 10px; font-size: 12.5px !important; }
+    .tab-icon { width: 34px !important; height: 34px !important; }
+    .tab .ic { width: 19px !important; height: 19px !important; }
+    .fab { right: 10px !important; width: 50px !important; height: 50px !important; }
+    .hero-stack .flow-row { grid-template-columns: 1fr !important; display: grid; gap: 8px; }
+    .hero-stack .meter-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .hero-amount { font-size: clamp(1.7rem, 11vw, 2.4rem) !important; }
+    .v5-big { font-size: 1.6rem; }
+    .appbar .brand-mark { display: none; }
+    .appbar-actions { gap: 4px !important; }
+    .appbar-actions .icon-btn { width: 36px; height: 36px; min-width: 36px; }
+    .page-title { font-size: 1.15rem; }
+}
+/* Very small (under 300 px, like a flip phone's front screen): the bar shows icons only */
+@media (max-width: 299.98px) {
+    .tab.active { flex: 0 0 48px; max-width: 48px; padding-right: 0; font-size: 0 !important; justify-content: center; }
+    .tabbar { justify-content: space-around; }
+    .appbar .rate-chip { display: none; }
 }
