@@ -27,6 +27,7 @@ export async function run() {
         return blob ? await blob.text() : '';
     };
     const T = async (name, fn) => {
+        console.debug('[test] ' + name);
         try {
             // A test that never finishes fails after 45 s instead of hanging the whole run.
             const r = await Promise.race([fn(), new Promise((_, no) => setTimeout(() => no(new Error('took longer than 45 s (stuck)')), 45000))]);
@@ -4166,6 +4167,78 @@ export async function run() {
         (0, eval)('supabaseClient = window.__realClient');
         localStorage.removeItem('vela-ai-consent');
         return (blocked && allowed && asked && afterYes && onlyOnce) || `blocked ${blocked}, allowed ${allowed} (${signIns}), asked ${asked}, after yes ${afterYes}, only once ${onlyOnce} (sent ${sent})`;
+    });
+
+    await T('Funds: spent from another account, the shares per account still add up to the fund balance', async () => {
+        const st = s();
+        const keep = { sections: st.config.sections, sectionMoves: st.config.sectionMoves, accounts: st.accounts.slice(), tx: st.transactions.slice() };
+        st.accounts.push({ id: 'acc-fx1', name: 'Commercial', kind: 'bank', currency: 'LKR', opening: 20000, createdAt: 0 });
+        st.config.sections = [{ id: 'fx', name: 'Bills', mode: 'manual', value: 0, currency: 'LKR', color: 'teal', icon: 'i-wallet', accountIds: [] }];
+        st.config.sectionMoves = [{ id: 'fx-in', date: iso(addDays(new Date(), -5)), kind: 'add', from: null, to: 'fx', amount: 5000, currency: 'LKR', accountId: 'acc-fx1' }];
+        st.transactions.push({ id: 'fx-1', type: 'expense', desc: 'Water', amount: 1110, currency: 'LKR', category: 'Utilities', date: iso(addDays(new Date(), -2)), note: '', createdAt: 1, accountId: 'acc-cash', sectionId: 'fx', recurringId: null, receipt: null });
+        g('saveState')();
+        const bal = g('sectionBalances')().fx;
+        const por = g('fundPortions')().fx;
+        const sum = Math.round(Object.values(por).reduce((a, v) => a + v, 0) * 100) / 100;
+        const held = g('accountFundsTotal')('acc-fx1');
+        const noMinus = Object.values(por).every((v) => v >= 0);
+        Object.assign(st.config, { sections: keep.sections, sectionMoves: keep.sectionMoves });
+        st.accounts = keep.accounts; st.transactions = keep.tx; g('saveState')();
+        return (bal === 3890 && sum === 3890 && held === 3890 && noMinus) || `balance ${bal}, portions ${JSON.stringify(por)}, held in Commercial ${held}`;
+    });
+
+    await T('Subscription paid: offers a monthly reminder once, and fills the bill in', async () => {
+        const st = s();
+        const keep = { rec: st.recurring.slice(), asked: st.config.subReminderAsked };
+        st.config.subReminderAsked = [];
+        st.recurring = st.recurring.filter((b) => !/netflix/i.test(b.name));
+        const rec = { id: 'sub-t1', type: 'expense', desc: 'Netflix', amount: 2990, currency: 'LKR', category: 'Subscriptions', date: today, note: '', createdAt: 1, accountId: 'acc-cash', recurringId: null, receipt: null };
+        const notSub = { ...rec, id: 'sub-t2', desc: 'Rice', category: 'Food' };
+        g('offerSubscriptionReminder')(notSub); await wait(120);
+        const quietForFood = !$('modal-confirm').classList.contains('active');
+        g('offerSubscriptionReminder')(rec); await wait(120);
+        const asked = $('modal-confirm').classList.contains('active') && /Netflix/.test($('confirm-title').textContent);
+        await confirmOk(); await wait(400);
+        const fillInfo = [g('isSheetOpen')('modal-bill'), $('bill-name').value, $('bill-amount').value, $('bill-frequency').value].join('/');
+        const filled = g('isSheetOpen')('modal-bill') && $('bill-name').value === 'Netflix' && Number($('bill-amount').value.replace(/,/g, '')) === 2990 && $('bill-frequency').value === 'monthly';
+        await close('modal-bill');
+        g('offerSubscriptionReminder')(rec); await wait(120);
+        const once = !$('modal-confirm').classList.contains('active');
+        if (!once) g('closeConfirm')();
+        st.recurring = keep.rec; st.config.subReminderAsked = keep.asked; g('saveState')();
+        return (quietForFood && asked && filled && once) || `quiet for food ${quietForFood}, asked ${asked}, filled ${filled} (${fillInfo}), asked once ${once}`;
+    });
+
+    await T('First-run introduction: step by step through every tab, then done for good', async () => {
+        const st = s();
+        st.config.tourDone = false;
+        g('startTour')(); await wait(200);
+        const n = g('TOUR_STEPS')().length;
+        const first = $('tour').classList.contains('active') && /Step 1 of/.test($('tour-count').textContent);
+        const seen = [];
+        for (let i = 0; i < n; i++) {
+            seen.push($('tour-title').textContent);
+            if (i === 2) { $('tour').querySelector('[data-tour="back"]').click(); await wait(80); $('tour').querySelector('[data-tour="next"]').click(); await wait(80); }
+            $('tour').querySelector('[data-tour="next"]').click(); await wait(120);
+        }
+        const ended = !$('tour').classList.contains('active') && st.config.tourDone === true;
+        const reloaded = g('normalizeState')(JSON.parse(JSON.stringify(st))).config.tourDone === true;
+        return (first && n >= 6 && new Set(seen).size === n && ended && reloaded) || `first ${first}, steps ${seen.join(' > ')}, ended ${ended}, kept ${reloaded}`;
+    });
+
+    await T('New user: Home asks to connect the bank until "Not now"', async () => {
+        const st = s();
+        const keep = { n: st.config.bankNudgeNew, d: st.config.bankNudgeDone };
+        st.config.bankNudgeNew = true; st.config.bankNudgeDone = false;
+        const onb = st.auth.completedOnboarding; st.auth.completedOnboarding = true;
+        g('renderBankNudge')();
+        const shown = !!document.querySelector('#dash-bank-nudge .bank-nudge');
+        document.querySelector('[data-action="bank-nudge-done"]').click(); await wait(150);
+        const gone = !document.querySelector('#dash-bank-nudge .bank-nudge') && st.config.bankNudgeDone === true;
+        st.config.bankNudgeNew = false; st.config.bankNudgeDone = false; g('renderBankNudge')();
+        const oldUser = !document.querySelector('#dash-bank-nudge .bank-nudge');
+        st.config.bankNudgeNew = keep.n; st.config.bankNudgeDone = keep.d; st.auth.completedOnboarding = onb; g('renderBankNudge')(); g('saveState')();
+        return (shown && gone && oldUser) || `shown ${shown}, gone after Not now ${gone}, hidden for existing users ${oldUser}`;
     });
 
     await T('No errors logged during the run', () => (window.__velaErrors || []).length === 0 || window.__velaErrors.join(' | '));

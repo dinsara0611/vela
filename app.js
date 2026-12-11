@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.76.9';
+const APP_VERSION = '4.77.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -5989,6 +5989,8 @@ const putMoneyText = (el, text) => {
 };
 const countUp = (el, to, cur) => {
     if (!el) return;
+    // Coming back from "Rs. ••••••": show the amount at once, no count-up from the dots
+    const wasMasked = el.classList.contains('is-masked') || (el.textContent || '').includes('••••');
     el.classList.remove('is-masked');
     const from = el.dataset.v === undefined ? 0 : Number(el.dataset.v);
     const sameCur = el.dataset.cur === undefined || el.dataset.cur === cur;
@@ -5996,7 +5998,7 @@ const countUp = (el, to, cur) => {
     el.dataset.cur = cur;
     cancelAnimationFrame(el._raf);
     clearTimeout(el._done);
-    if (reduceMotion() || document.hidden || !sameCur || !isFinite(from) || from === to) { putMoneyText(el, formatCurrency(to, cur)); shrinkToFit(el); return; }
+    if (wasMasked || reduceMotion() || document.hidden || !sameCur || !isFinite(from) || from === to) { putMoneyText(el, formatCurrency(to, cur)); shrinkToFit(el); return; }
     const t0 = performance.now();
     const dur = 750;
     const step = (now) => {

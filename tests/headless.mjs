@@ -15,7 +15,7 @@ export const launch = async ({ width = 375, height = 812 } = {}) => {
     if (!exe) throw new Error('No Chrome or Edge found. Set CHROME_PATH to the browser.');
     const profile = mkdtempSync(join(tmpdir(), 'app-tests-'));
     const browser = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
-        '--disable-extensions', '--mute-audio', '--hide-scrollbars', `--window-size=${width},${height}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+        '--disable-extensions', '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--hide-scrollbars', `--window-size=${width},${height}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
     const close = () => new Promise((resolve) => {
         try { browser.kill(); } catch (e) { /* already gone */ }
         setTimeout(() => { try { rmSync(profile, { recursive: true, force: true }); } catch (e) { /* the browser may still hold a file */ } resolve(); }, 500);
@@ -37,9 +37,14 @@ export const launch = async ({ width = 375, height = 812 } = {}) => {
     const waiting = new Map();
     const listeners = new Map();
     const pageErrors = [];
+    const trace = { last: '' };
     ws.addEventListener('message', (m) => {
         const d = JSON.parse(m.data);
         if (d.id && waiting.has(d.id)) { waiting.get(d.id)(d); waiting.delete(d.id); }
+        // Tests say which one is starting (console '[test] name'), so a frozen page still shows where it stopped.
+        if (d.method === 'Runtime.consoleAPICalled') { const a = d.params.args && d.params.args[0]; if (a && typeof a.value === 'string' && a.value.startsWith('[test] ')) trace.last = a.value.slice(7); }
+        // A browser dialog (alert / confirm) would freeze the page: close it.
+        if (d.method === 'Page.javascriptDialogOpening') { trace.dialog = d.params.message; send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {}); }
         if (d.method === 'Runtime.exceptionThrown') pageErrors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
         if (d.method && listeners.has(d.method)) { listeners.get(d.method).forEach((fn) => fn(d.params)); listeners.delete(d.method); }
     });
@@ -76,7 +81,7 @@ export const launch = async ({ width = 375, height = 812 } = {}) => {
     await send('Runtime.enable');
     await send('Page.enable');
     await setSize(width, height);
-    return { send, evaluate, setSize, open, screenshot, close, pageErrors };
+    return { send, evaluate, setSize, open, screenshot, close, pageErrors, trace };
 };
 
 // Waits until the app's script has run.

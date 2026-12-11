@@ -24,8 +24,25 @@ try {
     await page.open(url);
     if (!(await page.evaluate(APP_READY))) throw new Error(`the app did not start at ${url}`);
     const started = Date.now();
-    const out = await page.evaluate(`import('/tests/feature-check.js?t=' + Date.now()).then((m) => m.run()).then((r) => JSON.stringify({ results: r.results, errors: window.__velaErrors || [], version: typeof APP_VERSION === 'string' ? APP_VERSION : '' }))`);
-    const { results, errors, version } = JSON.parse(out);
+    // Start the run, then look in every 10 s (one long call could hang without saying where).
+    // Headless Chrome can stop drawing during a full-screen view transition (the theme switch circle) and the page
+    // freezes; phones draw it fine. The app already switches without it when the browser lacks it.
+    await page.evaluate(`try { Document.prototype.startViewTransition = undefined; } catch (e) {} 1`);
+    await page.evaluate(`window.__runOut = null; import('/tests/feature-check.js?t=' + Date.now()).then((m) => m.run()).then((r) => { window.__runOut = JSON.stringify({ results: r.results, errors: window.__velaErrors || [], version: typeof APP_VERSION === 'string' ? APP_VERSION : '' }); }, (e) => { window.__runOut = JSON.stringify({ crash: String(e && e.message || e) }); }); 1`);
+    let out = null;
+    let shown = -1;
+    while (!out) {
+        await new Promise((r) => setTimeout(r, 10000));
+        const ask = page.evaluate(`JSON.stringify({ out: window.__runOut, n: (window.__velaResults || []).length, bad: (window.__velaResults || []).filter((r) => !r.ok).length })`);
+        const raw = await Promise.race([ask, new Promise((r) => setTimeout(() => r(null), 30000))]);
+        if (raw === null) { console.log(`  the page stopped answering during: ${page.trace.last}${page.trace.dialog ? ` (dialog: ${page.trace.dialog})` : ''}`); continue; }
+        const p = JSON.parse(raw);
+        out = p.out;
+        if (!out && p.n !== shown) { shown = p.n; console.log(`  ${p.n} tests done${p.bad ? `, ${p.bad} failed so far` : ''}`); }
+    }
+    const parsed = JSON.parse(out);
+    if (parsed.crash) throw new Error(`the tests stopped: ${parsed.crash}`);
+    const { results, errors, version } = parsed;
     const bad = results.filter((r) => !r.ok);
     if (process.argv.includes('--list')) results.forEach((r) => console.log(`${r.ok ? 'ok  ' : 'FAIL'}  ${r.name}`));
     bad.forEach((r) => console.log(`FAIL  ${r.name}\n      ${r.detail}`));
