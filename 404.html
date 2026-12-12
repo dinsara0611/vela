@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#6200ee">
+<title>Vela has moved</title>
+<link rel="canonical" href="https://vela-money.github.io/">
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         background: #f3f1f8; color: #1d1730; }
+  .card { width: 100%; max-width: 420px; background: #fff; border-radius: 24px; overflow: hidden; box-shadow: 0 10px 40px rgba(76, 29, 149, .12); }
+  .top { background: linear-gradient(135deg, #7c3aed 0%, #6200ee 55%, #4c1d95 100%); padding: 24px 28px; display: flex; align-items: center; gap: 12px; color: #fff; font-size: 22px; font-weight: 700; }
+  .top img { width: 40px; height: 40px; border-radius: 12px; }
+  .body { padding: 26px 28px 28px; }
+  h1 { margin: 0 0 8px; font-size: 21px; line-height: 1.3; }
+  p { margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: #4b4560; }
+  .addr { font-weight: 700; color: #4c1d95; }
+  .btn { display: block; width: 100%; padding: 14px 20px; border: 0; border-radius: 999px; background: #6200ee; color: #fff;
+         font: 600 15px/1.2 inherit; text-align: center; text-decoration: none; cursor: pointer; margin-top: 10px; }
+  .btn.alt { background: #f3ecff; color: #4c1d95; }
+  .save { display: none; margin-top: 6px; padding: 16px; border-radius: 16px; background: #fff8e6; border: 1px solid #f5dfa3; }
+  .save p { color: #5c4a12; margin-bottom: 6px; }
+  .small { font-size: 13px; color: #7a7490; margin: 16px 0 0; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #120e1c; color: #f1edf9; }
+    .card { background: #1d1730; box-shadow: none; }
+    p { color: #c9c2dc; } .addr { color: #c4a6ff; } .small { color: #9a94ad; }
+    .btn.alt { background: #2c2246; color: #e2d4ff; }
+    .save { background: #2b2410; border-color: #5c4a12; } .save p { color: #f3e2a8; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="top"><img src="https://vela-money.github.io/icon-192.png" alt="">Vela</div>
+  <div class="body">
+    <h1>Vela has a new address</h1>
+    <p>Vela is now at <span class="addr">vela-money.github.io</span>. Taking you there…</p>
+    <div class="save" id="save">
+      <p><b>Entries on this device only.</b> Some of your entries were never saved to a Vela account. Save them as a file first, then open it in the new Vela: Settings → Your data → Restore backup.</p>
+      <button class="btn alt" id="btn-save" type="button">Save my entries as a file</button>
+    </div>
+    <a class="btn" id="go" href="https://vela-money.github.io/">Open the new Vela</a>
+    <p class="small">Signed in to a Vela account? Everything is saved there: just sign in again at the new address.</p>
+  </div>
+</main>
+<script>
+(function () {
+  var OLD_BASE = '/vela/';
+  var NEW_ORIGIN = 'https://vela-money.github.io/';
+  var p = location.pathname;
+  var rest = p.indexOf(OLD_BASE) === 0 ? p.slice(OLD_BASE.length) : p.replace(/^\//, '');
+  // A shared dashboard link (/vela/app/@name) and every other page keep their place; sign-in links keep their #… part.
+  var target = NEW_ORIGIN + rest + location.search + location.hash;
+  document.getElementById('go').href = target;
+
+  // The old service worker and its saved copy of Vela: remove them so this address doesn't keep opening the old app.
+  try { if (navigator.serviceWorker) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }); } catch (e) {}
+  try { if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); }); } catch (e) {}
+
+  // Entries that exist only on this device (never signed in) can't follow to a new address by themselves:
+  // offer them as a Vela backup file (the same format as Settings → Backup), and don't leave on our own.
+  var st = null;
+  try { st = JSON.parse(localStorage.getItem('VELA_STATE') || 'null'); } catch (e) {}
+  var local = st && Array.isArray(st.transactions) && st.transactions.length > 0 &&
+              !(st.auth && st.auth.user && st.auth.user.id && !st.auth.isMock);
+  if (local) {
+    document.getElementById('save').style.display = 'block';
+    document.getElementById('btn-save').addEventListener('click', function () {
+      var cfg = Object.assign({}, st.config || {}); delete cfg.lock; delete cfg.reminderIds;
+      var logos = {}; try { logos = JSON.parse(localStorage.getItem('VELA_SHOP_LOGOS') || '{}'); } catch (e) {}
+      var data = { app: 'vela', version: 'moved', exportedAt: new Date().toISOString(), config: cfg,
+        transactions: st.transactions || [], savings: st.savings || [], recurring: st.recurring || [], debts: st.debts || [],
+        accounts: st.accounts || [], categories: st.categories || [], shopLogos: logos };
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'vela-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      this.textContent = 'Saved. Now open the new Vela';
+    });
+  } else {
+    setTimeout(function () { location.replace(target); }, 1200);
+  }
+})();
+</script>
+</body>
+</html>
