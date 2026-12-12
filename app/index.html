@@ -59,7 +59,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.83.0">
+    <link rel="stylesheet" href="style.css?v=4.84.0">
 </head>
 <body data-view="dashboard">
 
@@ -1024,12 +1024,62 @@
                         <input type="text" id="mfa-recovery" class="input mfa-recovery" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="ABCDE-FGHJK">
                     </div>
                     <button type="button" class="btn btn-secondary btn-block" id="btn-mfa-recover" data-action="mfa-recover">Use recovery code</button>
-                    <p class="field-hint">No recovery code? Your authenticator app may have more than one Vela entry: try each one. If none works, ask Vela support to reset it; they check it is your account first.</p>
+                    <div class="mfa-reset" id="mfa-reset">
+                        <p class="mfa-reset-title">No recovery code? Set up two-step again</p>
+                        <p class="field-hint" id="mfa-reset-hint">We'll email you a code to check it's you. Then two-step is cleared and you set it up again with your authenticator app.</p>
+                        <button type="button" class="btn btn-secondary btn-block" id="btn-mfa-reset" data-action="mfa-reset">Email me a code</button>
+                        <div id="mfa-reset-code" hidden>
+                            <div class="field">
+                                <label class="field-label" for="mfa-email-code">Code from the email</label>
+                                <input type="text" id="mfa-email-code" class="input mfa-recovery" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
+                            </div>
+                            <button type="button" class="btn btn-primary btn-block" id="btn-mfa-reset-ok" data-action="mfa-reset-ok">Check and set up again</button>
+                            <p class="field-hint">Or tap the link in the email on this device: it does the same.</p>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="sheet-foot">
                 <button type="button" class="btn btn-secondary" id="btn-mfa-cancel" data-action="mfa-cancel">Cancel</button>
                 <button type="button" class="btn btn-primary" id="btn-mfa-ok" data-action="mfa-ok">Verify</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sheet-overlay" id="modal-phone" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="phone-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head"><h2 class="sheet-title" id="phone-title">Continue with phone number</h2><button type="button" class="icon-btn" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+            <div class="sheet-body">
+                <div class="ph-step" id="ph-step-number">
+                    <p class="card-sub">We'll text you a 6-digit code. A new number makes a new Vela account.</p>
+                    <div class="field">
+                        <label class="field-label" for="ph-number">Mobile number</label>
+                        <div class="ph-number-row">
+                            <label class="ph-cc"><span id="ph-dial" aria-hidden="true">+94</span><select id="ph-country" aria-label="Country"></select></label>
+                            <input type="tel" id="ph-number" class="input ph-number" inputmode="tel" autocomplete="tel-national" placeholder="Mobile number" maxlength="16">
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="ph-name">Your name <span class="field-opt">(for a new account)</span></label>
+                        <input type="text" id="ph-name" class="input" autocomplete="name" maxlength="60" placeholder="Your name">
+                    </div>
+                </div>
+                <div class="ph-step" id="ph-step-code" hidden>
+                    <p class="card-sub" id="ph-sent">We sent a code to your phone.</p>
+                    <div class="otp" id="ph-otp">
+                        <input type="text" id="ph-code" class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="6-digit code">
+                        <div class="otp-boxes" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                    </div>
+                    <p class="otp-msg" id="ph-msg" role="status"></p>
+                    <div class="ph-links">
+                        <button type="button" class="link-btn" id="btn-ph-resend" disabled>Send again</button>
+                        <button type="button" class="link-btn" id="btn-ph-change">Change number</button>
+                    </div>
+                </div>
+            </div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-primary btn-block" id="btn-ph-go">Send code</button>
             </div>
         </div>
     </div>
@@ -2180,6 +2230,10 @@
                     </svg>
                     Continue with Google
                 </button>
+                <button class="btn btn-phone btn-block" type="button" id="btn-phone-login">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
+                    Continue with phone number
+                </button>
                 <div class="auth-problem" id="auth-problem" role="alert" hidden>
                     <strong>Sign-in didn't finish</strong>
                     <span id="auth-problem-text"></span>
@@ -2233,7 +2287,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.83.0"></script>
+    <script src="app.js?v=4.84.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

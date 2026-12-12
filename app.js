@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.83.0';
+const APP_VERSION = '4.84.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11499,7 +11499,12 @@ const handleSession = async (session) => {
         if (phone === false) allowed = false;
         else if (phone === 'phone') allowed = true; // approved on your other phone: that is the second step
         else {
-            const mfa = await needsMfaCode();
+            let mfa = await needsMfaCode();
+            if (mfa && mfaResetPending(user.id)) {
+                signStep('Setting up two-step again');
+                const err = await finishMfaReset();
+                if (!err) { mfa = false; showToast('Checked. Two-step is cleared, so you\u2019re in.', 'success'); offerMfaSetupAgain(); }
+            }
             if (mfa) signStep('Asking for the 6-digit code');
             allowed = mfa ? await askMfaCode() : true;
             if (mfa) signStep(allowed ? 'Code accepted' : 'Code not given');
@@ -11784,6 +11789,158 @@ const deleteMyAccount = () => {
     });
 };
 
+// Sign in or sign up with a phone number and a 6-digit SMS code (Supabase phone sign-in).
+// The code fills in by itself where the phone allows it: Chrome on Android reads it from the SMS (WebOTP, needs the
+// "@dinsara0611.github.io #123456" line at the end of the SMS template), and keyboards offer it from the message
+// (autocomplete="one-time-code"). Vela never reads other messages for this and never keeps the code.
+const phone = { e164: '', step: 'number', resendAt: 0, timer: 0, otpAbort: null, busy: false };
+// Every country's calling code. Names come from the phone's own language (Intl.DisplayNames), sorted A to Z.
+const DIAL_CODES = (() => { const o = {}; 'AF:93,AL:355,DZ:213,AS:1684,AD:376,AO:244,AI:1264,AG:1268,AR:54,AM:374,AW:297,AU:61,AT:43,AZ:994,BS:1242,BH:973,BD:880,BB:1246,BY:375,BE:32,BZ:501,BJ:229,BM:1441,BT:975,BO:591,BA:387,BW:267,BR:55,VG:1284,BN:673,BG:359,BF:226,BI:257,KH:855,CM:237,CA:1,CV:238,KY:1345,CF:236,TD:235,CL:56,CN:86,CO:57,KM:269,CG:242,CD:243,CK:682,CR:506,CI:225,HR:385,CU:53,CW:599,CY:357,CZ:420,DK:45,DJ:253,DM:1767,DO:1809,EC:593,EG:20,SV:503,GQ:240,ER:291,EE:372,SZ:268,ET:251,FK:500,FO:298,FJ:679,FI:358,FR:33,GF:594,PF:689,GA:241,GM:220,GE:995,DE:49,GH:233,GI:350,GR:30,GL:299,GD:1473,GP:590,GU:1671,GT:502,GG:44,GN:224,GW:245,GY:592,HT:509,HN:504,HK:852,HU:36,IS:354,IN:91,ID:62,IR:98,IQ:964,IE:353,IM:44,IL:972,IT:39,JM:1876,JP:81,JE:44,JO:962,KZ:7,KE:254,KI:686,XK:383,KW:965,KG:996,LA:856,LV:371,LB:961,LS:266,LR:231,LY:218,LI:423,LT:370,LU:352,MO:853,MG:261,MW:265,MY:60,MV:960,ML:223,MT:356,MH:692,MQ:596,MR:222,MU:230,YT:262,MX:52,FM:691,MD:373,MC:377,MN:976,ME:382,MS:1664,MA:212,MZ:258,MM:95,NA:264,NR:674,NP:977,NL:31,NC:687,NZ:64,NI:505,NE:227,NG:234,NU:683,KP:850,MK:389,MP:1670,NO:47,OM:968,PK:92,PW:680,PS:970,PA:507,PG:675,PY:595,PE:51,PH:63,PL:48,PT:351,PR:1787,QA:974,RE:262,RO:40,RU:7,RW:250,KN:1869,LC:1758,VC:1784,WS:685,SM:378,ST:239,SA:966,SN:221,RS:381,SC:248,SL:232,SG:65,SX:1721,SK:421,SI:386,SB:677,SO:252,ZA:27,KR:82,SS:211,ES:34,LK:94,SD:249,SR:597,SE:46,CH:41,SY:963,TW:886,TJ:992,TZ:255,TH:66,TL:670,TG:228,TO:676,TT:1868,TN:216,TR:90,TM:993,TC:1649,TV:688,UG:256,UA:380,AE:971,GB:44,US:1,UY:598,UZ:998,VU:678,VA:39,VE:58,VN:84,VI:1340,YE:967,ZM:260,ZW:263'.split(',').forEach((p) => { const [c, d] = p.split(':'); o[c] = d; }); return o; })();
+// The person's own country to start with: the phone's region, then its time zone, then the money currency they use.
+const TZ_COUNTRY = { 'Asia/Colombo': 'LK', 'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN', 'Asia/Dubai': 'AE', 'Asia/Qatar': 'QA', 'Asia/Riyadh': 'SA', 'Asia/Kuwait': 'KW', 'Asia/Bahrain': 'BH', 'Asia/Muscat': 'OM', 'Asia/Karachi': 'PK', 'Asia/Dhaka': 'BD', 'Asia/Kathmandu': 'NP', 'Indian/Maldives': 'MV', 'Asia/Singapore': 'SG', 'Asia/Kuala_Lumpur': 'MY', 'Asia/Bangkok': 'TH', 'Asia/Jakarta': 'ID', 'Asia/Manila': 'PH', 'Asia/Tokyo': 'JP', 'Asia/Seoul': 'KR', 'Asia/Shanghai': 'CN', 'Asia/Hong_Kong': 'HK', 'Asia/Taipei': 'TW', 'Asia/Ho_Chi_Minh': 'VN', 'Asia/Jerusalem': 'IL', 'Europe/London': 'GB', 'Europe/Dublin': 'IE', 'Europe/Paris': 'FR', 'Europe/Berlin': 'DE', 'Europe/Rome': 'IT', 'Europe/Madrid': 'ES', 'Europe/Amsterdam': 'NL', 'Europe/Brussels': 'BE', 'Europe/Zurich': 'CH', 'Europe/Vienna': 'AT', 'Europe/Stockholm': 'SE', 'Europe/Oslo': 'NO', 'Europe/Copenhagen': 'DK', 'Europe/Helsinki': 'FI', 'Europe/Warsaw': 'PL', 'Europe/Prague': 'CZ', 'Europe/Athens': 'GR', 'Europe/Lisbon': 'PT', 'Europe/Istanbul': 'TR', 'Europe/Moscow': 'RU', 'Europe/Kiev': 'UA', 'Europe/Kyiv': 'UA', 'Europe/Bucharest': 'RO', 'Africa/Cairo': 'EG', 'Africa/Lagos': 'NG', 'Africa/Nairobi': 'KE', 'Africa/Johannesburg': 'ZA', 'Africa/Casablanca': 'MA', 'Australia/Sydney': 'AU', 'Australia/Melbourne': 'AU', 'Australia/Perth': 'AU', 'Australia/Brisbane': 'AU', 'Pacific/Auckland': 'NZ', 'America/New_York': 'US', 'America/Chicago': 'US', 'America/Denver': 'US', 'America/Los_Angeles': 'US', 'America/Toronto': 'CA', 'America/Vancouver': 'CA', 'America/Mexico_City': 'MX', 'America/Sao_Paulo': 'BR', 'America/Argentina/Buenos_Aires': 'AR', 'America/Bogota': 'CO', 'America/Lima': 'PE', 'America/Santiago': 'CL' };
+const CUR_COUNTRY = { LKR: 'LK', INR: 'IN', AED: 'AE', QAR: 'QA', SAR: 'SA', KWD: 'KW', GBP: 'GB', AUD: 'AU', SGD: 'SG', MYR: 'MY', JPY: 'JP', KRW: 'KR', CAD: 'CA', NZD: 'NZ', PKR: 'PK', BDT: 'BD', USD: 'US' };
+const guessCountry = () => {
+    if (state.config && state.config.currency && CUR_COUNTRY[state.config.currency] && state.config.currency !== 'USD') return CUR_COUNTRY[state.config.currency];
+    // Time zone first: many phones say "English (US)" wherever they are, but the clock is set to where you live.
+    try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (TZ_COUNTRY[tz]) return TZ_COUNTRY[tz]; } catch (e) { /* old phone */ }
+    const langs = [].concat(navigator.languages || [], navigator.language || []);
+    for (const l of langs) { const m = /[-_]([A-Z]{2})\b/i.exec(l || ''); if (m && DIAL_CODES[m[1].toUpperCase()] && m[1].toUpperCase() !== 'US') return m[1].toUpperCase(); }
+    const cur = state.config && state.config.currency;
+    return CUR_COUNTRY[cur] || 'LK';
+};
+const fillCountries = () => {
+    const sel = $('ph-country');
+    if (sel.dataset.filled) return;
+    let names = null;
+    try { names = new Intl.DisplayNames([navigator.language || 'en', 'en'], { type: 'region' }); } catch (e) { /* old phone: codes only */ }
+    const nameOf = (c) => { try { return (names && names.of(c)) || c; } catch (e) { return c; } };
+    const flag = (c) => String.fromCodePoint(...[...c].map((ch) => 0x1f1a5 + ch.charCodeAt(0)));
+    const list = Object.keys(DIAL_CODES).map((c) => ({ c, n: nameOf(c), d: DIAL_CODES[c] })).sort((a, b) => a.n.localeCompare(b.n));
+    const mine = guessCountry();
+    sel.innerHTML = list.map((x) => `<option value="${x.c}" data-dial="+${x.d}"${x.c === mine ? ' selected' : ''}>${flag(x.c)} ${escapeHtml(x.n)} (+${x.d})</option>`).join('');
+    sel.dataset.filled = '1';
+    showDial();
+};
+// The closed picker shows just the flag and code; the open list shows full country names.
+const showDial = () => {
+    const sel = $('ph-country');
+    const o = sel.options[sel.selectedIndex];
+    $('ph-dial').textContent = o ? `${o.textContent.split(' ')[0]} ${o.dataset.dial}` : '+';
+};
+const dialCode = () => { const o = $('ph-country').options[$('ph-country').selectedIndex]; return o ? o.dataset.dial : '+94'; };
+const toE164 = (cc, raw) => {
+    let d = String(raw || '').replace(/[^\d+]/g, '');
+    if (d.startsWith('+')) return /^\+\d{8,15}$/.test(d) ? d : '';
+    d = d.replace(/^00/, '+');
+    if (d.startsWith('+')) return /^\+\d{8,15}$/.test(d) ? d : '';
+    d = d.replace(/^0+/, '');
+    const out = cc + d;
+    return /^\+\d{8,15}$/.test(out) ? out : '';
+};
+const maskPhone = (e, cc) => { const a = cc && e.startsWith(cc) ? cc : e.slice(0, 3); const rest = e.slice(a.length); return `${a} ${rest.slice(0, -3).replace(/\d/g, '\u2022')} ${rest.slice(-3)}`; };
+const phoneError = (error) => {
+    const m = String((error && error.message) || '');
+    if (/unsupported phone provider|phone.*(disabled|not enabled)|sms.*provider/i.test(m)) return 'Phone sign-in isn\u2019t switched on for Vela yet. Use Google or email for now.';
+    if (/rate|too many|security purposes/i.test(m)) return 'Too many codes asked for. Wait a minute, then try again.';
+    if (/expired|invalid|token/i.test(m)) return 'That code isn\u2019t right or it expired. Check the newest SMS, or send a new code.';
+    if (/invalid.*phone|phone.*invalid/i.test(m)) return 'That number doesn\u2019t look right. Check it and try again.';
+    return m || 'Something went wrong. Try again.';
+};
+const phoneShowStep = (step) => {
+    phone.step = step;
+    $('ph-step-number').hidden = step !== 'number';
+    $('ph-step-code').hidden = step !== 'code';
+    $('btn-ph-go').textContent = step === 'number' ? 'Send code' : 'Verify';
+    $('phone-title').textContent = step === 'number' ? 'Continue with phone number' : 'Enter the code';
+};
+const paintOtp = () => {
+    const v = $('ph-code').value.replace(/\D/g, '').slice(0, 6);
+    if ($('ph-code').value !== v) $('ph-code').value = v;
+    const focused = document.activeElement === $('ph-code');
+    $('ph-otp').querySelectorAll('.otp-boxes span').forEach((b, i) => {
+        b.textContent = v[i] || '';
+        b.classList.toggle('filled', !!v[i]);
+        b.classList.toggle('now', focused && i === Math.min(v.length, 5));
+    });
+    return v;
+};
+const phoneResendTick = () => {
+    clearInterval(phone.timer);
+    const btn = $('btn-ph-resend');
+    const tick = () => {
+        const left = Math.ceil((phone.resendAt - Date.now()) / 1000);
+        btn.disabled = left > 0;
+        btn.textContent = left > 0 ? `Send again in ${left}s` : 'Send again';
+        if (left <= 0) clearInterval(phone.timer);
+    };
+    tick();
+    phone.timer = setInterval(tick, 1000);
+};
+const listenForSmsCode = () => {
+    if (!('OTPCredential' in window) || !navigator.credentials) return;
+    try { if (phone.otpAbort) phone.otpAbort.abort(); } catch (e) { /* ignore */ }
+    phone.otpAbort = new AbortController();
+    navigator.credentials.get({ otp: { transport: ['sms'] }, signal: phone.otpAbort.signal })
+        .then((cred) => { if (cred && cred.code && phone.step === 'code') { $('ph-code').value = cred.code; paintOtp(); phoneVerify(); } })
+        .catch(() => { /* closed, timed out, or not allowed: typing still works */ });
+};
+const openPhoneSignIn = () => {
+    if (!requireCloud()) return;
+    fillCountries();
+    phoneShowStep('number');
+    $('ph-msg').textContent = '';
+    $('ph-code').value = '';
+    paintOtp();
+    openOrSwap('modal-phone');
+    setTimeout(() => $('ph-number').focus(), 350);
+};
+const phoneSend = async () => {
+    const e164 = toE164(dialCode(), $('ph-number').value);
+    if (!e164) { fieldError($('ph-number'), 'Type your mobile number, like 77 123 4567.'); return; }
+    const name = $('ph-name').value.trim();
+    await withBusy($('btn-ph-go'), async () => {
+        const { error } = await supabaseClient.auth.signInWithOtp({ phone: e164, options: name ? { data: { full_name: name, username: name } } : {} });
+        if (error) { fieldError($('ph-number'), phoneError(error)); return; }
+        phone.e164 = e164;
+        phone.resendAt = Date.now() + 30000;
+        $('ph-sent').textContent = `We sent a 6-digit code to ${maskPhone(e164, $('ph-number').value.trim().startsWith('+') ? '' : dialCode())}. It fills in by itself on most phones.`;
+        $('ph-code').value = '';
+        $('ph-msg').textContent = '';
+        $('ph-msg').dataset.error = 'false';
+        phoneShowStep('code');
+        paintOtp();
+        phoneResendTick();
+        listenForSmsCode();
+        setTimeout(() => { $('ph-code').focus(); paintOtp(); }, 120);
+    });
+};
+const phoneVerify = async () => {
+    const code = paintOtp();
+    if (code.length !== 6) { $('ph-msg').textContent = 'Type all 6 digits.'; $('ph-msg').dataset.error = 'true'; return; }
+    if (phone.busy) return;
+    phone.busy = true;
+    $('ph-otp').classList.add('checking');
+    try {
+        await withBusy($('btn-ph-go'), async () => {
+            const { data, error } = await supabaseClient.auth.verifyOtp({ phone: phone.e164, token: code, type: 'sms' });
+            if (error) {
+                $('ph-msg').textContent = phoneError(error);
+                $('ph-msg').dataset.error = 'true';
+                const box = $('ph-otp'); box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+                $('ph-code').value = ''; paintOtp(); $('ph-code').focus();
+                return;
+            }
+            $('ph-otp').classList.add('ok');
+            try { if (phone.otpAbort) phone.otpAbort.abort(); } catch (e) { /* ignore */ }
+            clearInterval(phone.timer);
+            setTimeout(() => closeSheet('modal-phone', true), 350);
+            if (data && data.session) await handleSession(data.session);
+        });
+    } finally {
+        phone.busy = false;
+        $('ph-otp').classList.remove('checking');
+    }
+};
 const setAuthMode = (mode) => {
     const signin = mode === 'signin';
     $('btn-toggle-signin').setAttribute('aria-pressed', String(signin));
@@ -13031,6 +13188,8 @@ const initEvents = () => {
         if (d.action === 'mfa-cancel') { cancelMfa(); return; }
         if (d.action === 'mfa-help') { const box = $('mfa-recover'); box.hidden = !box.hidden; el.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) setTimeout(() => $('mfa-recovery').focus(), 50); return; }
         if (d.action === 'mfa-recover') { useRecoveryCode(); return; }
+        if (d.action === 'mfa-reset') { startMfaReset(); return; }
+        if (d.action === 'mfa-reset-ok') { confirmMfaReset(); return; }
         if (d.action === 'mfa-codes') { askNewRecoveryCodes(); return; }
         if (d.action === 'recovery-copy') { copyRecoveryCodes(); return; }
         if (d.action === 'recovery-done') { recoveryShown = []; closeSheet('modal-recovery'); return; }
@@ -13520,6 +13679,15 @@ const initEvents = () => {
         withBusy($('btn-submit-signup'), () => handleSignUp(email, password, name));
     });
     $('btn-google-login').addEventListener('click', (e) => { if (!needConsent()) withBusy(e.currentTarget, handleGoogleSignIn); });
+    $('btn-phone-login').addEventListener('click', () => { if (!needConsent()) openPhoneSignIn(); });
+    $('btn-ph-go').addEventListener('click', () => { if (phone.step === 'number') phoneSend(); else phoneVerify(); });
+    $('ph-country').addEventListener('change', () => { showDial(); $('ph-number').focus(); });
+    $('ph-number').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); phoneSend(); } });
+    $('ph-code').addEventListener('input', () => { if (paintOtp().length === 6) phoneVerify(); else { $('ph-msg').textContent = ''; $('ph-otp').classList.remove('ok'); } });
+    $('ph-code').addEventListener('focus', paintOtp);
+    $('ph-code').addEventListener('blur', paintOtp);
+    $('btn-ph-resend').addEventListener('click', () => { phoneShowStep('number'); phoneSend(); });
+    $('btn-ph-change').addEventListener('click', () => { try { if (phone.otpAbort) phone.otpAbort.abort(); } catch (e) { /* ignore */ } clearInterval(phone.timer); phoneShowStep('number'); setTimeout(() => $('ph-number').focus(), 50); });
     $('btn-skip-auth').addEventListener('click', handleGuest);
     document.querySelectorAll('.btn-onboard-next').forEach((b) => b.addEventListener('click', () => goToStep(Number(b.dataset.nextStep))));
     document.querySelectorAll('.btn-onboard-prev').forEach((b) => b.addEventListener('click', () => goToStep(Number(b.dataset.prevStep))));
@@ -13714,6 +13882,11 @@ const showMfaSheet = () => {
     $('btn-mfa-help').setAttribute('aria-expanded', 'false');
     $('mfa-recover').hidden = true;
     $('mfa-recovery').value = '';
+    $('mfa-reset-code').hidden = true;
+    $('mfa-email-code').value = '';
+    $('btn-mfa-reset').textContent = 'Email me a code';
+    $('mfa-reset-hint').textContent = 'We\u2019ll email you a code to check it\u2019s you. Then two-step is cleared and you set it up again with your authenticator app.';
+    g.wrong = 0;
     openOrSwap('modal-mfa');
     setTimeout(() => $('mfa-code').focus(), 350);
 };
@@ -13735,6 +13908,11 @@ const submitMfa = async () => {
             fieldError($('mfa-code'), error.timeout ? 'Vela couldn\u2019t reach the server. Check the internet and press Verify again.'
                 : /expired|invalid|code/.test(m) || !m ? `That code didn\u2019t match your account. If your authenticator app shows more than one Vela entry, try each one (the newest is the one added last). Server said: ${error.message || 'invalid code'}`
                 : `That code couldn\u2019t be checked (${error.message}). Try again.`);
+            // A wrong code: open the ways back in (recovery code, or set up again by email) right away
+            if (g.mode === 'login' && !error.timeout && $('mfa-recover').hidden) {
+                $('mfa-recover').hidden = false;
+                $('btn-mfa-help').setAttribute('aria-expanded', 'true');
+            }
             return;
         }
         if (g.mode === 'approve') {
@@ -13851,6 +14029,76 @@ const useRecoveryCode = async () => {
         closeSheet('modal-mfa', true);
         showToast('You\u2019re in. Two-step verification is off now: turn it on again in Settings to stay safe.', 'success');
         if (g.resolve) g.resolve(true);
+    });
+};
+// "Set up two-step again" with email: proof 1 is this password/Google sign-in, proof 2 is the code or link
+// Supabase emails. The server (supabase/mfa-recovery.sql) only clears two-step when both are fresh.
+const MFA_RESET_KEY = 'vela-mfa-reset';
+const mfaResetPending = (uid) => {
+    try { const r = JSON.parse(localStorage.getItem(MFA_RESET_KEY) || 'null'); return !!r && r.uid === uid && Date.now() - r.at < 30 * 60 * 1000; } catch (e) { return false; }
+};
+const mfaResetError = (error) => {
+    const m = String((error && error.message) || '');
+    if (recoveryMissing(error)) return 'This isn\u2019t switched on on the Vela server yet. Ask Vela support.';
+    if (/password again/i.test(m)) return 'Sign out, sign in with your password again, then try this within 15 minutes.';
+    if (/code or link/i.test(m)) return 'Use the code or link from the newest email first.';
+    if (/too old|not started/i.test(m)) return 'That took too long. Press \u201cEmail me a code\u201d again.';
+    if (/expired|invalid|token/i.test(m)) return 'That email code isn\u2019t right or it expired. Check the newest email.';
+    if (/rate|security purposes|too many/i.test(m)) return 'An email was sent a moment ago. Wait a minute, then try again.';
+    return m || 'Something went wrong. Try again.';
+};
+const sessionEmail = async () => {
+    try { const { data } = await supabaseClient.auth.getUser(); return (data && data.user && data.user.email) || ''; } catch (e) { return (state.auth.user && state.auth.user.email) || ''; }
+};
+const startMfaReset = async () => {
+    const g = mfaGate;
+    if (!g || g.mode !== 'login') return;
+    const email = await sessionEmail();
+    if (!email) { fieldError($('btn-mfa-reset'), 'This account has no email, so this can\u2019t be used. Use a recovery code, or ask Vela support.'); return; }
+    await withBusy($('btn-mfa-reset'), async () => {
+        const { data: s0 } = await supabaseClient.auth.getSession();
+        const uid = s0 && s0.session && s0.session.user.id;
+        const { error } = await supabaseClient.rpc('vela_mfa_reset_start');
+        if (error) { fieldError($('btn-mfa-reset'), mfaResetError(error)); return; }
+        try { localStorage.setItem(MFA_RESET_KEY, JSON.stringify({ uid, at: Date.now() })); } catch (e) { /* private mode */ }
+        const { error: e2 } = await supabaseClient.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: authRedirectUrl() } });
+        if (e2) { fieldError($('btn-mfa-reset'), mfaResetError(e2)); return; }
+        g.resetEmail = email;
+        $('mfa-reset-hint').textContent = `We emailed ${email.replace(/^(.).*(@.*)$/, '$1\u2022\u2022\u2022$2')}. Type the code from it, or tap its link on this device. Check spam if you don\u2019t see it.`;
+        $('btn-mfa-reset').textContent = 'Send the email again';
+        $('mfa-reset-code').hidden = false;
+        setTimeout(() => $('mfa-email-code').focus(), 100);
+    });
+};
+// After the email proof: ask the server to clear two-step, then refresh so this sign-in no longer needs a code.
+const finishMfaReset = async () => {
+    const { error } = await supabaseClient.rpc('vela_mfa_reset_finish');
+    if (error) return error;
+    try { localStorage.removeItem(MFA_RESET_KEY); } catch (e) { /* ignore */ }
+    try { await supabaseClient.auth.refreshSession(); } catch (e) { /* the next refresh picks it up */ }
+    return null;
+};
+const offerMfaSetupAgain = (tries = 0) => setTimeout(() => {
+    // Wait until the sign-in screen has gone, or the question would open behind it
+    if (($('auth-overlay-container').classList.contains('active') || document.documentElement.classList.contains('needs-auth')) && tries < 40) { offerMfaSetupAgain(tries + 1); return; }
+    showConfirm({ title: 'Set up two-step again?', message: 'Two-step verification is off now. Turn it on again with your authenticator app to keep your account safe.', confirmLabel: 'Set it up now', danger: false, onConfirm: () => toggleMfa() });
+}, tries ? 500 : 900);
+const confirmMfaReset = async () => {
+    const g = mfaGate;
+    if (!g || g.mode !== 'login' || !g.resetEmail) return;
+    const inp = $('mfa-email-code');
+    const token = inp.value.replace(/\D/g, '');
+    if (token.length < 6) { fieldError(inp, 'Type the code from the email.'); return; }
+    await withBusy($('btn-mfa-reset-ok'), async () => {
+        const { error } = await supabaseClient.auth.verifyOtp({ email: g.resetEmail, token, type: 'email' });
+        if (error) { fieldError(inp, mfaResetError(error)); return; }
+        const e2 = await finishMfaReset();
+        if (e2) { fieldError(inp, mfaResetError(e2)); return; }
+        mfaGate = null;
+        closeSheet('modal-mfa', true);
+        showToast('Checked. Two-step is cleared, so you\u2019re in.', 'success');
+        if (g.resolve) g.resolve(true);
+        offerMfaSetupAgain();
     });
 };
 const toggleMfa = async () => {

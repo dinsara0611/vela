@@ -88,3 +88,65 @@ revoke all on function public.vela_recovery_hash(text) from public, anon, authen
 grant execute on function public.vela_set_recovery_codes(text[]) to authenticated;
 grant execute on function public.vela_recovery_count() to authenticated;
 grant execute on function public.vela_use_recovery_code(text) to authenticated;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- "Set up two-step again" with email (Vela 4.84). For someone whose authenticator code stopped working and who has
+-- no recovery code. Two proofs are needed, just like two-step itself:
+--   1. vela_mfa_reset_start: called from a sign-in made with the password (or Google) in the last 15 minutes;
+--   2. vela_mfa_reset_finish: called from a sign-in made with the code or link Supabase emailed, within 30 minutes
+--      of step 1 and 15 minutes of that email sign-in.
+-- Only then are the account's two-step entries removed, so the person can sign in and set two-step up again.
+-- Someone with only the password, or only the email, cannot do it.
+-- ---------------------------------------------------------------------------------------------------------------
+create table if not exists public.vela_mfa_reset (
+    user_id uuid primary key references auth.users (id) on delete cascade,
+    started_at timestamptz not null default now()
+);
+alter table public.vela_mfa_reset enable row level security;  -- no policies: only the functions below touch it
+
+-- true when this sign-in used one of the given methods in the last p_minutes minutes (read from the JWT "amr" list)
+create or replace function public.vela_signed_in_with(p_methods text[], p_minutes int)
+returns boolean language sql stable set search_path = '' as $$
+    select exists (
+        select 1 from jsonb_array_elements(coalesce(auth.jwt() -> 'amr', '[]'::jsonb)) a
+        where a ->> 'method' = any (p_methods)
+          and to_timestamp((a ->> 'timestamp')::double precision) > now() - make_interval(mins => p_minutes)
+    );
+$$;
+
+create or replace function public.vela_mfa_reset_start()
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid();
+begin
+    if uid is null then raise exception 'not signed in'; end if;
+    if not public.vela_signed_in_with(array['password', 'oauth'], 15) then
+        raise exception 'sign in with your password again first';
+    end if;
+    insert into public.vela_mfa_reset (user_id, started_at) values (uid, now())
+        on conflict (user_id) do update set started_at = excluded.started_at;
+    return true;
+end; $$;
+
+create or replace function public.vela_mfa_reset_finish()
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid();
+begin
+    if uid is null then raise exception 'not signed in'; end if;
+    if not public.vela_signed_in_with(array['otp', 'magiclink', 'email/signup'], 15) then
+        raise exception 'use the code or link from the email first';
+    end if;
+    if not exists (select 1 from public.vela_mfa_reset r where r.user_id = uid and r.started_at > now() - interval '30 minutes') then
+        raise exception 'reset not started or too old: start again';
+    end if;
+    delete from auth.mfa_factors where user_id = uid;
+    delete from public.vela_mfa_reset where user_id = uid;
+    delete from public.vela_mfa_recovery where user_id = uid;
+    return true;
+end; $$;
+
+revoke all on function public.vela_signed_in_with(text[], int) from public, anon;
+revoke all on function public.vela_mfa_reset_start() from public, anon;
+revoke all on function public.vela_mfa_reset_finish() from public, anon;
+grant execute on function public.vela_signed_in_with(text[], int) to authenticated;
+grant execute on function public.vela_mfa_reset_start() to authenticated;
+grant execute on function public.vela_mfa_reset_finish() to authenticated;
