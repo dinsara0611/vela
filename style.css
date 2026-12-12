@@ -6782,3 +6782,7 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
         flex: 0 0 auto; min-width: 104px; padding: 0 20px;
     }
 }
+.approve-code { display: grid; gap: 4px; }
+.approve-code[hidden] { display: none; }
+.approve-wait-card .approve-code-label { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--text-2); text-align: left; }
+#approve-otp { margin: 4px 0 2px; }

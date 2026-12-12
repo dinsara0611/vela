@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.87.0';
+const APP_VERSION = '4.87.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11397,6 +11397,29 @@ const approveEmailError = (e) => {
     if (/rate|security purposes|too many/i.test(m)) return 'An email was sent a moment ago. Wait a minute, then try again.';
     return m || 'Something went wrong. Try again.';
 };
+// The 6-digit code from the email (shown when the email template has one): it signs in this phone with the
+// email, which is the second proof the server needs to approve it.
+const approveWithEmailCode = async () => {
+    const g = approvalGate;
+    const box = $('approve-otp');
+    const inp = $('approve-code');
+    const msg = $('approve-code-msg');
+    const token = inp.value.replace(/\D/g, '');
+    if (!g || !g.email || token.length < 6 || box.classList.contains('checking')) return;
+    const fail = (text) => {
+        box.classList.remove('checking'); box.classList.add('shake'); setTimeout(() => box.classList.remove('shake'), 420);
+        msg.textContent = text; msg.dataset.error = 'true'; inp.value = ''; paintOtp(box, inp); inp.focus();
+    };
+    box.classList.add('checking'); msg.textContent = 'Checking\u2026'; msg.dataset.error = 'false';
+    const { error } = await supabaseClient.auth.verifyOtp({ email: g.email, token, type: 'email' });
+    if (error) { fail(/expired|invalid|token/i.test(error.message || '') ? 'That code isn\u2019t right or it expired. Check the newest email.' : (error.message || 'Try again.')); return; }
+    const k = deviceKey();
+    try { await deviceRpc('vela_approve_with_email', { p_device: k.id, p_secret: k.secret }); } catch (e) { fail(approveEmailError(e)); return; }
+    try { localStorage.removeItem(APPROVE_EMAIL_KEY); } catch (e) { /* ignore */ }
+    box.classList.remove('checking'); box.classList.add('ok'); msg.textContent = 'Code accepted';
+    await new Promise((r) => setTimeout(r, 450));
+    if (approvalGate === g) endApproveWait(true, '', 'email');
+};
 const approveByEmail = async () => {
     const g = approvalGate;
     if (!g) return;
@@ -11410,7 +11433,13 @@ const approveByEmail = async () => {
         if (error) { $('approve-email-note').textContent = approveEmailError(error); return; }
         try { localStorage.setItem(APPROVE_EMAIL_KEY, JSON.stringify({ at: Date.now() })); } catch (e) { /* private mode */ }
         g.viaEmail = Date.now();
-        $('approve-email-note').innerHTML = `We emailed <b>${escapeHtml(email.replace(/^(.).*(@.*)$/, '$1\u2022\u2022\u2022$2'))}</b>. Open it on <b>this phone</b> and tap <b>Sign in</b>. Check spam if you don\u2019t see it.`;
+        g.email = email;
+        $('approve-email-note').innerHTML = `We emailed <b>${escapeHtml(email.replace(/^(.).*(@.*)$/, '$1\u2022\u2022\u2022$2'))}</b>. Type the 6-digit code from it below, or open it on <b>this phone</b> and tap <b>Sign in</b>. Check spam if you don\u2019t see it.`;
+        $('approve-code-box').hidden = false;
+        $('approve-code').value = '';
+        $('approve-otp').className = 'otp';
+        paintOtp($('approve-otp'), $('approve-code'));
+        setTimeout(() => $('approve-code').focus(), 100);
         btn.textContent = 'Send the email again';
         btn.classList.replace('btn-primary', 'btn-secondary');
     });
@@ -11421,6 +11450,7 @@ const showApproveWait = () => {
     $('approve-wait-note').textContent = 'Open Vela on a phone you already use and tap this number.';
     $('approve-email-note').innerHTML = 'No other phone? We\u2019ll email you a sign-in link. Open it on this phone and tap <b>Sign in</b>.';
     $('btn-approve-email').textContent = 'Approve by email instead';
+    $('approve-code-box').hidden = true;
     $('btn-approve-email').classList.replace('btn-secondary', 'btn-primary');
     $('approve-wait').hidden = false;
     document.body.classList.add('approve-waiting');
@@ -13805,6 +13835,10 @@ const initEvents = () => {
     const mailOtp = () => paintOtp($('mfa-email-otp'), $('mfa-email-code'));
     $('mfa-email-code').addEventListener('input', () => { $('mfa-email-otp').classList.remove('ok'); mfaMailMsg(''); if (mailOtp().length === 6) confirmMfaReset(); });
     $('mfa-email-code').addEventListener('focus', mailOtp);
+    const apOtp = () => paintOtp($('approve-otp'), $('approve-code'));
+    $('approve-code').addEventListener('input', () => { $('approve-code-msg').textContent = ''; if (apOtp().length === 6) approveWithEmailCode(); });
+    $('approve-code').addEventListener('focus', apOtp);
+    $('approve-code').addEventListener('blur', apOtp);
     $('mfa-email-code').addEventListener('blur', mailOtp);
     $('btn-ph-resend').addEventListener('click', () => { phoneShowStep('number'); phoneSend(); });
     $('btn-ph-change').addEventListener('click', () => { try { if (phone.otpAbort) phone.otpAbort.abort(); } catch (e) { /* ignore */ } clearInterval(phone.timer); phoneShowStep('number'); setTimeout(() => $('ph-number').focus(), 50); });
