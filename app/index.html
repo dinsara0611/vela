@@ -62,7 +62,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.86.0">
+    <link rel="stylesheet" href="style.css?v=4.86.1">
 </head>
 <body data-view="dashboard">
 
@@ -1019,23 +1019,23 @@
                     <label class="field-label" for="mfa-code">6-digit code</label>
                     <input type="text" id="mfa-code" class="input mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
                 </div>
-                <button type="button" class="link-btn mfa-help-btn" id="btn-mfa-help" data-action="mfa-help" aria-expanded="false" hidden>No authenticator app? Get a code by email</button>
+                <button type="button" class="link-btn mfa-help-btn" id="btn-mfa-help" data-action="mfa-help" aria-expanded="false" hidden>No authenticator app? Sign in by email</button>
                 <div class="mfa-recover" id="mfa-recover" hidden>
                     <p class="mfa-reset-off" id="mfa-reset-off" role="status" hidden>Getting back in without your authenticator isn't switched on on Vela's server yet. Contact <a href="website/contact.html" target="_blank" rel="noopener">Vela support</a> and we'll help you get back in.</p>
                     <div id="mfa-recover-body">
                     <div class="mfa-reset" id="mfa-reset">
-                        <p class="mfa-reset-title">Get a code by email</p>
-                        <p class="field-hint" id="mfa-reset-hint">We'll email you a 6-digit code. Type it here and you're in, then you can set up your authenticator app again.</p>
-                        <button type="button" class="btn btn-secondary btn-block" id="btn-mfa-reset" data-action="mfa-reset">Email me a code</button>
+                        <p class="mfa-reset-title">Sign in by email</p>
+                        <p class="field-hint" id="mfa-reset-hint">We'll email you a sign-in link. Tap it and you're in, then you can set up your authenticator app again.</p>
+                        <button type="button" class="btn btn-secondary btn-block" id="btn-mfa-reset" data-action="mfa-reset">Email me a sign-in link</button>
                         <div id="mfa-reset-code" hidden>
-                            <p class="field-label mfa-mail-label">Code from the email</p>
+                            <p class="field-label mfa-mail-label">Does your email show a 6-digit code? Type it here</p>
                             <div class="otp" id="mfa-email-otp">
                                 <input type="text" id="mfa-email-code" class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="6-digit code from the email">
                                 <div class="otp-boxes" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
                             </div>
                             <p class="otp-msg" id="mfa-email-msg" role="status"></p>
                             <button type="button" class="btn btn-primary btn-block" id="btn-mfa-reset-ok" data-action="mfa-reset-ok">Check the code</button>
-                            <p class="field-hint mfa-mail-or">Or tap the button in the email on this device: it does the same.</p>
+                            <p class="field-hint mfa-mail-or">The link works on any phone or computer within 30 minutes.</p>
                         </div>
                     </div>
                     <div class="mfa-rec-part">
@@ -2297,7 +2297,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.86.0"></script>
+    <script src="app.js?v=4.86.1"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

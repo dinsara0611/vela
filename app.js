@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.86.0';
+const APP_VERSION = '4.86.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11524,7 +11524,7 @@ const handleSession = async (session) => {
         else if (phone === 'phone') allowed = true; // approved on your other phone: that is the second step
         else {
             let mfa = await needsMfaCode();
-            if (mfa && mfaResetPending(user.id)) {
+            if (mfa && (mfaResetPending(user.id) || await cameFromEmailLink())) {
                 signStep('Setting up two-step again');
                 const err = await finishMfaReset();
                 if (!err) { mfa = false; showToast('Checked. Two-step is cleared, so you\u2019re in.', 'success'); offerMfaSetupAgain(); }
@@ -13936,8 +13936,8 @@ const showMfaSheet = () => {
     $('mfa-email-otp').className = 'otp';
     paintOtp($('mfa-email-otp'), $('mfa-email-code'));
     mfaMailMsg('');
-    $('btn-mfa-reset').textContent = 'Email me a code';
-    $('mfa-reset-hint').textContent = 'We\u2019ll email you a 6-digit code. Type it here and you\u2019re in, then you can set up your authenticator app again.';
+    $('btn-mfa-reset').textContent = 'Email me a sign-in link';
+    $('mfa-reset-hint').textContent = 'We\u2019ll email you a sign-in link. Tap it and you\u2019re in, then you can set up your authenticator app again.';
     g.wrong = 0;
     openOrSwap('modal-mfa');
     setTimeout(() => $('mfa-code').focus(), 350);
@@ -14109,6 +14109,15 @@ const checkMfaRecoveryReady = async () => {
     $('mfa-recover-body').hidden = missing;
 };
 const mfaMailMsg = (text, error) => { const m = $('mfa-email-msg'); m.textContent = text; m.dataset.error = error ? 'true' : 'false'; };
+// This sign-in came from the link in a Vela email in the last 15 minutes (it may be opened on another phone or
+// computer than the one that asked for it; the server still needs the request from the last 30 minutes).
+const cameFromEmailLink = async () => {
+    try {
+        const { data } = await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel();
+        const now = Date.now() / 1000;
+        return ((data && data.currentAuthenticationMethods) || []).some((m) => ['otp', 'magiclink'].includes(m.method) && now - Number(m.timestamp) < 15 * 60);
+    } catch (e) { return false; }
+};
 const sessionEmail = async () => {
     try { const { data } = await supabaseClient.auth.getUser(); return (data && data.user && data.user.email) || ''; } catch (e) { return (state.auth.user && state.auth.user.email) || ''; }
 };
@@ -14126,7 +14135,7 @@ const startMfaReset = async () => {
         const { error: e2 } = await supabaseClient.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: authRedirectUrl() } });
         if (e2) { fieldError($('btn-mfa-reset'), mfaResetError(e2)); return; }
         g.resetEmail = email;
-        $('mfa-reset-hint').textContent = `We emailed ${email.replace(/^(.).*(@.*)$/, '$1\u2022\u2022\u2022$2')}. Type the code from it, or tap its link on this device. Check spam if you don\u2019t see it.`;
+        $('mfa-reset-hint').innerHTML = `We emailed <b>${escapeHtml(email.replace(/^(.).*(@.*)$/, '$1\u2022\u2022\u2022$2'))}</b>. Open that email and tap <b>Sign in</b>: you come straight into Vela, then you can set up your authenticator app again. Check spam if you don\u2019t see it.`;
         $('btn-mfa-reset').textContent = 'Send the email again';
         $('mfa-reset-code').hidden = false;
         $('mfa-email-code').value = '';
