@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.79.0';
+const APP_VERSION = '4.80.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2624,7 +2624,7 @@ const openPremium = () => { premiumStep = -1; renderPremium(); openSheet('modal-
 const accentRgb = () => { const v = (getComputedStyle(document.documentElement).getPropertyValue('--primary-rgb') || '').split(',').map((x) => Number(x.trim())); return v.length === 3 && v.every((x) => x >= 0 && x <= 255) ? v : [155, 81, 224]; };
 const LOOK_KEY = 'vela-look';
 // [key, name, colour, gradient end]: the CSS for each is in style.css (html[data-accent]).
-const LOOK_ACCENTS = [['violet', 'Violet', '#9b51e0'], ['indigo', 'Indigo', '#6366f1'], ['blue', 'Blue', '#3b82f6'], ['cyan', 'Cyan', '#06b6d4'], ['teal', 'Teal', '#14b8a6'], ['green', 'Green', '#22c55e'], ['gold', 'Gold', '#eab308'], ['orange', 'Orange', '#f97316'], ['red', 'Red', '#ef4444'], ['pink', 'Pink', '#ec4899'], ['aurora', 'Aurora', '#8b5cf6', '#ec4899'], ['ocean', 'Ocean', '#06b6d4', '#2563eb'], ['sunset', 'Sunset', '#f97316', '#db2777'], ['forest', 'Forest', '#22c55e', '#0d9488'], ['flame', 'Flame', '#f59e0b', '#dc2626'], ['galaxy', 'Galaxy', '#6366f1', '#c026d3'], ['candy', 'Candy', '#f472b6', '#fb923c'], ['lagoon', 'Lagoon', '#2dd4bf', '#6366f1'], ['royal', 'Royal', '#2563eb', '#9333ea'], ['lime', 'Lime', '#84cc16', '#06b6d4']];
+const LOOK_ACCENTS = [['violet', 'Violet', '#9b51e0'], ['indigo', 'Indigo', '#6366f1'], ['blue', 'Blue', '#3b82f6'], ['cyan', 'Cyan', '#06b6d4'], ['teal', 'Teal', '#14b8a6'], ['green', 'Green', '#22c55e'], ['gold', 'Gold', '#eab308'], ['orange', 'Orange', '#f97316'], ['red', 'Red', '#ef4444'], ['pink', 'Pink', '#ec4899'], ['glow', 'Glow', '#14b88a', '#ff6a2b'], ['aurora', 'Aurora', '#8b5cf6', '#ec4899'], ['ocean', 'Ocean', '#06b6d4', '#2563eb'], ['sunset', 'Sunset', '#f97316', '#db2777'], ['forest', 'Forest', '#22c55e', '#0d9488'], ['flame', 'Flame', '#f59e0b', '#dc2626'], ['galaxy', 'Galaxy', '#6366f1', '#c026d3'], ['candy', 'Candy', '#f472b6', '#fb923c'], ['lagoon', 'Lagoon', '#2dd4bf', '#6366f1'], ['royal', 'Royal', '#2563eb', '#9333ea'], ['lime', 'Lime', '#84cc16', '#06b6d4']];
 const LOOK_FONTS = [['vela', 'Vela', 'Outfit and Inter', "'Outfit', sans-serif"], ['system', 'Phone', 'Your phone\u2019s font', 'system-ui, sans-serif'], ['rounded', 'Rounded', 'Soft and friendly', "'Nunito', sans-serif"], ['clear', 'Clear', 'Easiest to read', "'Atkinson Hyperlegible', sans-serif"]];
 const LOOK_FONT_URL = { rounded: 'Nunito:wght@400;500;600;700;800', clear: 'Atkinson+Hyperlegible:wght@400;700' };
 const LOOK_SIZES = [['small', 'Small', '93.75%'], ['normal', 'Normal', ''], ['large', 'Large', '112.5%'], ['larger', 'Larger', '125%']];
@@ -2635,6 +2635,7 @@ const LOOK_ICONS = [['vela', 'Vela', ['#241a4e', '#0b0a12'], false], ['light', '
 // "My color": the icon in Vela's own color. Android can't paint an icon, so there is one icon per ready-made color
 // (VelaIcon.COLORS) and a color of your own gets the closest one.
 const colorIconKey = () => {
+    if (look.accent === 'glow') return 'forest'; // no Glow launcher icon yet: the closest one
     if (look.accent !== 'custom') return LOOK_ACCENTS.some((a) => a[0] === look.accent) ? look.accent : 'violet';
     if (!isHex(look.custom)) return 'violet';
     const [r, g, b] = hexRgb(look.custom);
@@ -2743,7 +2744,7 @@ const photoColor = (file) => new Promise((resolve) => {
     img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
     img.src = url;
 });
-const lookDefaults = () => ({ accent: 'violet', custom: null, vars: null, font: 'vela', size: 'normal', order: LOOK_HOME.map((h) => h[0]), off: [] });
+const lookDefaults = () => ({ v: 5, accent: 'glow', custom: null, vars: null, font: 'vela', size: 'normal', order: LOOK_HOME.map((h) => h[0]), off: [] });
 const loadLook = () => {
     const d = lookDefaults();
     let saved = null;
@@ -2751,7 +2752,10 @@ const loadLook = () => {
     if (!saved || typeof saved !== 'object') return d;
     const keys = d.order;
     const order = Array.isArray(saved.order) ? saved.order.filter((k, i, a) => keys.includes(k) && a.indexOf(k) === i) : [];
+    // Vela 5: the default colour became Glow. Anyone still on the old default (violet) moves to it once.
+    if (!saved.v && (saved.accent === 'violet' || !saved.accent)) saved.accent = 'glow';
     return {
+        v: 5,
         accent: LOOK_ACCENTS.some((a) => a[0] === saved.accent) || (saved.accent === 'custom' && isHex(saved.custom)) ? saved.accent : d.accent,
         custom: isHex(saved.custom) ? saved.custom : null,
         vars: saved.accent === 'custom' && isHex(saved.custom) ? customVars(saved.custom) : null,

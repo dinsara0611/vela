@@ -6684,3 +6684,114 @@ html.mfa-wait #modal-mfa .sheet-grabber { visibility: hidden; }
     .tabbar { justify-content: space-around; }
     .appbar .rate-chip { display: none; }
 }
+
+/* =========================================================================
+   Glow: the default colour from Vela 5. Near-black with a green glow on one side and orange on the other,
+   like dark glass lit from below. Buttons and highlights are orange; the green is the second light.
+   ========================================================================= */
+:root { --mesh-a: var(--primary-rgb); --mesh-b: var(--primary-hi-rgb); }
+html[data-accent="glow"] {
+    --primary: #ff9a5c; --primary-solid: #e8561c; --primary-grad: linear-gradient(135deg, #ff8a3d, #ee4f17);
+    --primary-glow: rgba(255, 106, 43, 0.42); --primary-soft: rgba(255, 106, 43, 0.15);
+    --accent-grad: linear-gradient(120deg, #17b890 0%, #ff6a2b 100%);
+    --primary-rgb: 255, 106, 43; --primary-hi-rgb: 255, 154, 92; --ambient-1: rgba(23, 184, 144, 0.05);
+    --mesh-a: 23, 184, 144; --mesh-b: 255, 106, 43;
+    --on-primary: #fff;
+    --hero-bg: radial-gradient(90% 70% at 0% 100%, rgba(23, 184, 144, 0.55), transparent 62%), radial-gradient(80% 70% at 100% 85%, rgba(255, 106, 43, 0.6), transparent 60%), linear-gradient(180deg, #0c0d0e, #121414);
+    --hero-shadow: 0 18px 40px -20px rgba(255, 106, 43, 0.45);
+}
+html[data-theme="light"][data-accent="glow"] {
+    --primary: #d9480f; --primary-solid: #d9480f; --primary-grad: linear-gradient(135deg, #f76b22, #d9480f);
+    --primary-glow: rgba(217, 72, 15, 0.26); --primary-soft: rgba(217, 72, 15, 0.09);
+    --accent-grad: linear-gradient(120deg, #0f9f7a 0%, #f76b22 100%);
+    --primary-rgb: 217, 72, 15; --primary-hi-rgb: 217, 72, 15; --ambient-1: rgba(15, 159, 122, 0.06);
+    --mesh-a: 23, 184, 144; --mesh-b: 255, 106, 43;
+}
+
+/* Phones: the reference look. */
+@media (max-width: 959px) {
+    html:not([data-theme="light"]) body { background: #050506; }
+    /* the top card is dark glass; the light comes up from the bottom corners in two colours and drifts slowly */
+    .main.has-panel::before {
+        background:
+            radial-gradient(85% 55% at 0% 82%, rgba(var(--mesh-a), 0.85), transparent 70%),
+            radial-gradient(80% 55% at 100% 62%, rgba(var(--mesh-b), 0.9), transparent 68%),
+            radial-gradient(60% 40% at 50% 0%, rgba(255, 255, 255, 0.05), transparent 70%),
+            linear-gradient(180deg, #0b0c0d 0%, #111314 55%, #141617 100%) !important;
+        background-size: 150% 150%, 150% 150%, 100% 100%, 100% 100% !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 30px 60px -36px rgba(var(--mesh-b), 0.55) !important;
+        animation: v5Drift 16s ease-in-out infinite alternate !important;
+    }
+    @keyframes v5Drift {
+        0%   { background-position: 0% 70%, 100% 50%, 0 0, 0 0; }
+        50%  { background-position: 20% 55%, 80% 75%, 0 0, 0 0; }
+        100% { background-position: 8% 80%, 94% 40%, 0 0, 0 0; }
+    }
+    .v5-big { font-weight: 500; font-size: 2.15rem; letter-spacing: -0.035em; }
+    /* the main balance box: like the green "Total balance" card, glass tinted by the glow */
+    .hero-stack {
+        background: linear-gradient(180deg, rgba(var(--mesh-a), 0.28), rgba(var(--mesh-a), 0.12)) !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 20px 40px -24px rgba(0, 0, 0, 0.8) !important;
+    }
+    .hero-stack .flow { background: rgba(0, 0, 0, 0.22) !important; border-color: rgba(255, 255, 255, 0.1) !important; border-radius: 18px; }
+    .on-panel.view-bar { background: rgba(255, 255, 255, 0.07) !important; }
+
+    /* cards: dark smoked glass with a fine light edge */
+    html:not([data-theme="light"]) {
+        --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
+        --glass-line: rgba(255, 255, 255, 0.1);
+        --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+    /* the savings and debt tiles carry a little of the glow, like the pocket cards */
+    .tile-row .tile:first-child { background: radial-gradient(90% 80% at 100% 100%, rgba(var(--mesh-a), 0.28), transparent 70%), var(--glass) !important; }
+    .tile-row .tile:last-child { background: radial-gradient(90% 80% at 100% 100%, rgba(var(--mesh-b), 0.26), transparent 70%), var(--glass) !important; }
+    .cashflow-card, .insight-card, #ai-card { background: radial-gradient(80% 90% at 100% 100%, rgba(var(--mesh-b), 0.22), transparent 70%), radial-gradient(70% 80% at 0% 100%, rgba(var(--mesh-a), 0.18), transparent 70%), var(--glass) !important; }
+
+    /* Income / Expense: the main one is a white pill like "Send", the other is glass */
+    .home-actions .btn, .act-pill { border-radius: 999px !important; height: 52px; }
+    html:not([data-theme="light"]) .home-actions .btn:last-child, html:not([data-theme="light"]) .act-pill:last-child { background: #fff !important; color: #111 !important; border-color: transparent !important; }
+    html:not([data-theme="light"]) .home-actions .btn:last-child .ic, html:not([data-theme="light"]) .act-pill:last-child .ic { color: #111 !important; }
+
+    /* the + button: a round glow button */
+    .fab { background: var(--accent-grad) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 14px 30px -10px rgba(var(--mesh-b), 0.7) !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; }
+
+    /* bottom bar: each button its own glass circle; the open page a lighter wide pill */
+    .tabbar { background: rgba(14, 15, 16, 0.55) !important; }
+    .tab { background: rgba(255, 255, 255, 0.06) !important; border: 1px solid rgba(255, 255, 255, 0.08); }
+    .tab.active { background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.14)) !important; border-color: rgba(255, 255, 255, 0.22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 24px -8px rgba(var(--mesh-b), 0.8) !important; }
+    html[data-theme="light"] .tab { background: rgba(19, 18, 24, 0.05) !important; border-color: rgba(19, 18, 24, 0.06); }
+    html[data-theme="light"] .tab.active { background: #131218 !important; }
+
+    /* motion: cards rise in one after another when a page opens; pressing gives a soft squeeze */
+    .view.active > * { animation: v5Rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .view.active > *:nth-child(2) { animation-delay: 50ms; }
+    .view.active > *:nth-child(3) { animation-delay: 100ms; }
+    .view.active > *:nth-child(4) { animation-delay: 150ms; }
+    .view.active > *:nth-child(5) { animation-delay: 200ms; }
+    .view.active > *:nth-child(6) { animation-delay: 250ms; }
+    .view.active > *:nth-child(n+7) { animation-delay: 300ms; }
+    @keyframes v5Rise { from { opacity: 0; transform: translateY(16px) scale(0.985); } }
+    .card, .tile, .tx, .row-btn, .home-actions .btn, .chip { transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+    .card:active, .tile:active, .tx:active, .row-btn:active, .home-actions .btn:active { transform: scale(0.975); }
+    .hero-amount { animation: v5Num 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes v5Num { from { opacity: 0; filter: blur(8px); transform: translateY(8px); } }
+}
+@media (max-width: 959px) and (prefers-reduced-motion: reduce) {
+    .main.has-panel::before, .view.active > *, .hero-amount { animation: none !important; }
+}
+/* Computers: with Glow, the highlighted card is dark glass lit green and orange from below, like the phone card */
+@media (min-width: 960px) {
+    html[data-accent="glow"] .dk-hl {
+        background:
+            radial-gradient(85% 70% at 0% 100%, rgba(23, 184, 144, 0.8), transparent 68%),
+            radial-gradient(80% 70% at 100% 80%, rgba(255, 106, 43, 0.85), transparent 66%),
+            linear-gradient(180deg, #0c0d0e, #151718) !important;
+        color: #fff !important;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background-size: 140% 140%, 140% 140%, auto !important;
+        animation: dkGlowDrift 14s ease-in-out infinite alternate;
+    }
+    @keyframes dkGlowDrift { from { background-position: 0% 100%, 100% 80%, 0 0; } to { background-position: 20% 70%, 80% 100%, 0 0; } }
+}
+@media (min-width: 960px) and (prefers-reduced-motion: reduce) { html[data-accent="glow"] .dk-hl { animation: none; } }
