@@ -1,0 +1,2247 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <base href="../">
+    <meta charset="UTF-8">
+    <meta name="google-site-verification" content="hCCE8lblhZFPk3oICoinJijsF_ck2I2if-_JAf01URU" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Vela · Money</title>
+    <meta name="description" content="Track spending, income, budgets, bills, savings goals and debts in USD and LKR.">
+
+    <!-- Apply saved theme / lock / onboarding state before first paint -->
+    <script>
+        (function () {
+            var theme = 'dark', onboarded = false, locked = false;
+            try {
+                var saved = JSON.parse(localStorage.getItem('VELA_STATE') || 'null');
+                if (saved && saved.config && saved.config.theme) theme = saved.config.theme;
+                else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) theme = 'light';
+                onboarded = !!(saved && saved.auth && saved.auth.completedOnboarding);
+                locked = !!(saved && saved.config && saved.config.lock && saved.config.lock.enabled);
+            } catch (e) { /* storage blocked */ }
+            var root = document.documentElement;
+            root.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+            if (!onboarded) root.classList.add('needs-auth');
+            if (locked) root.classList.add('is-locked');
+            // Customize Vela: accent colour, font and text size (kept on this phone).
+            try {
+                var look = JSON.parse(localStorage.getItem('vela-look') || 'null') || {};
+                var acc = (look.v === 5 && look.accent === 'glow') ? 'violet' : look.accent;
+                if (acc && acc !== 'violet') root.setAttribute('data-accent', acc);
+                if (look.accent === 'custom' && look.vars && look.vars[theme === 'light' ? 'light' : 'dark']) {
+                    var cv = look.vars[theme === 'light' ? 'light' : 'dark'];
+                    for (var k in cv) if (/^--[a-z0-9-]+$/.test(k)) root.style.setProperty(k, String(cv[k]));
+                }
+                if (look.font && look.font !== 'vela') root.setAttribute('data-font', look.font);
+                var sizes = { small: '93.75%', large: '112.5%', larger: '125%' };
+                if (sizes[look.size]) root.style.fontSize = sizes[look.size];
+                var fonts = { rounded: 'Nunito:wght@400;500;600;700;800', clear: 'Atkinson+Hyperlegible:wght@400;700' };
+                if (fonts[look.font]) {
+                    var l = document.createElement('link');
+                    l.rel = 'stylesheet';
+                    l.href = 'https://fonts.googleapis.com/css2?family=' + fonts[look.font] + '&display=swap';
+                    document.head.appendChild(l);
+                }
+            } catch (e) { /* default look */ }
+        })();
+    </script>
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" id="meta-theme-color" content="#000000">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Vela">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="icon" type="image/png" href="icon-192.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css?v=4.83.0">
+</head>
+<body data-view="dashboard">
+
+    <!-- ================= SPLASH ================= -->
+    <div class="splash" id="splash" aria-label="Welcome to Vela (tap to enter)">
+        <div class="splash-center">
+            <div class="splash-mark">
+                <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="splash-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#FFFFFF"/>
+                            <stop offset="35%" stop-color="#D6B8FF"/>
+                            <stop offset="70%" stop-color="#B17AFF"/>
+                            <stop offset="100%" stop-color="#FF2A5F"/>
+                        </linearGradient>
+                    </defs>
+                    <path class="sp-a" pathLength="700" d="M 50 14 L 50 100 M 42 26 L 42 90 L 16 85 Z" stroke="url(#splash-grad)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path class="sp-b" pathLength="700" d="M 58 20 C 80 40, 92 62, 98 80 L 58 96 Z" stroke="url(#splash-grad)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path class="sp-c" pathLength="700" d="M 14 108 C 30 101, 44 101, 60 108 S 90 115, 106 107" stroke="url(#splash-grad)" stroke-width="4" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <div class="splash-text">
+                <h1 class="splash-title">Vela</h1>
+                <span class="splash-sub">Money · Savings · Budgets</span>
+            </div>
+        </div>
+        <div class="splash-line"></div>
+    </div>
+    <script>
+        (function () {
+            var el = document.getElementById('splash');
+            if (!el) return;
+            try { if (sessionStorage.getItem('vela-splash')) { el.remove(); return; } } catch (e) { /* storage blocked */ }
+            // In the Android app, Android's own launch screen is on top for a moment; the app starts the animation once it's gone.
+            if (!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) el.classList.add('play');
+        })();
+    </script>
+
+    <!-- ================= ICON SPRITE ================= -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+        <defs>
+            <symbol id="logo-sail" viewBox="0 0 24 24">
+                <path d="M8.5 6 L8.5 18 L4 17 Z" fill="rgba(155, 81, 224, 0.3)" stroke="#9b51e0" stroke-width="1.5" stroke-linejoin="round"/>
+                <line x1="9.5" y1="4" x2="9.5" y2="20" stroke="#8e8e9f" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M10.5 5 Q17 11, 19 16 L10.5 19 Z" fill="#ff2a5f" stroke="#ff2a5f" stroke-width="1.5" stroke-linejoin="round"/>
+            </symbol>
+            <symbol id="sail-outline" viewBox="0 0 24 24">
+                <path d="M8.5 6 L8.5 18 L4 17 Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+                <line x1="9.5" y1="4" x2="9.5" y2="20" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                <path d="M10.5 5 Q17 11, 19 16 L10.5 19 Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+            </symbol>
+            <!-- UI -->
+            <symbol id="i-home" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+            <symbol id="i-activity" viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></symbol>
+            <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></symbol>
+            <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+            <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-2.33-1.5L14.33 21 12 19.5 9.67 21l-2.34-1.5L5 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+            <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
+            <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 21h18"/><rect x="5" y="11" width="3.2" height="7" rx="1"/><rect x="10.4" y="5" width="3.2" height="13" rx="1"/><rect x="15.8" y="14" width="3.2" height="4" rx="1"/></symbol>
+            <symbol id="i-pie" viewBox="0 0 24 24"><path d="M21.2 15.9A10 10 0 1 1 8 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></symbol>
+            <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+            <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="4"/><path d="M12 4.5V8M9 13.5v.5M15 13.5v.5M9.5 17h5M2 13v2M22 13v2"/><circle cx="12" cy="3.5" r="1.2"/></symbol>
+            <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+            <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+            <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+            <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+            <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+            <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.9 4.2A10 10 0 0 1 12 4c6.4 0 10 8 10 8a17 17 0 0 1-2.6 3.6"/><path d="M6.6 6.6C3.8 8.3 2 12 2 12s3.6 8 10 8a9.8 9.8 0 0 0 5.4-1.6"/><path d="M14.1 14.1a3 3 0 0 1-4.2-4.2"/><path d="m2 2 20 20"/></symbol>
+            <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+            <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+            <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+            <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2M12 20.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1.5 12h2M20.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></symbol>
+            <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+            <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+            <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+            <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M18 13l-6 6-6-6"/></symbol>
+            <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="m19 6-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></symbol>
+            <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+            <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+            <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+            <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></symbol>
+            <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+            <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+            <symbol id="i-at" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></symbol>
+            <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+            <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+            <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
+            <symbol id="i-face" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1"/><path d="M15 9.5v1"/><path d="M12 9.5v3.5h-1"/><path d="M9.5 15.5a3.5 3.5 0 0 0 5 0"/></symbol>
+            <symbol id="i-fingerprint" viewBox="0 0 24 24"><path d="M12 11a2 2 0 0 0-2 2c0 3-.5 5.5-2 7.5"/><path d="M14 13c0 2.5-.3 4.8-1 7"/><path d="M6.3 17.5C7 16 7.3 14.5 7.3 13a4.7 4.7 0 0 1 9.4 0c0 1-.1 2-.2 3"/><path d="M4.5 13.5a7.5 7.5 0 0 1 15-1.5c0 1.3 0 2.6-.2 3.8"/><path d="M5.6 7a8.9 8.9 0 0 1 12.8 0"/></symbol>
+            <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol>
+            <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 5.5 4.8"/></symbol>
+            <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3" fill="currentColor"/></symbol>
+            <symbol id="i-backspace" viewBox="0 0 24 24"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="m18 9-6 6M12 9l6 6"/></symbol>
+            <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+            <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+            <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+            <symbol id="i-deposit" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+            <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h12v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.2" fill="currentColor"/></symbol>
+            <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+            <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H7a5 5 0 1 1 .9-9.92A6 6 0 0 1 19.5 11a4 4 0 0 1-2 8z"/></symbol>
+            <symbol id="i-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></symbol>
+            <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></symbol>
+            <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></symbol>
+            <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/></symbol>
+            <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+            <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+            <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+            <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.4-.5-.8-.5-1.2 0-1 .8-1.7 1.7-1.7H16a5 5 0 0 0 5-5C21 6.4 17 3 12 3Z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="14.5" cy="7" r="1.2"/></symbol>
+            <!-- Category icons -->
+            <symbol id="c-Food" viewBox="0 0 24 24"><path d="M4 3v7a3 3 0 0 0 3 3v8"/><path d="M10 3v7a3 3 0 0 1-3 3"/><path d="M7 3v6"/><path d="M18 21V3c-2.2 0-4 2.5-4 6v4h4"/></symbol>
+            <symbol id="c-Utilities" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+            <symbol id="c-Rent" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v12h14V9"/><path d="M10 21v-6h4v6"/></symbol>
+            <symbol id="c-Subscriptions" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M15.5 10.5a3.5 3.5 0 1 0 .9 3.4"/><path d="M16.6 8.6v2.2h-2.2"/></symbol>
+            <symbol id="c-Entertainment" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/></symbol>
+            <symbol id="c-Travel" viewBox="0 0 24 24"><path d="M5 16V11.5l1.7-4.3A2 2 0 0 1 8.6 6h6.8a2 2 0 0 1 1.9 1.2l1.7 4.3V16"/><path d="M3.5 16h17v2.5a1 1 0 0 1-1 1h-1.5a1 1 0 0 1-1-1V18H7v.5a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1z"/><path d="M5 11.5h14"/><path d="M7.5 14.5h.01M16.5 14.5h.01"/></symbol>
+            <symbol id="c-Health" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></symbol>
+            <symbol id="c-Shopping" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></symbol>
+            <symbol id="c-Other" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+            <symbol id="c-Salary" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></symbol>
+            <symbol id="c-Freelance" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></symbol>
+            <symbol id="c-Business" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></symbol>
+            <symbol id="c-Gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9"/><path d="M12 8v13"/><path d="M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5h4zM12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5h-4z"/></symbol>
+            <symbol id="c-Investment" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+            <symbol id="c-OtherIncome" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1.4-1.3-2.5-3-2.5s-3 1-3 2.3c0 3 6 1.7 6 4.7 0 1.4-1.3 2.5-3 2.5s-3-1.1-3-2.5"/></symbol>
+            <symbol id="x-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+            <symbol id="x-school" viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></symbol>
+            <symbol id="x-coffee" viewBox="0 0 24 24"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 2v3M12 2v3"/></symbol>
+            <symbol id="x-paw" viewBox="0 0 24 24"><circle cx="5.5" cy="10" r="2"/><circle cx="9" cy="5.5" r="2"/><circle cx="15" cy="5.5" r="2"/><circle cx="18.5" cy="10" r="2"/><path d="M12 12c-3 0-5.5 3.5-5.5 6a2.5 2.5 0 0 0 3.5 2.3c1-.4 1.5-.6 2-.6s1 .2 2 .6A2.5 2.5 0 0 0 17.5 18c0-2.5-2.5-6-5.5-6z"/></symbol>
+            <symbol id="x-gym" viewBox="0 0 24 24"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></symbol>
+            <symbol id="x-plane" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></symbol>
+            <symbol id="x-tools" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></symbol>
+            <symbol id="x-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+            <symbol id="x-fuel" viewBox="0 0 24 24"><path d="M3 22h12M4 9h10M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.83a2 2 0 0 0-.59-1.42L18 5"/></symbol>
+            <symbol id="x-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+        </defs>
+    </svg>
+
+    <div class="app">
+        <!-- ================= SIDEBAR (desktop) ================= -->
+        <aside class="sidebar" aria-label="Main navigation">
+            <div class="sidebar-brand">
+                <span class="brand-mark" aria-hidden="true"><svg><use href="#logo-sail"/></svg></span>
+                <span class="gradient-text">Vela</span><span class="vp-word">Premium</span>
+            </div>
+            <button class="btn btn-primary btn-block" type="button" data-action="quick-add" data-tip="New entry" aria-label="New entry"><svg class="ic"><use href="#i-plus"/></svg> New entry</button>
+            <nav class="sidebar-nav">
+                <button class="side-link active" type="button" data-tab="dashboard" data-tip="Home"><svg class="ic"><use href="#i-home"/></svg>Home</button>
+                <button class="side-link" type="button" data-tab="activity" data-tip="Activity"><svg class="ic"><use href="#i-activity"/></svg>Activity</button>
+                <button class="side-link" type="button" data-tab="plan" data-tip="Plan"><svg class="ic"><use href="#i-plan"/></svg>Plan</button>
+                <button class="side-link" type="button" data-tab="analytics" data-tip="Insights"><svg class="ic"><use href="#i-pie"/></svg>Insights</button>
+                <button class="side-link" type="button" data-tab="settings" data-tip="Settings"><svg class="ic"><use href="#i-settings"/></svg>Settings</button>
+            </nav>
+            <button class="sidebar-profile" type="button" data-tab="settings" data-tip="Your account">
+                <span class="avatar avatar-sm" data-avatar></span>
+                <span class="sidebar-profile-text"><span data-user-name>Guest</span><span data-user-kind>On this device</span></span>
+            </button>
+        </aside>
+
+        <div class="main">
+            <!-- ================= APP BAR ================= -->
+            <header class="appbar" id="appbar">
+                <div class="appbar-lead">
+                    <span class="brand-mark" aria-hidden="true"><svg><use href="#logo-sail"/></svg></span>
+                    <div class="appbar-titles">
+                        <span class="vp-name" aria-label="Vela Premium"><b>Vela</b><span class="vp-word">Premium</span></span>
+                        <h1 class="page-title" id="page-title">Home</h1>
+                        <button class="rate-chip" type="button" id="rate-chip">
+                            <span class="status-dot" id="connection-indicator"></span>
+                            <span id="current-rate-display">1 USD = 300.00 LKR</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="appbar-actions">
+                    <button class="icon-btn bordered notif-btn" type="button" id="btn-notifs" data-action="open-notifs" aria-label="Notifications"><svg class="ic"><use href="#i-bell"/></svg></button>
+                    <button class="icon-btn bordered bot-btn" type="button" data-action="open-bot" aria-label="Ask Vela AI"><svg class="ic"><use href="#i-bot"/></svg></button>
+                    <button class="currency-chip" type="button" id="currency-btn" aria-label="Change the currency amounts are shown in">
+                        <span id="currency-code">USD</span>
+                        <svg class="ic ic-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+                    </button>
+                    <button class="icon-btn bordered" type="button" id="theme-toggle-btn" aria-label="Switch light or dark theme">
+                        <svg class="ic theme-icon-dark"><use href="#i-moon"/></svg>
+                        <svg class="ic theme-icon-light"><use href="#i-sun"/></svg>
+                    </button>
+                </div>
+            </header>
+
+            <main class="content" id="content">
+
+                <!-- ================= HOME ================= -->
+                <section class="view active" id="tab-dashboard">
+                    <article class="hero">
+                        <svg class="hero-sail" aria-hidden="true"><use href="#sail-outline"/></svg>
+                        <div class="hero-top">
+                            <span class="hero-label-row"><span class="hero-label" id="dash-month-label">This month's balance</span><span class="hero-minus" id="dash-minus" hidden>Minus balance</span><button type="button" class="hero-eye" id="btn-hide-balance" data-hide-balance="" aria-pressed="false" aria-label="Hide balance" hidden></button></span>
+                        </div>
+                        <div class="hero-amount amount" id="dash-balance" data-cents>$0.00</div>
+                        <span class="pill" id="dash-spend-trend" data-trend="flat"><svg class="ic"><use href="#i-arrow-up"/></svg><span id="dash-spend-trend-text">—</span></span>
+                        <div class="hero-sub" id="dash-balance-sub">Income minus spending</div>
+                        <div class="hero-stack">
+                        <div class="flow-row">
+                            <button class="flow flow-in" type="button" data-goto-activity="income">
+                                <span class="flow-icon"><svg class="ic"><use href="#i-arrow-down"/></svg></span>
+                                <span class="flow-text"><span>Income</span><span class="amount" id="dash-income">$0.00</span></span>
+                            </button>
+                            <button class="flow flow-out" type="button" data-goto-activity="expense">
+                                <span class="flow-icon"><svg class="ic"><use href="#i-arrow-up"/></svg></span>
+                                <span class="flow-text"><span>Spent</span><span class="amount" id="dash-spent">$0.00</span></span>
+                            </button>
+                        </div>
+                        <div class="hero-budget">
+                            <div class="meter" role="progressbar" aria-label="Monthly budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dash-budget-meter"><div class="meter-fill" id="dash-budget-fill"></div></div>
+                            <div class="meter-row"><span id="dash-budget-desc">0% of budget</span><span id="dash-budget-left"><strong>$0.00</strong> left</span></div>
+                        </div>
+                        </div>
+                    </article>
+
+                    <div class="home-actions">
+                        <button class="act-pill" type="button" data-action="add-income"><svg class="ic"><use href="#i-arrow-down"/></svg>Income</button>
+                        <button class="act-round" type="button" data-action="add-transfer" aria-label="Move money between accounts"><svg class="ic"><use href="#i-swap"/></svg></button>
+                        <button class="act-pill" type="button" data-action="add-expense"><svg class="ic"><use href="#i-arrow-up"/></svg>Expense</button>
+                    </div>
+
+                    <section class="card card-list recent-card">
+                        <div class="card-head" style="margin-bottom:0">
+                            <h2 class="card-title">Recent transactions</h2>
+                            <button class="link-btn" type="button" data-recent-view-all aria-label="View all entries">View all <svg class="ic ic-sm"><use href="#i-chevron"/></svg></button>
+                        </div>
+                        <div class="segmented segmented-full recent-scope" id="recent-scope" role="group" aria-label="Show entries of" hidden>
+                            <button type="button" data-recent-all="0" aria-pressed="true">This account</button>
+                            <button type="button" data-recent-all="1" aria-pressed="false">All accounts</button>
+                        </div>
+                        <ul class="tx-list" id="recent-list"></ul>
+                    </section>
+
+                    <div id="dash-bank-nudge"></div>
+                    <div id="dash-trip"></div>
+                    <div id="dash-sections"></div>
+                    <div id="dash-fixed"></div>
+
+                    <div class="tile-row">
+                        <button class="tile card glow" type="button" data-goto-plan="goals" style="--glow:var(--pal-green)">
+                            <span class="tile-label"><span class="tile-icon"><svg class="ic"><use href="#i-target"/></svg></span>Saved</span>
+                            <span class="tile-value" id="dash-total-savings">$0.00</span>
+                            <span class="tile-meta" id="dash-savings-status">No goals yet</span>
+                        </button>
+                        <button class="tile card glow" type="button" data-goto-plan="debts" style="--glow:var(--pal-orange)">
+                            <span class="tile-label"><span class="tile-icon"><svg class="ic"><use href="#i-users"/></svg></span>Debts</span>
+                            <span class="tile-value" id="dash-debts">$0.00</span>
+                            <span class="tile-meta" id="dash-debts-meta">Nothing owed</span>
+                        </button>
+                    </div>
+
+                    <section class="card accounts-card" id="accounts-card">
+                        <div class="card-head">
+                            <div>
+                                <h2 class="card-title">Accounts</h2>
+                                <div class="card-sub">Tap to switch · hold for more</div><span class="amount" id="networth" hidden></span>
+                            </div>
+                            <button class="btn btn-secondary btn-xs" type="button" data-action="add-transfer"><svg class="ic ic-sm"><use href="#i-swap"/></svg> Transfer</button>
+                        </div>
+                        <div class="account-strip" id="account-strip"></div>
+                    </section>
+
+                    <section id="due-section" hidden>
+                        <div class="section-head" style="margin-bottom:var(--sp-2)">
+                            <h2>Payments <span class="pay-summary" id="pay-summary"></span></h2>
+                            <button class="link-btn" type="button" data-goto-plan="bills">Fixed <svg class="ic ic-sm"><use href="#i-chevron"/></svg></button>
+                        </div>
+                        <div class="pay-wrap" id="due-list"></div>
+                    </section>
+
+                    <section class="card cashflow-card">
+                        <div class="card-head">
+                            <h2 class="card-title">Cash flow</h2>
+                            <div class="segmented" role="group" aria-label="Chart range">
+                                <button type="button" class="chart-time-btn" data-range="30" aria-pressed="true">30 days</button>
+                                <button type="button" class="chart-time-btn" data-range="12m" aria-pressed="false">12 months</button>
+                            </div>
+                        </div>
+                        <div class="chart-legend" id="dash-legend" style="margin-bottom:var(--sp-2)">
+                            <span><i style="--c:var(--income)"></i>Income</span><span><i style="--c:var(--chart-out)"></i>Spent</span>
+                        </div>
+                        <div class="chart-box">
+                            <canvas id="dashboard-trend-chart" role="img" aria-label="Income and spending chart"></canvas>
+                            <div class="chart-empty" id="dashboard-chart-empty" hidden></div>
+                        </div>
+                    </section>
+
+                </section>
+
+                <!-- ================= ACTIVITY ================= -->
+                <section class="view" id="tab-activity">
+                    <div class="month-nav">
+                        <button class="icon-btn bordered" type="button" id="month-prev" aria-label="Previous month"><svg class="ic"><use href="#i-chevron-left"/></svg></button>
+                        <div class="month-label" id="month-label" aria-live="polite">November 2026</div>
+                        <button class="icon-btn bordered" type="button" id="month-next" aria-label="Next month"><svg class="ic"><use href="#i-chevron"/></svg></button>
+                        <div class="segmented view-switch" role="group" aria-label="View">
+                            <button type="button" data-activity-view="list" aria-pressed="true" aria-label="List"><svg class="ic ic-sm"><use href="#i-list"/></svg></button>
+                            <button type="button" data-activity-view="calendar" aria-pressed="false" aria-label="Calendar"><svg class="ic ic-sm"><use href="#i-calendar"/></svg></button>
+                        </div>
+                    </div>
+                    <div class="summary-strip hero-card">
+                        <div class="summary-item"><span>Income</span><span class="amount text-income" id="act-income">$0.00</span></div>
+                        <div class="summary-item"><span>Spent</span><span class="amount text-expense" id="act-spent">$0.00</span></div>
+                        <div class="summary-item"><span>Net</span><span class="amount" id="act-net">$0.00</span></div>
+                    </div>
+                    <div class="search-field">
+                        <svg class="ic"><use href="#i-search"/></svg>
+                        <label class="sr-only" for="activity-search">Search all activity</label>
+                        <input type="search" id="activity-search" class="input" placeholder="Search all months" autocomplete="off" enterkeyhint="search">
+                    </div>
+                    <div class="segmented segmented-full" role="group" aria-label="Show">
+                        <button type="button" data-activity-type="all" aria-pressed="true">All</button>
+                        <button type="button" data-activity-type="expense" aria-pressed="false">Expenses</button>
+                        <button type="button" data-activity-type="income" aria-pressed="false">Income</button>
+                    </div>
+                    <div class="select" id="activity-account-wrap">
+                        <label class="sr-only" for="activity-account">Account</label>
+                        <select id="activity-account" class="input"></select>
+                    </div>
+                    <div class="chip-scroller" id="activity-status" role="group" aria-label="Filter by payment status"></div>
+                    <div class="chip-scroller" id="activity-chips" role="group" aria-label="Filter by category"></div>
+                    <div class="day-groups" id="activity-list">
+                        <div class="card calendar" id="activity-calendar" hidden></div>
+                        <div class="day-groups" id="activity-entries"></div>
+                    </div>
+                </section>
+
+                <!-- ================= PLAN ================= -->
+                <section class="view" id="tab-plan">
+                    <div class="segmented segmented-full plan-tabs" role="group" aria-label="Plan section">
+                        <button type="button" data-plan-tab="budgets" aria-pressed="true">Budgets</button>
+                        <button type="button" data-plan-tab="bills" aria-pressed="false">Fixed</button>
+                        <button type="button" data-plan-tab="goals" aria-pressed="false">Goals</button>
+                        <button type="button" data-plan-tab="debts" aria-pressed="false">Debts</button>
+                        <button type="button" data-plan-tab="sections" aria-pressed="false">Funds</button>
+                    </div>
+                    <div class="plan-panel" id="plan-content"></div>
+                </section>
+
+                <!-- ================= INSIGHTS ================= -->
+                <section class="view" id="tab-analytics">
+                    <div class="segmented segmented-full insights-scope" id="insights-scope" role="group" aria-label="Which accounts" hidden>
+                        <button type="button" data-insights-scope="account" aria-pressed="true" id="insights-scope-this">This account</button>
+                        <button type="button" data-insights-scope="all" aria-pressed="false">All accounts</button>
+                    </div>
+                    <div class="segmented segmented-full" role="group" aria-label="Time range">
+                        <button type="button" class="range-btn" data-analytics-range="30" aria-pressed="true">30 days</button>
+                        <button type="button" class="range-btn" data-analytics-range="12m" aria-pressed="false">12 months</button>
+                        <button type="button" class="range-btn" data-analytics-range="all" aria-pressed="false">All time</button>
+                    </div>
+                    <section class="bubbles-card" id="spend-bubbles-card" aria-labelledby="spend-bubbles-title">
+                        <h2 class="sr-only" id="spend-bubbles-title">Where your money went</h2>
+                        <div class="bubbles" id="spend-bubbles"></div>
+                        <div class="bubbles-sheet">
+                            <div class="bubbles-head"><span class="bubbles-title">Expenses</span><button class="link-btn" type="button" data-goto-activity="expense">View all <svg class="ic ic-sm"><use href="#i-chevron"/></svg></button></div>
+                            <div class="bubbles-total amount" id="bubbles-total" data-cents>$0.00</div>
+                            <div class="bubbles-top" id="bubbles-top"></div>
+                        </div>
+                    </section>
+                    <div class="metric-grid">
+                        <div class="card metric glow" style="--glow:var(--pal-green)"><span class="metric-label">Income</span><span class="metric-value text-income" id="metric-income">$0.00</span><span class="metric-sub" id="metric-income-sub">0 entries</span></div>
+                        <div class="card metric glow" style="--glow:var(--pal-pink)"><span class="metric-label">Spent</span><span class="metric-value text-expense" id="metric-total">$0.00</span><span class="metric-sub" id="metric-total-items">0 expenses</span></div>
+                        <div class="card metric glow" style="--glow:var(--pal-violet)"><span class="metric-label">Saved (net)</span><span class="metric-value" id="metric-net">$0.00</span><span class="metric-sub" id="metric-rate">Savings rate 0%</span></div>
+                        <div class="card metric glow" style="--glow:var(--pal-cyan)"><span class="metric-label">Daily spending</span><span class="metric-value" id="metric-avg-daily">$0.00</span><span class="metric-sub" id="metric-avg-days">over 30 days</span></div>
+                        <div class="card metric glow" style="--glow:var(--pal-orange)"><span class="metric-label">Biggest expense</span><span class="metric-value" id="metric-max-spend">$0.00</span><span class="metric-sub" id="metric-max-spend-title">—</span></div>
+                        <div class="card metric glow" style="--glow:var(--pal-yellow)"><span class="metric-label">Budget used</span><span class="metric-value" id="metric-budget">0%</span><span class="metric-sub" id="metric-budget-sub">this month</span></div>
+                    </div>
+                    <div class="chart-pair">
+                        <section class="card">
+                            <div class="card-head"><h2 class="card-title">Income vs spending</h2><span class="card-sub" id="analytics-range-label">Last 30 days</span></div>
+                            <div class="chart-legend" style="margin-bottom:var(--sp-2)"><span><i style="--c:var(--income)"></i>Income</span><span><i style="--c:var(--chart-out)"></i>Spent</span></div>
+                            <div class="chart-box tall">
+                                <canvas id="analytics-history-chart" role="img" aria-label="Income and spending over time"></canvas>
+                                <div class="chart-empty" id="analytics-history-empty" hidden></div>
+                            </div>
+                        </section>
+                        <section class="card">
+                            <div class="card-head">
+                                <h2 class="card-title">Categories</h2><button class="link-btn" type="button" data-goto-activity="expense">View all <svg class="ic ic-sm"><use href="#i-chevron"/></svg></button>
+                            </div>
+                            <div class="chart-box donut">
+                                <canvas id="analytics-category-chart" role="img" aria-label="Spending by category"></canvas>
+                                <div class="donut-center"><span>Spent</span><span class="amount" id="donut-total">$0</span></div>
+                            </div>
+                            <ul class="breakdown" id="category-breakdown"></ul>
+                        </section>
+                    </div>
+                    <section class="card" id="section-breakdown-card" hidden>
+                        <div class="card-head"><h2 class="card-title">Spending by fund</h2></div>
+                        <ul class="breakdown" id="section-breakdown" style="margin-top:0"></ul>
+                    </section>
+                    <section class="card">
+                        <div class="card-head"><h2 class="card-title">Where it came from</h2></div>
+                        <ul class="breakdown" id="income-breakdown" style="margin-top:0"></ul>
+                    </section>
+                </section>
+
+                <!-- ================= SETTINGS ================= -->
+                <section class="view" id="tab-settings">
+                    <article class="card profile profile-card hero-card" id="settings-profile-card">
+                        <div class="profile-top">
+                            <button class="avatar-btn" type="button" id="profile-avatar-click-zone" aria-label="Change profile photo">
+                                <span class="avatar" data-avatar id="profile-avatar"></span>
+                                <span class="avatar-edit"><svg class="ic"><use href="#i-camera"/></svg></span>
+                            </button>
+                            <input type="file" id="profile-avatar-input" accept="image/*" hidden>
+                            <div style="min-width:0">
+                                <div class="profile-name" data-user-name>Guest</div>
+                                <div class="profile-email" id="profile-email">Not signed in</div>
+                                <span class="badge" id="profile-badge"><span class="status-dot"></span><span id="profile-badge-text">Guest</span></span>
+                            </div>
+                        </div>
+                        <div class="sync-row" id="sync-row" hidden>
+                            <div class="sync-text"><span class="field-label">Cloud backup</span><span class="sync-detail" id="sync-detail" aria-live="polite"></span></div>
+                            <button class="btn btn-secondary btn-sm" type="button" data-action="sync-now"><svg class="ic ic-sm"><use href="#i-refresh"/></svg>Sync now</button>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="profile-username">Display name</label>
+                            <div class="inline-form">
+                                <input type="text" id="profile-username" class="input" placeholder="Your name" autocomplete="name" maxlength="60">
+                                <button class="btn btn-secondary" type="button" id="btn-save-profile">Save</button>
+                            </div>
+                        </div>
+                        <button class="row-btn mfa-row" type="button" id="btn-mfa" data-action="toggle-mfa" hidden>
+                            <span class="row-icon tint"><svg class="ic"><use href="#i-lock"/></svg></span>
+                            <span class="row-label"><span>Two-step verification</span><span>A code from an authenticator app when you sign in</span></span>
+                            <span class="mfa-state" id="mfa-state">Off</span>
+                        </button>
+                        <button class="row-btn mfa-codes-row" type="button" id="btn-mfa-codes" data-action="mfa-codes" hidden>
+                            <span class="row-icon tint"><svg class="ic"><use href="#i-check"/></svg></span>
+                            <span class="row-label"><span>Recovery codes</span><span id="mfa-codes-sub">Backup codes for when the authenticator code doesn't work</span></span>
+                        </button>
+                        <div class="setting approval-row" id="approval-row" hidden>
+                            <div class="setting-row">
+                                <div class="setting-text"><span class="setting-title">Approve new sign-ins</span><span class="setting-desc" id="approval-desc">A new phone signing in to your account needs OK from a phone you already use.</span></div>
+                                <button class="switch" type="button" role="switch" aria-checked="false" id="switch-approval" aria-label="Approve new sign-ins"></button>
+                            </div>
+                            <ul class="device-list" id="device-list" aria-label="Your phones"></ul>
+                        </div>
+                        <button class="btn btn-danger btn-block" type="button" id="btn-auth-logout">Sign out</button>
+                        <button class="link-btn delete-account-link" type="button" id="btn-delete-my-account" hidden>Delete my account and data</button>
+                    </article>
+
+                    <div class="settings-group">
+                        <h2 class="section-label">Vela Premium</h2>
+                        <div class="card list-card">
+                            <button class="row-btn" type="button" data-action="open-premium">
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-target"/></svg></span>
+                                <span class="row-label"><span>Vela Premium</span><span id="premium-desc">Rs. 200 a month. Try the demo, no money taken</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="settings-group">
+                        <h2 class="section-label">Money</h2>
+                        <div class="card list-card">
+                            <button class="row-btn" type="button" data-action="open-currencies">
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-globe"/></svg></span>
+                                <span class="row-label"><span>Currencies</span><span id="currencies-desc">USD and LKR</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
+                            <button class="row-btn" type="button" data-action="open-accounts">
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-wallet"/></svg></span>
+                                <span class="row-label"><span>Accounts</span><span id="accounts-desc">Cash</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
+                            <div class="setting" id="setting-rate-block">
+                                <div class="setting-text"><span class="setting-title">Exchange rates</span><span class="setting-desc" id="rate-mode-desc">Updates automatically when you're online.</span></div>
+                                <div class="input-group">
+                                    <span class="addon">1 USD =</span>
+                                    <label class="sr-only" for="setting-rate">Rate</label>
+                                    <input type="number" id="setting-rate" class="input" step="any" min="0.0001" inputmode="decimal">
+                                    <label class="sr-only" for="setting-rate-currency">Currency</label>
+                                    <select id="setting-rate-currency" class="addon"></select>
+                                </div>
+                                <div class="setting-actions">
+                                    <button class="btn btn-secondary btn-sm" type="button" id="btn-save-rate">Use this rate</button>
+                                    <button class="btn btn-secondary btn-sm" type="button" id="btn-sync-rate"><svg class="ic ic-sm"><use href="#i-refresh"/></svg> Live rate</button>
+                                </div>
+                            </div>
+                            <button class="row-btn" type="button" id="btn-manage-categories">
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-tag"/></svg></span>
+                                <span class="row-label"><span>Categories</span><span id="categories-count">Add your own, pick icons and colours</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="settings-group">
+                        <h2 class="section-label">Security and reminders</h2>
+                        <div class="card list-card">
+                            <div class="setting">
+                                <div class="setting-row">
+                                    <div class="setting-text"><span class="setting-title">App lock</span><span class="setting-desc">Ask for a 4-digit PIN when Vela opens.</span></div>
+                                    <button class="switch" type="button" role="switch" aria-checked="false" id="switch-lock" aria-label="App lock"></button>
+                                </div>
+                            </div>
+                            <div class="setting" id="biometric-row" hidden>
+                                <div class="setting-row">
+                                    <div class="setting-text"><span class="setting-title" id="biometric-title">Unlock with fingerprint</span><span class="setting-desc" id="biometric-desc">Use your fingerprint or face instead of the PIN.</span></div>
+                                    <button class="switch" type="button" role="switch" aria-checked="false" id="switch-biometric" aria-label="Unlock with fingerprint"></button>
+                                </div>
+                            </div>
+                            <div class="setting" id="bio-mode-row" hidden>
+                                <div class="setting-text"><span class="setting-title">Unlock with</span><span class="setting-desc">Pick fingerprint, face, or both. The face or fingerprint must be saved in your phone's settings.</span></div>
+                                <div class="segmented segmented-full bio-mode" role="group" aria-label="Unlock with">
+                                    <button type="button" data-bio-mode="finger" aria-pressed="false"><svg class="ic ic-sm"><use href="#i-fingerprint"/></svg> Fingerprint</button>
+                                    <button type="button" data-bio-mode="face" aria-pressed="false"><svg class="ic ic-sm"><use href="#i-face"/></svg> Face</button>
+                                    <button type="button" data-bio-mode="both" aria-pressed="false">Both</button>
+                                </div>
+                            </div>
+                            <div class="setting" id="secure-screen-row" hidden>
+                                <div class="setting-row">
+                                    <div class="setting-text"><span class="setting-title">Hide in screenshots</span><span class="setting-desc">Like bank apps: screenshots, screen recording, recent apps and Circle to Search show Vela as a black screen. Turn off to take a screenshot.</span></div>
+                                    <button class="switch" type="button" role="switch" aria-checked="true" id="switch-secure-screen" aria-label="Hide in screenshots"></button>
+                                </div>
+                            </div>
+                            <div class="setting" id="lock-after-row" hidden>
+                                <div class="setting-text"><span class="setting-title">Lock again after</span><span class="setting-desc">How long Vela can be in the background before it asks again.</span></div>
+                                <div class="segmented segmented-full lock-after" role="group" aria-label="Lock again after">
+                                    <button type="button" data-lock-after="0" aria-pressed="false">Now</button>
+                                    <button type="button" data-lock-after="60" aria-pressed="true">1 min</button>
+                                    <button type="button" data-lock-after="300" aria-pressed="false">5 min</button>
+                                    <button type="button" data-lock-after="900" aria-pressed="false">15 min</button>
+                                </div>
+                            </div>
+                            <div class="setting" id="crash-report-row">
+                                <div class="setting-row">
+                                    <div class="setting-text"><span class="setting-title">Send error reports</span><span class="setting-desc">When something breaks, Vela sends a short technical note (what failed, app version, phone type) so it can be fixed. Never your entries, amounts, names or bank messages.</span></div>
+                                    <button class="switch" type="button" role="switch" aria-checked="true" id="switch-crash-reports" aria-label="Send error reports"></button>
+                                </div>
+                            </div>
+                            <button class="row-btn" type="button" id="btn-change-pin" hidden>
+                                <span class="row-icon"><svg class="ic"><use href="#i-lock"/></svg></span>
+                                <span class="row-label"><span>Change PIN</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
+                            <div class="setting">
+                                <div class="setting-row">
+                                    <div class="setting-text"><span class="setting-title">Reminders</span><span class="setting-desc" id="reminders-desc">A notification the day before each bill is due.</span></div>
+                                    <button class="switch" type="button" role="switch" aria-checked="false" id="switch-reminders" aria-label="Bill reminders"></button>
+                                </div>
+                            </div>
+                            <div class="setting snow-setting">
+                                <div class="setting-row">
+                                    <div class="setting-text"><span class="setting-title">Snow in December</span><span class="setting-desc">Light snow at the top of the screen, and an icy look on hidden balances. December only.</span></div>
+                                    <button class="switch" type="button" role="switch" aria-checked="true" id="switch-snow" aria-label="Snow in December"></button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="settings-group" id="bank-group">
+                        <h2 class="section-label">Bank connections</h2>
+                        <div class="card bank-card" id="bank-card">
+                            <div class="bank-head">
+                                <span class="bank-logo" aria-hidden="true"><svg class="ic"><use href="#i-bank"/></svg></span>
+                                <div class="bank-id">
+                                    <span class="bank-name">Bank tracking</span>
+                                    <span class="bank-sub" id="bank-sub">All banks: bank SMS and bank / Passbook app alerts</span>
+                                </div>
+                                <span class="bank-pill" id="bank-overall" data-state="off">Not connected</span>
+                            </div>
+
+                            <p class="bank-web-note" id="bank-web-note" hidden>Automatic detection works in the Vela Android app. Here you can paste a bank SMS to add it.</p>
+
+                            <div class="bank-conns" id="bank-conns">
+                                <div class="bank-conn">
+                                    <div class="bank-conn-row">
+                                        <span class="row-icon"><svg class="ic"><use href="#i-file"/></svg></span>
+                                        <div class="bank-conn-text"><span class="setting-title">SMS tracking</span><span class="bank-state" id="bank-sms-state" data-state="off">Disconnected</span></div>
+                                        <button class="switch" type="button" role="switch" aria-checked="false" id="switch-sms" aria-label="SMS tracking"></button>
+                                    </div>
+                                    <div class="bank-help" id="bank-sms-help" hidden></div>
+                                </div>
+                                <div class="bank-conn">
+                                    <div class="bank-conn-row">
+                                        <span class="row-icon"><svg class="ic"><use href="#i-bell"/></svg></span>
+                                        <div class="bank-conn-text"><span class="setting-title">Bank app tracking</span><span class="setting-desc">ePassbook and other bank apps’ transaction alerts</span><span class="bank-state" id="bank-ntf-state" data-state="off">Off</span></div>
+                                        <button class="switch" type="button" role="switch" aria-checked="false" id="switch-ntf" aria-label="Bank app tracking"></button>
+                                    </div>
+                                    <div class="bank-apps" id="bank-apps" role="group" aria-label="Bank apps Vela reads"></div>
+                                    <div class="bank-help" id="bank-ntf-help" hidden></div>
+                                </div>
+                            </div>
+
+                            <div class="notif-warn" id="bank-notif-warn" hidden>
+                                <svg class="ic"><use href="#i-bell"/></svg>
+                                <span>Notifications for Vela are off, so new bank transactions only show when you open Vela.</span>
+                                <button type="button" class="btn btn-secondary btn-xs" data-action="open-notif-settings">Turn on</button>
+                            </div>
+                            <div class="bank-banks" id="bank-banks">
+                                <div class="bank-chips" id="bank-chips" aria-label="Banks Vela reads"></div>
+                                <p class="bank-privacy">A bank Vela hasn’t read on this phone before is checked with you the first 3 times. After that, clear messages from it can be added automatically if you turn that on.</p>
+                            </div>
+
+                            <dl class="bank-facts" id="bank-facts">
+                                <div><dt>Last detected</dt><dd id="bank-last">Nothing yet</dd></div>
+                                <div><dt>Last synced</dt><dd id="bank-sync">Not yet</dd></div>
+                                <div><dt>Waiting for review</dt><dd id="bank-pending">0</dd></div>
+                            </dl>
+
+                            <div class="bank-options" id="bank-options">
+                                <div class="setting" id="sms-auto-row">
+                                    <div class="setting-row">
+                                        <div class="setting-text"><span class="setting-title">Add clear ones automatically</span><span class="setting-desc">Off: Vela asks before every bank transaction. On: a clear payment, money in or ATM withdrawal is added the moment the SMS or bank app alert arrives, even while Vela is closed, and Vela tells you with a notification. Anything unclear still asks.</span></div>
+                                        <button class="switch" type="button" role="switch" aria-checked="false" id="switch-sms-auto" aria-label="Add confident bank transactions automatically"></button>
+                                    </div>
+                                </div>
+                                <div class="setting">
+                                    <div class="setting-row">
+                                        <div class="setting-text"><span class="setting-title">Pause tracking</span><span class="setting-desc">Stops detecting for now; your settings and access stay as they are.</span></div>
+                                        <button class="switch" type="button" role="switch" aria-checked="false" id="switch-bank-pause" aria-label="Pause bank tracking"></button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bank-actions">
+                                <button type="button" class="btn btn-secondary btn-sm" id="btn-bank-review" hidden>Review waiting</button>
+                                <button type="button" class="btn btn-secondary btn-sm" id="btn-sms-paste">Check a bank SMS</button>
+                                <button type="button" class="btn btn-ghost btn-sm" id="btn-bank-delete">Delete detection records</button>
+                                <button type="button" class="btn btn-danger-ghost btn-sm" id="btn-bank-disconnect">Disconnect bank</button>
+                            </div>
+                            <p class="bank-privacy">Bank SMS and bank app notifications are read on this phone only (only from the bank apps you pick), kept encrypted until you add or ignore them, and never sent to Vela AI or anywhere else. Vela never asks for your bank password, PIN or codes.</p>
+                        </div>
+                    </div>
+
+                    <div class="settings-group">
+                        <h2 class="section-label">Reports</h2>
+                        <div class="card list-card">
+                            <button class="row-btn" type="button" id="btn-report-pdf">
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-file"/></svg></span>
+                                <span class="row-label"><span>Report (PDF)</span><span id="report-month-desc">A month or a whole year, in your Vela color</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
+                            <button class="row-btn" type="button" id="btn-export-csv">
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-download"/></svg></span>
+                                <span class="row-label"><span>Export to spreadsheet (CSV)</span><span>Every expense and income entry</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="settings-group">
+                        <h2 class="section-label">Appearance</h2>
+                        <div class="card list-card">
+                            <div class="setting">
+                                <div class="setting-row">
+                                    <div class="setting-text"><span class="setting-title">Theme</span></div>
+                                    <div class="segmented" role="group" aria-label="Theme">
+                                        <button type="button" data-theme-choice="dark" aria-pressed="true">Dark</button>
+                                        <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <button class="row-btn" type="button" data-action="open-look">
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-palette"/></svg></span>
+                                <span class="row-label"><span>Customize Vela <span class="look-pro">Premium</span></span><span id="look-desc">Color, font, text size, Home and app icon</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="settings-group">
+                        <h2 class="section-label">Your data</h2>
+                        <div class="card list-card">
+                            <button class="row-btn" type="button" id="btn-export-data">
+                                <span class="row-icon"><svg class="ic"><use href="#i-download"/></svg></span>
+                                <span class="row-label"><span>Back up</span><span>Save a .json copy of everything</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
+                            <button class="row-btn" type="button" id="btn-import-trigger">
+                                <span class="row-icon"><svg class="ic"><use href="#i-upload"/></svg></span>
+                                <span class="row-label"><span>Restore backup</span><span>Replace data with a .json backup</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
+                            <input type="file" id="file-import" accept=".json,application/json" hidden>
+                            <button class="row-btn danger" type="button" id="btn-wipe-data">
+                                <span class="row-icon"><svg class="ic"><use href="#i-trash"/></svg></span>
+                                <span class="row-label"><span>Clear all data</span><span>From this phone, or everywhere</span></span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="settings-group" id="app-group">
+                        <h2 class="section-label">App</h2>
+                        <div class="card list-card">
+                            <button class="row-btn" type="button" data-action="start-tour">
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-info"/></svg></span>
+                                <span class="row-label"><span>Show the introduction again</span><span>A step-by-step tour of Vela, about a minute</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
+                            <button class="row-btn" type="button" id="btn-install-pwa" hidden>
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-phone"/></svg></span>
+                                <span class="row-label"><span>Install Vela</span><span>Open it from your home screen, even offline</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
+                            <details class="guide" id="install-guide">
+                                <summary>Add Vela to your home screen <svg class="ic"><use href="#i-chevron"/></svg></summary>
+                                <div class="guide-body">
+                                    <ol>
+                                        <li><strong>iPhone (Safari):</strong> tap Share, then <em>Add to Home Screen</em>.</li>
+                                        <li><strong>Android (Chrome):</strong> tap ⋮, then <em>Install app</em>.</li>
+                                    </ol>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+
+                    <p class="app-version" id="app-version">Vela. Exchange rates from open.er-api.com</p>
+                    <p class="app-version"><a href="https://dinsara0611.github.io/vela/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
+                </section>
+            </main>
+        </div>
+
+        <!-- ================= TAB BAR ================= -->
+        <nav class="tabbar" aria-label="Main navigation">
+            <button class="tab active" type="button" data-tab="dashboard"><span class="tab-icon"><svg class="ic"><use href="#i-home"/></svg></span>Home</button>
+            <button class="tab" type="button" data-tab="activity"><span class="tab-icon"><svg class="ic"><use href="#i-activity"/></svg></span>Activity</button>
+            <button class="tab" type="button" data-tab="plan"><span class="tab-icon"><svg class="ic"><use href="#i-plan"/></svg></span>Plan</button>
+            <button class="tab" type="button" data-tab="analytics"><span class="tab-icon"><svg class="ic"><use href="#i-pie"/></svg></span>Insights</button>
+            <button class="tab" type="button" data-tab="settings"><span class="tab-icon"><svg class="ic"><use href="#i-settings"/></svg></span>Settings</button>
+        </nav>
+
+        <button class="fab" type="button" data-action="quick-add" aria-label="Add new entry"><svg class="ic"><use href="#i-plus"/></svg></button>
+    </div>
+
+    <!-- ================= SHEETS ================= -->
+
+    <!-- Quick add -->
+    <div class="sheet-overlay" id="modal-quick-add" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="quick-add-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="quick-add-title">Add</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="action-grid">
+                <button class="action-tile" type="button" data-action="add-expense"><span class="cat-badge" style="--cat:var(--expense)"><svg class="ic"><use href="#i-arrow-up"/></svg></span>Expense</button>
+                <button class="action-tile" type="button" data-action="add-income"><span class="cat-badge" style="--cat:var(--income)"><svg class="ic"><use href="#i-arrow-down"/></svg></span>Income</button>
+                <button class="action-tile" type="button" data-action="add-transfer"><span class="cat-badge" style="--cat:var(--pal-teal)"><svg class="ic"><use href="#i-swap"/></svg></span>Transfer</button>
+                <button class="action-tile" type="button" data-action="add-subscription"><span class="cat-badge" style="--cat:var(--pal-magenta)"><svg class="ic"><use href="#x-music"/></svg></span>Subscription</button>
+                <button class="action-tile" type="button" data-action="add-bill"><span class="cat-badge" style="--cat:var(--pal-cyan)"><svg class="ic"><use href="#i-repeat"/></svg></span>Bill</button>
+                <button class="action-tile" type="button" data-action="add-trip"><span class="cat-badge" style="--cat:var(--pal-indigo)"><svg class="ic"><use href="#x-plane"/></svg></span>Trip</button>
+                <button class="action-tile" type="button" data-action="add-goal"><span class="cat-badge" style="--cat:var(--pal-violet)"><svg class="ic"><use href="#i-target"/></svg></span>Goal</button>
+                <button class="action-tile" type="button" data-action="deposit"><span class="cat-badge" style="--cat:var(--pal-teal)"><svg class="ic"><use href="#i-deposit"/></svg></span>Deposit</button>
+                <button class="action-tile" type="button" data-action="add-debt"><span class="cat-badge" style="--cat:var(--pal-orange)"><svg class="ic"><use href="#i-users"/></svg></span>Debt</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Expense / income -->
+    <div class="sheet-overlay" id="modal-tx" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tx-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="tx-title">New expense</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <form id="tx-form" class="sheet-form" novalidate>
+                <input type="hidden" id="tx-id">
+                <div class="sheet-body">
+                    <div class="segmented segmented-full type-switch" role="group" aria-label="Type">
+                        <button type="button" data-tx-type="expense" data-type="expense" aria-pressed="true">Expense</button>
+                        <button type="button" data-tx-type="income" data-type="income" aria-pressed="false">Income</button>
+                    </div>
+                    <div class="field suggest-field" id="tx-suggest" hidden>
+                        <div class="suggest-head">
+                            <span class="field-label">Quick picks</span>
+                            <button type="button" class="btn btn-secondary btn-xs" data-action="open-bot"><svg class="ic ic-sm"><use href="#i-bot"/></svg>Ask bot</button>
+                        </div>
+                        <div class="chip-scroller suggest-chips" id="tx-suggest-chips"></div>
+                        <span class="field-hint" id="tx-suggest-src"></span>
+                    </div>
+                    <div class="field amount-field">
+                        <label class="field-label" for="tx-amount">Amount</label>
+                        <div class="input-group">
+                            <input type="text" id="tx-amount" class="input money-input" autocomplete="off" step="0.01" min="0.01" placeholder="0.00" inputmode="decimal" required>
+                            <label class="sr-only" for="tx-currency">Currency</label>
+                            <select id="tx-currency" class="addon"></select>
+                        </div>
+                        <p class="price-hint" id="tx-price-hint" role="status" hidden></p>
+                    </div>
+                    <div class="field fx-charged-field" id="tx-charged-field" hidden>
+                        <label class="field-label" for="tx-charged" id="tx-charged-label">Taken from your account</label>
+                        <input type="text" id="tx-charged" class="input money-input" inputmode="decimal" autocomplete="off" placeholder="0.00">
+                        <span class="field-hint" id="tx-charged-hint"></span>
+                    </div>
+                    <div class="field" id="tx-account-field">
+                        <label class="field-label" for="tx-account">Account</label>
+                        <div class="select"><select id="tx-account" class="input"></select></div>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="tx-desc" id="tx-desc-label">What was it for?</label>
+                        <div class="desc-wrap" id="tx-desc-wrap">
+                            <span class="desc-logo" id="tx-desc-logo" aria-hidden="true"></span>
+                            <input type="text" id="tx-desc" class="input" placeholder="e.g. Groceries" maxlength="80" autocomplete="off" enterkeyhint="next" required>
+                        </div>
+                        <div class="brand-suggest" id="tx-brand-suggest" role="group" aria-label="Shops matching what you typed" hidden></div>
+                        <div class="logo-row" id="tx-logo-row" hidden>
+                            <button type="button" class="link-btn" id="tx-logo-add"><svg class="ic ic-sm"><use href="#i-camera"/></svg><span id="tx-logo-add-text">Add a logo for this shop</span></button>
+                            <button type="button" class="link-btn" data-action="pick-brand-logo"><svg class="ic ic-sm"><use href="#i-edit"/></svg><span id="tx-logo-pick-text">Choose a brand logo</span></button>
+                            <button type="button" class="link-btn faint" id="tx-logo-remove" hidden>Remove logo</button>
+                        </div>
+                        <input type="file" id="shop-logo-input" accept="image/*" hidden>
+                    </div>
+                    <fieldset class="field cat-field">
+                        <legend class="field-label" style="margin-bottom:6px" id="tx-category-label">Category</legend>
+                        <div class="cat-edit-bar" id="cat-edit-done" hidden>
+                            <span>Tap <b>−</b> to delete, or tap a category to edit it.</span>
+                            <button type="button" class="cat-done" data-action="cat-edit-done">Done</button>
+                        </div>
+                        <div class="cat-picker" id="tx-category-picker"></div>
+                        <span class="field-hint cat-hold-hint">Hold one of your own categories to edit or delete it.</span>
+                    </fieldset>
+                    <div class="field" id="tx-kind-field">
+                        <span class="field-label" id="tx-kind-label">Kind of expense</span>
+                        <div class="segmented segmented-full" role="group" aria-label="Kind of expense" id="tx-kind-group">
+                            <button type="button" data-tx-kind="variable" aria-pressed="true">Variable</button>
+                            <button type="button" data-tx-kind="fixed" aria-pressed="false">Fixed</button>
+                        </div>
+                        <span class="field-hint" id="tx-kind-hint"></span>
+                        <div class="setting-row tx-repeat-row" id="tx-repeat-row" hidden>
+                            <div class="setting-text"><span class="setting-title" id="tx-repeat-text">Repeats every month</span><span class="setting-desc" id="tx-repeat-desc">Adds it to your fixed expenses, logs it each month and reminds you.</span></div>
+                            <button class="switch" type="button" role="switch" aria-checked="true" id="tx-repeat" aria-label="Repeats every month"></button>
+                        </div>
+                    </div>
+                    <div class="field" id="tx-section-field" hidden>
+                        <span class="field-label">Paid from fund</span>
+                        <div class="sec-picker" id="tx-section-picker" role="group" aria-label="Fund"></div>
+                        <div class="fund-cover" id="tx-fund-cover" role="alert" hidden></div>
+                    </div>
+                    <div class="setting-row tx-before-row" id="tx-before-row" hidden>
+                        <div class="setting-text"><span class="setting-title">Already in my balance</span><span class="setting-desc" id="tx-before-desc"></span></div>
+                        <button class="switch" type="button" role="switch" aria-checked="false" id="tx-before" aria-label="Already in my balance"></button>
+                    </div>
+                    <div class="setting-row tx-parts-row" id="tx-parts-row" hidden>
+                        <div class="setting-text"><span class="setting-title">Paid in parts</span><span class="setting-desc" id="tx-parts-desc">Koko, Mintpay or a card plan: this amount is the first part.</span></div>
+                        <div class="parts-pick" role="group" aria-label="Number of parts"><button type="button" class="chip-btn" data-tx-parts="0" aria-pressed="true">No</button><button type="button" class="chip-btn" data-tx-parts="3" aria-pressed="false">3</button><button type="button" class="chip-btn" data-tx-parts="4" aria-pressed="false">4</button><button type="button" class="chip-btn" data-tx-parts="6" aria-pressed="false">6</button></div>
+                    </div>
+                    <div class="field" id="tx-share-field" hidden>
+                        <label class="field-label" for="tx-share">Someone’s share of a bill?</label>
+                        <div class="select"><select id="tx-share" class="input"></select></div>
+                        <span class="field-hint" id="tx-share-hint"></span>
+                    </div>
+                    <div class="setting-row tx-funds-row" id="tx-funds-row" hidden>
+                        <div class="setting-text"><span class="setting-title">Divide into my funds</span><span class="setting-desc" id="tx-funds-desc"></span></div>
+                        <button class="switch" type="button" role="switch" aria-checked="false" id="tx-funds" aria-label="Divide into my funds"></button>
+                    </div>
+                    <div class="setting-row tx-inbudget-row" id="tx-inbudget-row" hidden>
+                        <div class="setting-text"><span class="setting-title">Count in my budget</span><span class="setting-desc" id="tx-inbudget-desc"></span></div>
+                        <button class="switch" type="button" role="switch" aria-checked="true" id="tx-inbudget" aria-label="Count in my budget"></button>
+                    </div>
+                    <div class="setting-row tx-trip-row" id="tx-trip-row" hidden>
+                        <div class="setting-text"><span class="setting-title" id="tx-trip-name">Part of the trip</span><span class="setting-desc">Counts in the trip's total.</span></div>
+                        <button class="switch" type="button" role="switch" aria-checked="false" id="tx-trip" aria-labelledby="tx-trip-name"></button>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="tx-date">Date and time</label>
+                        <div class="date-time"><input type="date" id="tx-date" class="input" required><input type="time" id="tx-time" class="input" aria-label="Time (optional)"></div>
+                        <span class="field-hint date-hint" id="tx-date-hint" hidden></span>
+                    </div>
+                    <div class="field" id="tx-status-field">
+                        <span class="field-label" id="tx-status-label">Has it happened?</span>
+                        <div class="segmented segmented-full" role="group" aria-labelledby="tx-status-label">
+                            <button type="button" data-tx-status="done" aria-pressed="true" id="tx-status-done">Received</button>
+                            <button type="button" data-tx-status="waiting" aria-pressed="false" id="tx-status-waiting">Not received yet</button>
+                        </div>
+                        <span class="field-hint" id="tx-status-hint"></span>
+                    </div>
+                    <p class="tx-source" id="tx-source" hidden></p>
+                    <button type="button" class="link-btn tx-allocate" id="tx-allocate" data-action="tx-allocate" hidden><svg class="ic ic-sm"><use href="#i-wallet"/></svg><span id="tx-allocate-text">Allocate to funds</span></button>
+                    <div class="field" id="tx-billref-field">
+                        <label class="field-label" for="tx-billref">Account / phone no. <span class="faint">(optional, for bills)</span></label>
+                        <input type="text" id="tx-billref" class="input" placeholder="CEB or water account no., or phone no." maxlength="40" autocomplete="off" inputmode="text">
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="tx-note">Note <span class="faint">(optional)</span></label>
+                        <textarea id="tx-note" class="input" placeholder="Anything to remember" maxlength="240"></textarea>
+                    </div>
+                    <div class="field">
+                        <span class="field-label">Receipt <span class="faint">(optional)</span></span>
+                        <div class="receipt-box" id="receipt-box"></div>
+                        <input type="file" id="tx-receipt-input" accept="image/*" hidden>
+                    </div>
+                </div>
+                <div class="sheet-foot">
+                    <button type="button" class="btn btn-danger" id="btn-delete-tx" aria-label="Delete entry" hidden><svg class="ic"><use href="#i-trash"/></svg></button>
+                    <button type="button" class="btn btn-secondary" data-close-sheet data-tx-cancel>Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-submit-tx">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Vela bot -->
+    <div class="sheet-overlay" id="modal-bot" aria-hidden="true">
+        <div class="sheet bot-sheet" role="dialog" aria-modal="true" aria-labelledby="bot-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <div class="bot-id">
+                    <span class="bot-avatar"><svg class="ic"><use href="#i-bot"/></svg></span>
+                    <div><h2 class="sheet-title" id="bot-title">Vela AI</h2><span class="bot-status" id="bot-status"></span></div>
+                </div>
+                <button class="icon-btn" type="button" id="bot-new" data-action="bot-new" aria-label="New chat" hidden><svg class="ic"><use href="#i-refresh"/></svg></button>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body bot-body" id="bot-body"><ol class="bot-log" id="bot-log" aria-live="polite"></ol></div>
+            <div class="bot-foot">
+                <div class="chip-scroller bot-chips" id="bot-chips"></div>
+                <form id="bot-form" class="bot-form" novalidate>
+                    <label class="sr-only" for="bot-input">Message Vela bot</label>
+                    <input type="text" id="bot-input" class="input" placeholder="Ask anything, or “kottu 1200”" maxlength="160" autocomplete="off" enterkeyhint="send">
+                    <button type="submit" class="btn btn-primary bot-send" id="bot-send" aria-label="Send"><svg class="ic"><use href="#i-arrow-up"/></svg></button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bank messages found -->
+    <div class="sheet-overlay" id="modal-sms" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sms-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <div><h2 class="sheet-title" id="sms-title">New bank transaction detected</h2><span class="card-sub" id="sms-count"></span></div>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <ul class="sms-list" id="sms-list"></ul>
+            </div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-secondary" data-close-sheet>Later</button>
+                <button type="button" class="btn btn-secondary" id="btn-sms-ignore-all">Ignore all</button>
+                <button type="button" class="btn btn-primary" id="btn-sms-all">Add all confident</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Paste a bank SMS -->
+    <div class="sheet-overlay mfa-overlay" id="modal-mfa" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mfa-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head"><h2 class="sheet-title" id="mfa-title">Two-step verification</h2></div>
+            <div class="sheet-body">
+                <p class="card-sub" id="mfa-intro"></p>
+                <div class="mfa-setup" id="mfa-setup" hidden>
+                    <img class="mfa-qr" id="mfa-qr" alt="QR code to scan with your authenticator app">
+                    <span class="field-hint">Can't scan? Type this key in the app:</span>
+                    <code class="mfa-secret" id="mfa-secret"></code>
+                </div>
+                <div class="field">
+                    <label class="field-label" for="mfa-code">6-digit code</label>
+                    <input type="text" id="mfa-code" class="input mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+                </div>
+                <button type="button" class="link-btn mfa-help-btn" id="btn-mfa-help" data-action="mfa-help" aria-expanded="false" hidden>Can't use your code?</button>
+                <div class="mfa-recover" id="mfa-recover" hidden>
+                    <p class="field-hint">Type one of the recovery codes you saved when you turned on two-step. It turns two-step off so you can sign in, then you can set it up again in Settings.</p>
+                    <div class="field">
+                        <label class="field-label" for="mfa-recovery">Recovery code</label>
+                        <input type="text" id="mfa-recovery" class="input mfa-recovery" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="ABCDE-FGHJK">
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-block" id="btn-mfa-recover" data-action="mfa-recover">Use recovery code</button>
+                    <p class="field-hint">No recovery code? Your authenticator app may have more than one Vela entry: try each one. If none works, ask Vela support to reset it; they check it is your account first.</p>
+                </div>
+            </div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-secondary" id="btn-mfa-cancel" data-action="mfa-cancel">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btn-mfa-ok" data-action="mfa-ok">Verify</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sheet-overlay" id="modal-recovery" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="recovery-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head"><h2 class="sheet-title" id="recovery-title">Save your recovery codes</h2></div>
+            <div class="sheet-body">
+                <p class="card-sub">If the code from your authenticator app ever doesn't work, one of these lets you in. Each works once. Keep them somewhere safe, away from this phone (a note, a photo on another device, or paper). They show only now.</p>
+                <ol class="recovery-list" id="recovery-list"></ol>
+            </div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-secondary" id="btn-recovery-copy" data-action="recovery-copy">Copy</button>
+                <button type="button" class="btn btn-primary" id="btn-recovery-done" data-action="recovery-done">I saved them</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sheet-overlay" id="modal-approve-ask" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="approve-ask-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head"><h2 class="sheet-title" id="approve-ask-title">Is this you signing in?</h2></div>
+            <div class="sheet-body approve-ask">
+                <div class="approve-who"><span class="row-icon tint"><svg class="ic"><use href="#i-lock"/></svg></span>
+                    <span class="row-label"><span id="approve-ask-device">A phone</span><span id="approve-ask-when">Just now</span></span></div>
+                <p class="card-sub">Tap the number shown on that phone. Only say yes if it's you.</p>
+                <div class="approve-numbers" id="approve-ask-numbers"></div>
+            </div>
+            <div class="sheet-foot"><button type="button" class="btn btn-danger btn-block approve-deny" data-action="approve-deny">No, it's not me</button></div>
+        </div>
+    </div>
+
+    <div class="approve-wait" id="approve-wait" role="dialog" aria-modal="true" aria-labelledby="approve-wait-title" hidden>
+        <div class="approve-wait-card">
+            <span class="approve-wait-icon"><svg class="ic"><use href="#i-lock"/></svg></span>
+            <h2 id="approve-wait-title">Approve on your other phone</h2>
+            <p id="approve-wait-note">Open Vela on a phone you already use and tap this number.</p>
+            <div class="approve-number" id="approve-number" aria-live="polite">··</div>
+            <p class="approve-wait-small"><span class="approve-spinner" aria-hidden="true"></span>Waiting for approval…</p>
+            <div class="approve-phones" id="approve-phones"></div>
+            <button type="button" class="btn btn-primary btn-block" id="btn-approve-code" data-action="approve-use-code" hidden>Use a code from my authenticator app</button>
+            <button type="button" class="btn btn-secondary btn-block" data-action="approve-resend">Send again</button>
+            <button type="button" class="btn btn-ghost btn-block" data-action="approve-cancel">Cancel and sign out</button>
+            <details class="approve-lost">
+                <summary>Lost that phone, or reinstalled Vela on it?</summary>
+                <p>A reinstalled Vela is a new phone for your account and needs approving too. If no approved phone is left, the account owner can turn approval off in Supabase: SQL Editor, run the file <strong>supabase/turn-off-approval.sql</strong> with your email in it. Then sign in again here.</p>
+            </details>
+        </div>
+    </div>
+
+    <div class="sheet-overlay" id="modal-notifs" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="notifs-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="notifs-title">Notifications</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body"><ul class="cat-manage notif-list" id="notif-list"></ul></div>
+            <div class="sheet-foot"><button type="button" class="btn btn-secondary btn-block" id="btn-notifs-clear" data-action="clear-notifs">Clear all</button></div>
+        </div>
+    </div>
+
+    <div class="sheet-overlay" id="modal-tx-detail" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="txd-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <div class="txd-head"><span id="txd-badge"></span><div><h2 class="sheet-title" id="txd-title">Entry</h2><span class="amount txd-amount" id="txd-amount"></span></div></div>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <div class="txd-list" id="txd-list"></div>
+                <button type="button" class="btn btn-primary btn-block" id="txd-edit" data-edit-tx=""><svg class="ic ic-sm"><use href="#i-edit"/></svg> Edit</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sheet-overlay" id="modal-acc-actions" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="acc-actions-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <div><h2 class="sheet-title" id="acc-actions-title">Account</h2><span class="card-sub" id="acc-actions-sub"></span></div>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body acc-actions">
+                <button type="button" class="row-btn" data-acc-action="edit"><svg class="ic"><use href="#i-edit"/></svg><span>Edit account</span></button>
+                <button type="button" class="row-btn" data-acc-action="hide" id="acc-action-hide"></button>
+                <button type="button" class="row-btn danger" data-acc-action="delete" id="acc-action-delete"><svg class="ic"><use href="#i-trash"/></svg><span>Delete account</span></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sheet-overlay" id="modal-sms-pick" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sms-pick-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <div><h2 class="sheet-title" id="sms-pick-title">Which account?</h2><span class="card-sub" id="sms-pick-sub"></span></div>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body"><ul class="cat-manage acc-list" id="sms-pick-list"></ul></div>
+        </div>
+    </div>
+
+    <div class="sheet-overlay" id="modal-sms-paste" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sms-paste-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="sms-paste-title">Check a bank SMS</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <div class="field">
+                    <label class="field-label" for="sms-paste-text">Paste the message from your bank</label>
+                    <textarea id="sms-paste-text" class="input" rows="5" placeholder="e.g. Your ComBank Debit Card ending 4321 was used for LKR 3,450.00 at ..."></textarea>
+                    <span class="field-hint">Vela reads it on this phone and shows what it found before adding anything. Don't paste messages with codes or passwords.</span>
+                    <p class="field-hint sms-paste-result" id="sms-paste-result" role="status"></p>
+                </div>
+            </div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                <button type="button" class="btn btn-primary" id="btn-sms-check">Check message</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payments needing attention (shown when Vela opens) -->
+    <div class="sheet-overlay" id="modal-payments" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pay-popup-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <div><h2 class="sheet-title" id="pay-popup-title">Payments to check</h2><span class="card-sub" id="pay-popup-sub"></span></div>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body"><ul class="pay-list" id="pay-popup-list"></ul></div>
+            <div class="sheet-foot"><button type="button" class="btn btn-secondary btn-block" data-close-sheet>Later</button></div>
+        </div>
+    </div>
+
+    <!-- Savings goal -->
+    <div class="sheet-overlay" id="modal-goal" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="goal-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="goal-title">New savings goal</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <form id="goal-form" class="sheet-form" novalidate>
+                <input type="hidden" id="goal-id">
+                <div class="sheet-body">
+                    <div class="field">
+                        <label class="field-label" for="goal-name">Goal name</label>
+                        <input type="text" id="goal-name" class="input" placeholder="e.g. Emergency fund" maxlength="60" autocomplete="off" required>
+                        <div class="brand-suggest" id="goal-name-suggest" role="group" aria-label="Goal ideas" hidden></div>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="goal-target">Target</label>
+                        <div class="input-group">
+                            <input type="text" id="goal-target" class="input money-input" autocomplete="off" step="0.01" min="0.01" placeholder="0.00" inputmode="decimal" required>
+                            <label class="sr-only" for="goal-currency">Currency</label>
+                            <select id="goal-currency" class="addon"></select>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="goal-saved" id="goal-saved-label">Already saved</label>
+                        <input type="text" id="goal-saved" class="input money-input" autocomplete="off" step="0.01" min="0" placeholder="0.00" inputmode="decimal">
+                        <span class="field-hint">In the goal's currency.</span>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="goal-deadline">Target date <span class="faint">(optional)</span></label>
+                        <input type="date" id="goal-deadline" class="input">
+                        <span class="field-hint">Vela shows how much to save each month to get there.</span>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="goal-fund">Keep the money in</label>
+                        <div class="select"><select id="goal-fund" class="input"></select></div>
+                        <span class="field-hint">Deposits go into this fund, so your funds and your accounts always add up.</span>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="goal-monthly">Save each month <span class="faint">(optional)</span></label>
+                        <input type="text" id="goal-monthly" class="input money-input" autocomplete="off" placeholder="e.g. 20,000" inputmode="decimal">
+                        <button type="button" class="chip-btn goal-monthly-suggest" id="goal-monthly-suggest" hidden></button>
+                        <span class="field-hint" id="goal-monthly-hint">Kept aside from your monthly budget, so you don't spend it.</span>
+                    </div>
+                </div>
+                <div class="sheet-foot">
+                    <button type="button" class="btn btn-danger" id="btn-delete-goal" aria-label="Delete goal" hidden><svg class="ic"><use href="#i-trash"/></svg></button>
+                    <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-submit-goal">Create goal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Deposit / withdraw -->
+    <div class="sheet-overlay" id="modal-funds" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="funds-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="funds-title">Savings</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <form id="funds-form" class="sheet-form" novalidate>
+                <div class="sheet-body">
+                    <div class="segmented segmented-full" role="group" aria-label="Deposit or withdraw">
+                        <button type="button" data-funds-mode="deposit" aria-pressed="true">Deposit</button>
+                        <button type="button" data-funds-mode="withdraw" aria-pressed="false">Withdraw</button>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="funds-goal">Goal</label>
+                        <div class="select"><select id="funds-goal" class="input" required></select></div>
+                    </div>
+                    <div class="field amount-field">
+                        <label class="field-label" for="funds-amount">Amount</label>
+                        <div class="input-group">
+                            <input type="text" id="funds-amount" class="input money-input" autocomplete="off" step="0.01" min="0.01" placeholder="0.00" inputmode="decimal" required>
+                            <label class="sr-only" for="funds-currency">Currency</label>
+                            <select id="funds-currency" class="addon"></select>
+                        </div>
+                        <span class="field-hint" id="funds-hint"></span>
+                    </div>
+                    <div class="field" id="funds-from-field" hidden>
+                        <label class="field-label" for="funds-from" id="funds-from-label">From</label>
+                        <div class="select"><select id="funds-from" class="input"></select></div>
+                        <span class="field-hint" id="funds-from-hint"></span>
+                    </div>
+                </div>
+                <div class="sheet-foot">
+                    <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-submit-funds">Deposit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Budget -->
+    <div class="sheet-overlay" id="modal-budget" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="budget-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="budget-title">Set a budget</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <form id="budget-form" class="sheet-form" novalidate>
+                <div class="sheet-body">
+                    <div class="field">
+                        <label class="field-label" for="budget-category">Budget for</label>
+                        <div class="select"><select id="budget-category" class="input"></select></div>
+                    </div>
+                    <div class="field" id="budget-mode-field" hidden>
+                        <span class="field-label">How to set it</span>
+                        <div class="segmented segmented-full" role="group" aria-label="How to set the monthly budget">
+                            <button type="button" data-budget-mode="balance" aria-pressed="false">My balance</button>
+                            <button type="button" data-budget-mode="income" aria-pressed="false">My income</button>
+                            <button type="button" data-budget-mode="fixed" aria-pressed="true">Fixed amount</button>
+                        </div>
+                        <span class="field-hint" id="budget-balance-hint" hidden></span>
+                    </div>
+                    <div class="field" id="budget-income-field" hidden>
+                        <span class="field-label">Keep aside for saving</span>
+                        <div class="segmented segmented-full" role="group" aria-label="Part of income kept for saving">
+                            <button type="button" data-budget-save="0" aria-pressed="true">None</button>
+                            <button type="button" data-budget-save="10" aria-pressed="false">10%</button>
+                            <button type="button" data-budget-save="20" aria-pressed="false">20%</button>
+                            <button type="button" data-budget-save="30" aria-pressed="false">30%</button>
+                        </div>
+                        <div class="inc-parts" id="budget-income-parts"></div>
+                        <span class="field-hint" id="budget-income-hint"></span>
+                    </div>
+                    <div class="field amount-field" id="budget-amount-field">
+                        <label class="field-label" for="budget-amount">Monthly limit</label>
+                        <div class="input-group">
+                            <input type="text" id="budget-amount" class="input money-input" autocomplete="off" step="1" min="1" placeholder="0" inputmode="decimal" required>
+                            <span class="addon" id="budget-currency">USD</span>
+                        </div>
+                        <span class="field-hint">Vela warns you at 80% and when you go over.</span>
+                    </div>
+                </div>
+                <div class="sheet-foot">
+                    <button type="button" class="btn btn-danger" id="btn-delete-budget" aria-label="Remove budget" hidden><svg class="ic"><use href="#i-trash"/></svg></button>
+                    <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save budget</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Bill / recurring -->
+    <div class="sheet-overlay" id="modal-bill" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bill-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="bill-title">New bill</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <form id="bill-form" class="sheet-form" novalidate>
+                <input type="hidden" id="bill-id">
+                <div class="sheet-body">
+                    <div class="segmented segmented-full type-switch" role="group" aria-label="Type">
+                        <button type="button" data-bill-type="expense" data-type="expense" aria-pressed="true">Bill / subscription</button>
+                        <button type="button" data-bill-type="income" data-type="income" aria-pressed="false">Regular income</button>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="bill-name">Name</label>
+                        <input type="text" id="bill-name" class="input" placeholder="e.g. Netflix, Rent, Salary" maxlength="60" autocomplete="off" required>
+                        <div class="brand-suggest" id="bill-name-suggest" role="group" aria-label="Names matching what you typed" hidden></div>
+                    </div>
+                    <div class="field amount-field">
+                        <label class="field-label" for="bill-amount">Amount</label>
+                        <div class="input-group">
+                            <input type="text" id="bill-amount" class="input money-input" autocomplete="off" step="0.01" min="0.01" placeholder="0.00" inputmode="decimal" required>
+                            <label class="sr-only" for="bill-currency">Currency</label>
+                            <select id="bill-currency" class="addon"></select>
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label class="field-label" for="bill-category">Category</label>
+                            <div class="select"><select id="bill-category" class="input"></select></div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="bill-frequency">Repeats</label>
+                            <div class="select"><select id="bill-frequency" class="input"><option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="yearly">Yearly</option></select></div>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="bill-ref">Account / reference no. <span class="faint">(optional)</span></label>
+                        <input type="text" id="bill-ref" class="input" placeholder="e.g. 1234567890 or 0771234567" maxlength="40" autocomplete="off" inputmode="text">
+                        <span class="field-hint">The CEB or water account number, or the phone number of a phone bill. A bank SMS with this number is matched to this bill.</span>
+                    </div>
+                    <div class="field bill-parts-field" id="bill-parts-field">
+                        <span class="field-label">Paid in parts <span class="faint">(Koko, Mintpay, card instalments)</span></span>
+                        <div class="duo"><input type="text" id="bill-parts" class="input" inputmode="numeric" placeholder="Parts in total, e.g. 3" aria-label="Parts in total"><input type="text" id="bill-parts-done" class="input" inputmode="numeric" placeholder="Already paid, e.g. 1" aria-label="Parts already paid"></div>
+                        <span class="field-hint">For a plan that already started: 3 parts, 1 already paid last month. The plan ends by itself after the last part.</span>
+                    </div>
+                    <div class="field" id="bill-account-field">
+                        <label class="field-label" for="bill-account">Account</label>
+                        <div class="select"><select id="bill-account" class="input"></select></div>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="bill-next">Next due date</label>
+                        <input type="date" id="bill-next" class="input" required>
+                    </div>
+                    <div class="card list-card" style="background:var(--input-bg)">
+                        <p class="field-hint bill-income-wait" id="bill-income-wait" hidden>Income waits as <strong>expected</strong> on its day and counts in your balance when you tap <strong>Received</strong> or the bank SMS comes in, with the real date and time.</p>
+                        <div class="setting" id="bill-auto-setting">
+                            <div class="setting-row">
+                                <div class="setting-text"><span class="setting-title">Log it automatically</span><span class="setting-desc">Adds the entry on the due date. Off: you tap "Paid" yourself.</span></div>
+                                <button class="switch" type="button" role="switch" aria-checked="true" id="bill-auto" aria-label="Log automatically"></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="sheet-foot">
+                    <button type="button" class="btn btn-danger" id="btn-delete-bill" aria-label="Delete bill" hidden><svg class="ic"><use href="#i-trash"/></svg></button>
+                    <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-submit-bill">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Debt -->
+    <div class="sheet-overlay" id="modal-debt" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="debt-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="debt-title">New debt</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <form id="debt-form" class="sheet-form" novalidate>
+                <input type="hidden" id="debt-id">
+                <div class="sheet-body">
+                    <div class="segmented segmented-full type-switch" role="group" aria-label="Direction">
+                        <button type="button" data-debt-dir="lent" data-type="income" aria-pressed="true">I lent money</button>
+                        <button type="button" data-debt-dir="borrowed" data-type="expense" aria-pressed="false">I borrowed</button>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="debt-person" id="debt-person-label">Who has it?</label>
+                        <input type="text" id="debt-person" class="input" placeholder="Name" maxlength="60" autocomplete="off" required>
+                        <div class="brand-suggest" id="debt-person-suggest" role="group" aria-label="People you entered before" hidden></div>
+                    </div>
+                    <div class="field amount-field">
+                        <label class="field-label" for="debt-amount">Amount</label>
+                        <div class="input-group">
+                            <input type="text" id="debt-amount" class="input money-input" autocomplete="off" step="0.01" min="0.01" placeholder="0.00" inputmode="decimal" required>
+                            <label class="sr-only" for="debt-currency">Currency</label>
+                            <select id="debt-currency" class="addon"></select>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="debt-repaid">Already paid back</label>
+                        <input type="text" id="debt-repaid" class="input money-input" autocomplete="off" step="0.01" min="0" placeholder="0.00" inputmode="decimal">
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="debt-due">Due date <span class="faint">(optional)</span></label>
+                        <input type="date" id="debt-due" class="input">
+                    </div>
+                    <div class="setting-row" id="debt-moved-row" hidden>
+                        <div class="setting-text"><span class="setting-title" id="debt-moved-title">Paid from my account</span><span class="setting-desc" id="debt-moved-desc"></span></div>
+                        <button class="switch" type="button" role="switch" aria-checked="false" id="debt-moved" aria-labelledby="debt-moved-title"></button>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="debt-note">Note <span class="faint">(optional)</span></label>
+                        <textarea id="debt-note" class="input" maxlength="240" placeholder="What was it for?"></textarea>
+                    </div>
+                </div>
+                <div class="sheet-foot">
+                    <button type="button" class="btn btn-danger" id="btn-delete-debt" aria-label="Delete debt" hidden><svg class="ic"><use href="#i-trash"/></svg></button>
+                    <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-submit-debt">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Debt repayment -->
+    <div class="sheet-overlay" id="modal-repay" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="repay-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="repay-title">Record a payment</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <form id="repay-form" class="sheet-form" novalidate>
+                <input type="hidden" id="repay-id">
+                <div class="sheet-body">
+                    <div class="field amount-field">
+                        <label class="field-label" for="repay-amount">Amount paid back</label>
+                        <div class="input-group">
+                            <input type="text" id="repay-amount" class="input money-input" autocomplete="off" step="0.01" min="0.01" placeholder="0.00" inputmode="decimal" required>
+                            <span class="addon" id="repay-currency">USD</span>
+                        </div>
+                        <span class="field-hint" id="repay-hint"></span>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-repay-all">Paid in full</button>
+                </div>
+                <div class="sheet-foot">
+                    <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save payment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Category manager -->
+    <div class="sheet-overlay" id="modal-categories" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="categories-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="categories-title">Categories</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="segmented segmented-full catman-tabs" role="group" aria-label="Show categories for">
+                <button type="button" data-catman-tab="expense" aria-pressed="true">Expenses</button>
+                <button type="button" data-catman-tab="income" aria-pressed="false">Income</button>
+            </div>
+            <div class="sheet-body" id="categories-body"></div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-primary" id="btn-add-category"><svg class="ic"><use href="#i-plus"/></svg> New category</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mark a repeating payment received / paid: this time, or ahead -->
+    <div class="sheet-overlay" id="modal-mark-paid" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mark-paid-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="mark-paid-title">Mark received</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <p class="card-sub" id="mark-paid-sub"></p>
+                <div class="fund-actions mark-paid-options" id="mark-paid-options"></div>
+                <button type="button" class="btn btn-secondary btn-block" data-close-sheet>Not yet</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reset the funds -->
+    <div class="sheet-overlay" id="modal-fund-reset" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fund-reset-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="fund-reset-title">Reset funds</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <p class="card-sub">Your entries and account balances stay exactly as they are. Only the funds change.</p>
+                <div class="fund-actions">
+                    <button type="button" class="row-btn" data-action="fund-reset-empty"><span class="row-icon tint"><svg class="ic"><use href="#i-refresh"/></svg></span><span class="row-label"><span>Empty all funds</span><span>Keep your funds and their rules; every fund goes back to Rs. 0. Fixes funds below zero.</span></span></button>
+                    <button type="button" class="row-btn is-danger" data-action="fund-reset-all"><span class="row-icon tint"><svg class="ic"><use href="#i-trash"/></svg></span><span class="row-label"><span>Delete all funds</span><span>Start from nothing: remove every fund, its history and which categories it pays.</span></span></button>
+                </div>
+                <button type="button" class="btn btn-secondary btn-block" data-close-sheet>Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- A payment that doesn't happen this time -->
+    <div class="sheet-overlay" id="modal-pay-later" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pay-later-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="pay-later-title">Not this time</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <p class="card-sub" id="pay-later-sub"></p>
+                <div class="fund-actions">
+                    <button type="button" class="row-btn" id="pay-later-carry" data-action="pay-later-carry"><span class="row-icon tint"><svg class="ic"><use href="#i-repeat"/></svg></span><span class="row-label"><span id="pay-later-carry-text">Next time, together</span><span id="pay-later-carry-desc"></span></span></button>
+                    <button type="button" class="row-btn" id="pay-later-skip" data-action="pay-later-skip"><span class="row-icon tint"><svg class="ic"><use href="#i-x"/></svg></span><span class="row-label"><span>Skip this time</span><span id="pay-later-skip-desc"></span></span></button>
+                    <button type="button" class="row-btn" id="pay-later-move" data-action="pay-later-move"><span class="row-icon tint"><svg class="ic"><use href="#i-calendar"/></svg></span><span class="row-label"><span>Move to next month</span><span id="pay-later-move-desc"></span></span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hold a fund -->
+    <div class="sheet-overlay" id="modal-fund-actions" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fund-actions-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="fund-actions-title">Fund</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <p class="card-sub" id="fund-actions-sub"></p>
+                <div class="fund-actions">
+                    <button type="button" class="row-btn" data-fund-action="add"><span class="row-icon tint" style="--cat:var(--income)"><svg class="ic"><use href="#i-plus"/></svg></span><span class="row-label"><span>Add money</span><span>Set money aside in this fund</span></span></button>
+                    <button type="button" class="row-btn" data-fund-action="out"><span class="row-icon tint" style="--cat:var(--pal-orange)"><svg class="ic"><use href="#i-arrow-up"/></svg></span><span class="row-label"><span>Take money out</span><span>A part, without deleting the fund</span></span></button>
+                    <button type="button" class="row-btn" data-fund-action="move"><span class="row-icon tint"><svg class="ic"><use href="#i-swap"/></svg></span><span class="row-label"><span>Move to another fund</span><span>Your accounts don't change</span></span></button>
+                    <button type="button" class="row-btn" data-fund-action="view"><span class="row-icon tint"><svg class="ic"><use href="#i-list"/></svg></span><span class="row-label"><span>History</span><span>Everything added, taken out and spent</span></span></button>
+                    <button type="button" class="row-btn" data-fund-action="edit"><span class="row-icon tint"><svg class="ic"><use href="#i-edit"/></svg></span><span class="row-label"><span>Edit</span><span>Name, icon, target, allocation</span></span></button>
+                    <button type="button" class="row-btn danger" data-fund-action="delete"><span class="row-icon tint" style="--cat:var(--danger)"><svg class="ic"><use href="#i-trash"/></svg></span><span class="row-label"><span>Delete fund</span><span>Its money and history move to another fund</span></span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Clear all data -->
+    <div class="sheet-overlay" id="modal-wipe" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="wipe-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="wipe-title">Clear all data</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <p class="card-sub">This removes <span id="wipe-msg"></span></p>
+                <p class="field-hint" id="wipe-note"></p>
+            </div>
+            <div class="sheet-foot wipe-foot">
+                <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                <button type="button" class="btn btn-danger-solid" id="btn-wipe-phone" data-action="wipe-phone">This phone only</button>
+                <button type="button" class="btn btn-danger-solid" id="btn-wipe-everywhere" data-action="wipe-everywhere" hidden>Everywhere</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Funds: allocate an income -->
+    <div class="sheet-overlay" id="modal-divide" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="divide-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="divide-title">Allocate income</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <div class="divide-total"><span>Income</span><strong class="amount" id="divide-total">0</strong></div>
+                <div class="field">
+                    <span class="field-label">How much of it to allocate</span>
+                    <div class="divide-share" id="divide-share" role="group" aria-label="How much to allocate"></div>
+                    <div class="field" id="divide-custom-field" hidden><input type="text" id="divide-custom" class="input money-input" inputmode="decimal" placeholder="Amount to allocate" autocomplete="off"></div>
+                </div>
+                <div class="fund-split" id="divide-summary"></div>
+                <p class="field-hint">Allocating is planning only: no money leaves your account and nothing is counted twice.</p>
+                <div class="divide-bar" id="divide-bar"></div>
+                <div id="divide-carry"></div>
+                <div id="divide-fills"></div>
+                <div id="divide-split"></div>
+                <p class="divide-left" id="divide-left" aria-live="polite"></p>
+                <div class="setting-row divide-keep-row" id="divide-keep-row" hidden>
+                    <div class="setting-text"><span class="setting-title">Keep the rest unallocated</span><span class="setting-desc">Only part of this income goes to your funds. The rest stays in your account, outside the funds.</span></div>
+                    <button class="switch" type="button" role="switch" aria-checked="false" id="divide-keep" aria-label="Keep the rest unallocated"></button>
+                </div>
+            </div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-secondary" data-action="divide-skip">Don't allocate</button>
+                <button type="button" class="btn btn-primary" id="btn-divide-ok" data-action="divide-ok">Allocate</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Funds: one fund -->
+    <div class="sheet-overlay" id="modal-section-view" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="section-view-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="section-view-title">Fund</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body" id="section-view-body"></div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-secondary" data-action="sec-edit">Edit</button>
+                <button type="button" class="btn btn-secondary" data-action="sec-add-money">Add funds</button>
+                <button type="button" class="btn btn-primary" data-action="sec-move">Transfer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Funds: add or edit -->
+    <div class="sheet-overlay" id="modal-section" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="section-edit-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="section-edit-title">New fund</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <input type="hidden" id="section-id">
+                <div class="sec-preview" id="section-preview" aria-hidden="true"></div>
+                <div class="field">
+                    <label class="field-label" for="section-name">Name</label>
+                    <input type="text" id="section-name" class="input" placeholder="e.g. Food, Bills, Emergency, Savings" maxlength="40" autocomplete="off">
+                </div>
+                <div class="field">
+                    <span class="field-label">Allocation from each income</span>
+                    <div class="segmented segmented-full" role="group" aria-label="Allocation from each income">
+                        <button type="button" data-sec-mode="percent" aria-pressed="true">% of income</button>
+                        <button type="button" data-sec-mode="amount" aria-pressed="false">Fixed amount</button>
+                        <button type="button" data-sec-mode="rest" aria-pressed="false">Remainder</button>
+                        <button type="button" data-sec-mode="manual" aria-pressed="false">Only what I add</button>
+                    </div>
+                    <span class="field-hint" id="section-mode-hint"></span>
+                </div>
+                <div class="field">
+                    <span class="field-label">Money kept in</span>
+                    <div class="acc-checklist" id="section-accounts" role="group" aria-label="Accounts this fund uses"></div>
+                    <span class="field-hint">Tick one or more accounts. Income into them can go to this fund, and their expenses can be paid from it. None ticked = every account.</span>
+                    <div class="sec-split section-shares" id="section-shares" hidden></div>
+                </div>
+                <div class="field">
+                    <label class="field-label" for="section-target">Target <span class="faint">(optional)</span></label>
+                    <input type="text" id="section-target" class="input money-input" inputmode="decimal" placeholder="e.g. 50,000" autocomplete="off">
+                    <span class="field-hint">Shows how close the fund is to it.</span>
+                </div>
+                <div class="field" id="section-value-field">
+                    <label class="field-label" for="section-value" id="section-value-label">Percentage of each income (%)</label>
+                    <input type="text" id="section-value" class="input" inputmode="decimal" autocomplete="off">
+                </div>
+                <div class="setting-row" id="section-once-row" hidden>
+                    <div class="setting-text"><span class="setting-title">Only once</span><span class="setting-desc">Allocated from the next income only, then nothing more (for example food money for this month).</span></div>
+                    <button class="switch" type="button" role="switch" aria-checked="false" id="section-once" data-action="sec-once" aria-label="Only once"></button>
+                </div>
+                <fieldset class="field">
+                    <legend class="field-label" style="margin-bottom:6px">Icon</legend>
+                    <div class="icon-grid" id="section-icons"></div>
+                </fieldset>
+                <fieldset class="field">
+                    <legend class="field-label" style="margin-bottom:6px">Colour</legend>
+                    <div class="swatch-grid" id="section-colors"></div>
+                </fieldset>
+            </div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-danger" id="btn-delete-section" data-action="sec-delete" aria-label="Delete fund" hidden><svg class="ic"><use href="#i-trash"/></svg></button>
+                <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                <button type="button" class="btn btn-primary" data-action="sec-save">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Funds: transfer / add funds -->
+    <div class="sheet-overlay" id="modal-sec-move" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sec-move-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="sec-move-title">Transfer between funds</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <input type="hidden" id="sec-move-mode" value="move">
+                <div class="field" id="sec-move-from-field"><label class="field-label" for="sec-move-from" id="sec-move-from-label">From</label><div class="select"><select id="sec-move-from" class="input"></select></div></div>
+                <div class="field" id="sec-move-to-field"><label class="field-label" for="sec-move-to" id="sec-move-to-label">To</label><div class="select"><select id="sec-move-to" class="input"></select></div></div>
+                <div class="field" id="sec-move-amount-field"><label class="field-label" for="sec-move-amount">Amount</label><input type="text" id="sec-move-amount" class="input money-input" inputmode="decimal" placeholder="0.00" autocomplete="off"></div>
+                <div class="field sec-split" id="sec-move-split" hidden></div>
+                <button type="button" class="chip-btn sec-move-all" id="sec-move-all" hidden></button>
+                <div class="field-row">
+                    <div class="field"><label class="field-label" for="sec-move-date">Date</label><input type="date" id="sec-move-date" class="input"></div>
+                    <div class="field"><label class="field-label" for="sec-move-note">Note <span class="faint">(optional)</span></label><input type="text" id="sec-move-note" class="input" maxlength="120" placeholder="e.g. food money" autocomplete="off"></div>
+                </div>
+                <p class="field-hint" id="sec-move-hint"></p>
+            </div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                <button type="button" class="btn btn-primary" data-action="sec-move-ok">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Funds: unallocated expenses -->
+    <div class="sheet-overlay" id="modal-fund-check" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fund-check-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="fund-check-title">Money and funds</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body" id="fund-check-body"></div>
+        </div>
+    </div>
+
+    <div class="sheet-overlay" id="modal-sec-unassigned" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sec-unassigned-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="sec-unassigned-title">Assign expenses to funds</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body" id="sec-unassigned-body"></div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                <button type="button" class="btn btn-primary" data-action="sec-unassigned-ok">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Trips -->
+    <div class="sheet-overlay" id="modal-trip" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="trip-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="trip-title">Start a trip</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <div id="trip-form">
+                    <p class="card-sub">While the trip is on, every expense you add (and ones from your bank SMS) counts for it, so you see what the whole trip cost.</p>
+                    <div class="field">
+                        <label class="field-label" for="trip-name">Trip name</label>
+                        <input type="text" id="trip-name" class="input" placeholder="e.g. Trip to Ella" maxlength="60" autocomplete="off">
+                    </div>
+                    <div class="field amount-field">
+                        <label class="field-label" for="trip-budget">Budget <span class="faint">(optional)</span></label>
+                        <div class="input-group">
+                            <input type="text" id="trip-budget" class="input money-input" inputmode="decimal" placeholder="0.00" autocomplete="off">
+                            <label class="sr-only" for="trip-currency">Currency</label>
+                            <div class="select"><select id="trip-currency" class="input"></select></div>
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="field"><label class="field-label" for="trip-start">From</label><input type="date" id="trip-start" class="input"></div>
+                        <div class="field"><label class="field-label" for="trip-end">Until <span class="faint">(optional)</span></label><input type="date" id="trip-end" class="input"></div>
+                    </div>
+                </div>
+                <div id="trip-view" hidden></div>
+                <div id="trip-past"></div>
+            </div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-danger" id="btn-trip-delete" data-action="trip-delete" aria-label="Remove trip" hidden><svg class="ic"><use href="#i-trash"/></svg></button>
+                <button type="button" class="btn btn-secondary" id="btn-trip-end" data-action="trip-end" hidden>End trip</button>
+                <button type="button" class="btn btn-primary" id="btn-trip-start" data-action="trip-start">Start trip</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Insights: the entries behind one category or fund -->
+    <div class="sheet-overlay" id="modal-insight-entries" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ie-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="ie-title">Entries</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <div class="ie-sum" id="ie-sum"></div>
+                <div id="ie-extra"></div>
+                <ul class="tx-list" id="ie-list"></ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Subscriptions -->
+    <div class="sheet-overlay" id="modal-subs" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="subs-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="subs-title">Subscriptions</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <div id="subs-mine"></div>
+                <div class="section-head"><h2>Add one</h2></div>
+                <p class="field-hint" style="margin:0">Tap it, type what you pay, done. Vela reminds you before each payment.</p>
+                <div class="brand-choice-grid" id="subs-grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vela Premium (demo: no payment is made) -->
+    <div class="sheet-overlay" id="modal-premium" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="premium-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="premium-title">Vela Premium</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body" id="premium-body"></div>
+        </div>
+    </div>
+
+    <!-- PDF report: a month or a year -->
+    <div class="sheet-overlay" id="modal-pdf" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pdf-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="pdf-title">PDF report</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body" id="pdf-body"></div>
+        </div>
+    </div>
+
+    <!-- Customize Vela (Premium; open to everyone for now) -->
+    <div class="sheet-overlay" id="modal-look" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="look-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="look-title">Customize Vela</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body" id="look-body"></div>
+        </div>
+    </div>
+
+    <!-- Choose a brand logo for a name -->
+    <div class="sheet-overlay" id="modal-brand-pick" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="brand-pick-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="brand-pick-title">Choose a logo</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <input type="search" id="brand-pick-search" class="input" placeholder="Search 400+ logos" autocomplete="off" aria-label="Search logos">
+                <div class="brand-choice-grid" id="brand-pick-grid"></div>
+            </div>
+            <div class="sheet-foot" id="brand-pick-auto" hidden>
+                <button type="button" class="btn btn-secondary btn-block" data-brand-choose="">Use the automatic logo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete a category: choose where its entries go -->
+    <div class="sheet-overlay" id="modal-cat-delete" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cat-del-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="cat-del-title">Delete category?</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body">
+                <p class="card-sub" id="cat-del-msg"></p>
+                <div class="field" id="cat-del-move-field">
+                    <label class="field-label" for="cat-del-move">Move them to</label>
+                    <div class="select"><select id="cat-del-move" class="input"></select></div>
+                </div>
+            </div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                <button type="button" class="btn btn-danger-solid" data-action="cat-delete-ok">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category editor -->
+    <div class="sheet-overlay" id="modal-category" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="category-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="category-title">New category</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <form id="category-form" class="sheet-form" novalidate>
+                <input type="hidden" id="category-id">
+                <div class="sheet-body">
+                    <div class="segmented segmented-full type-switch" role="group" aria-label="Used for" id="category-type-group">
+                        <button type="button" data-cat-type="expense" data-type="expense" aria-pressed="true">Expenses</button>
+                        <button type="button" data-cat-type="income" data-type="income" aria-pressed="false">Income</button>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="category-name">Name</label>
+                        <input type="text" id="category-name" class="input" placeholder="e.g. Education" maxlength="24" autocomplete="off" required>
+                    </div>
+                    <fieldset class="field">
+                        <legend class="field-label" style="margin-bottom:6px">Colour</legend>
+                        <div class="swatch-grid" id="category-colors"></div>
+                    </fieldset>
+                    <fieldset class="field">
+                        <legend class="field-label" style="margin-bottom:6px">Icon</legend>
+                        <div class="icon-grid" id="category-icons"></div>
+                    </fieldset>
+                </div>
+                <div class="sheet-foot">
+                    <button type="button" class="btn btn-danger" id="btn-delete-category" aria-label="Delete category" hidden><svg class="ic"><use href="#i-trash"/></svg></button>
+                    <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Set PIN -->
+    <div class="sheet-overlay" id="modal-pin" aria-hidden="true">
+        <div class="sheet pin-sheet" role="dialog" aria-modal="true" aria-labelledby="pin-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="pin-title">Choose a PIN</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body" style="align-items:center">
+                <p class="lock-msg" id="pin-msg">Enter 4 digits you'll remember.</p>
+                <div class="pin-dots pin-sheet-dots" id="pin-dots"><span></span><span></span><span></span><span></span></div>
+                <div class="keypad" id="pin-keypad"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Currencies -->
+    <div class="sheet-overlay" id="modal-currency" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="currency-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="currency-title">Currencies</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body" id="currency-body"></div>
+        </div>
+    </div>
+
+    <!-- Accounts -->
+    <div class="sheet-overlay" id="modal-accounts" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="accounts-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="accounts-title">Accounts</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="sheet-body" id="accounts-body"></div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-primary" data-action="add-account"><svg class="ic"><use href="#i-plus"/></svg> New account</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Account editor -->
+    <div class="sheet-overlay" id="modal-account" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="account-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="account-title">New account</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <form id="account-form" class="sheet-form" novalidate>
+                <input type="hidden" id="account-id">
+                <div class="sheet-body">
+                    <div class="field">
+                        <label class="field-label" for="account-name">Name</label>
+                        <div class="desc-wrap" id="account-name-wrap">
+                            <span class="desc-logo" id="account-name-logo" aria-hidden="true"></span>
+                            <input type="text" id="account-name" class="input" placeholder="e.g. Commercial Bank" maxlength="40" autocomplete="off" required>
+                        </div>
+                        <div class="brand-suggest" id="account-name-suggest" role="group" aria-label="Banks matching what you typed" hidden></div>
+                    </div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label class="field-label" for="account-kind">Type</label>
+                            <div class="select"><select id="account-kind" class="input">
+                                <option value="cash">Cash</option>
+                                <option value="bank">Bank account</option>
+                                <option value="card">Card</option>
+                                <option value="mobile">Mobile wallet</option>
+                                <option value="savings">Savings</option>
+                            </select></div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="account-currency">Currency</label>
+                            <div class="select"><select id="account-currency" class="input"></select></div>
+                        </div>
+                    </div>
+                    <div class="field amount-field">
+                        <label class="field-label" for="account-opening" id="account-opening-label">Balance right now</label>
+                        <input type="text" id="account-opening" class="input money-input" data-negative="true" autocomplete="off" step="0.01" placeholder="0.00" inputmode="decimal">
+                        <span class="field-hint" id="account-opening-hint">What is in this account today. Use a minus sign for a card you owe on.</span>
+                    </div>
+                    <details class="more-fields" id="account-charges">
+                    <summary><span class="more-fields-title">Bank charges and tax</span><span class="more-fields-sub">Optional. Vela fills these in for you.</span></summary>
+                    <div class="field">
+                        <label class="field-label" for="account-fee">Foreign purchase charge (%)</label>
+                        <input type="text" id="account-fee" class="input" inputmode="decimal" autocomplete="off">
+                        <span class="field-hint" id="account-fee-hint"></span>
+                    </div>
+                    <div class="duo" id="account-bankfees">
+                        <div class="field"><label class="field-label" for="account-atm-own-fee">Own bank's ATM (Rs)</label><input type="text" id="account-atm-own-fee" class="input" inputmode="decimal" autocomplete="off"></div>
+                        <div class="field"><label class="field-label" for="account-atm-fee">Other bank's ATM (Rs)</label><input type="text" id="account-atm-fee" class="input" inputmode="decimal" autocomplete="off"></div>
+                    </div>
+                    <div class="duo">
+                        <div class="field"><label class="field-label" for="account-ceft-fee">Transfer to other bank (Rs)</label><input type="text" id="account-ceft-fee" class="input" inputmode="decimal" autocomplete="off"></div>
+                        <div class="field"><label class="field-label" for="account-interest-tax">Tax on interest (%)</label><input type="text" id="account-interest-tax" class="input" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+                    </div>
+                    <span class="field-hint" id="account-bankfees-hint">Automatic: your own bank's ATM is free (Commercial Bank: Rs. 5), Rs. 30 at another bank's ATM (LankaPay) and Rs. 25 for an online transfer to another bank. Tax on interest: 10% if your bank takes advance income tax (AIT), empty if you gave it a self-declaration. When your bank's SMS shows the amount, Vela uses that.</span>
+                    </details>
+                    <div class="field">
+                        <label class="field-label" for="account-balance-date">Balance correct on</label>
+                        <input type="date" id="account-balance-date" class="input">
+                        <span class="field-hint">Entries dated before this day are already in the balance, so they aren't counted again.</span>
+                    </div>
+                </div>
+                <div class="sheet-foot">
+                    <button type="button" class="btn btn-danger" id="btn-delete-account" aria-label="Delete account" hidden><svg class="ic"><use href="#i-trash"/></svg></button>
+                    <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Transfer -->
+    <div class="sheet-overlay" id="modal-transfer" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="transfer-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="transfer-title">Move money</h2>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <form id="transfer-form" class="sheet-form" novalidate>
+                <input type="hidden" id="transfer-id">
+                <div class="sheet-body">
+                    <div class="field-row">
+                        <div class="field">
+                            <label class="field-label" for="transfer-from">From</label>
+                            <div class="select"><select id="transfer-from" class="input"></select></div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="transfer-to">To</label>
+                            <div class="select"><select id="transfer-to" class="input"></select></div>
+                        </div>
+                    </div>
+                    <div class="field amount-field">
+                        <label class="field-label" for="transfer-amount">Amount</label>
+                        <div class="input-group">
+                            <input type="text" id="transfer-amount" class="input money-input" autocomplete="off" step="0.01" min="0.01" placeholder="0.00" inputmode="decimal" required>
+                            <span class="addon" id="transfer-currency">USD</span>
+                        </div>
+                    </div>
+                    <div class="field" id="transfer-received-field" hidden>
+                        <label class="field-label" for="transfer-received">Amount received</label>
+                        <div class="input-group">
+                            <input type="text" id="transfer-received" class="input money-input" autocomplete="off" step="0.01" min="0.01" inputmode="decimal">
+                            <span class="addon" id="transfer-received-currency">LKR</span>
+                        </div>
+                        <span class="field-hint">Filled in at today's rate. Change it to what actually arrived.</span>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="transfer-date">Date</label>
+                        <input type="date" id="transfer-date" class="input" required>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="transfer-note">Note <span class="faint">(optional)</span></label>
+                        <input type="text" id="transfer-note" class="input" maxlength="120" placeholder="e.g. ATM withdrawal" autocomplete="off">
+                    </div>
+                </div>
+                <div class="sheet-foot">
+                    <button type="button" class="btn btn-danger" id="btn-delete-transfer" aria-label="Delete transfer" hidden><svg class="ic"><use href="#i-trash"/></svg></button>
+                    <button type="button" class="btn btn-secondary" data-close-sheet>Cancel</button>
+                    <button type="submit" class="btn btn-primary">Move money</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Receipt viewer -->
+    <div class="viewer" id="receipt-viewer" role="dialog" aria-modal="true" aria-label="Receipt photo" hidden>
+        <button class="icon-btn viewer-close" type="button" id="btn-close-viewer" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+        <img id="receipt-viewer-img" alt="Receipt photo">
+    </div>
+
+    <!-- Confirm dialog -->
+    <div class="dialog-overlay" id="modal-confirm" aria-hidden="true">
+        <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+            <h2 class="dialog-title" id="confirm-title">Are you sure?</h2>
+            <p class="dialog-text" id="confirm-message"></p>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-secondary" id="btn-confirm-cancel">Cancel</button>
+                <button type="button" class="btn btn-danger-solid" id="btn-confirm-ok">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= APP LOCK ================= -->
+    <div class="lock" id="lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+        <div class="lock-head">
+            <div class="auth-logo"><svg aria-hidden="true"><use href="#logo-sail"/></svg></div>
+            <h2 class="lock-title" id="lock-title">Enter your PIN</h2>
+            <div class="fp-wrap" id="fp-wrap" hidden>
+                <button class="fp-scanner" id="fp-scanner" type="button" data-lock-key="bio" data-state="idle" aria-label="Unlock with your fingerprint">
+                    <span class="fp-ring"></span><span class="fp-ring"></span>
+                    <span class="fp-orbit"></span>
+                    <span class="fp-core" id="fp-core"></span>
+                    <span class="fp-check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                </button>
+                <span class="fp-label" id="fp-label" aria-live="polite">Touch the sensor to unlock</span>
+            </div>
+            <p class="lock-msg" id="lock-msg" aria-live="assertive"></p>
+            <div class="pin-dots" id="lock-dots"><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="keypad" id="lock-keypad"></div>
+        <button class="btn btn-ghost btn-sm" type="button" id="btn-forgot-pin">Forgot PIN?</button>
+    </div>
+
+    <!-- ================= AUTH & ONBOARDING ================= -->
+
+    <div class="auth" id="auth-overlay-container">
+        <div class="auth-panel">
+            <div class="auth-step active" id="auth-step-1">
+                <div class="auth-hero">
+                    <div class="auth-card" aria-hidden="true">
+                        <span class="auth-chip"></span>
+                        <svg class="auth-card-sail"><use href="#logo-sail"/></svg>
+                        <span class="auth-card-name">Vela</span>
+                    </div>
+                    <h1 class="auth-big"><span>Every rupee,</span><span>in one</span><span>place</span></h1>
+                    <p class="auth-sub">Sign in or create a free account. Your money stays safe and in step on every device.</p>
+                </div>
+                <div class="segmented segmented-full" role="group" aria-label="Sign in or create account">
+                    <button type="button" id="btn-toggle-signin" aria-pressed="true">Sign in</button>
+                    <button type="button" id="btn-toggle-signup" aria-pressed="false">Create account</button>
+                </div>
+                <label class="auth-consent" id="auth-consent-row">
+                    <input type="checkbox" id="auth-consent">
+                    <span>I agree to the <a href="https://dinsara0611.github.io/vela/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. With an account, my entries are stored on Vela's cloud servers outside Sri Lanka so I can use them on other devices.</span>
+                </label>
+                <button class="btn btn-google btn-block" type="button" id="btn-google-login">
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                        <path fill="#EA4335" d="M12 5.04c1.67 0 3.2.58 4.38 1.69l3.27-3.27C17.67 1.6 15.02 1 12 1 7.35 1 3.39 3.67 1.41 7.57l3.89 3.02C6.22 7.7 8.87 5.04 12 5.04z"/>
+                        <path fill="#4285F4" d="M23.49 12.27c0-.81-.07-1.59-.2-2.35H12v4.51h6.48c-.29 1.48-1.14 2.73-2.42 3.58l3.77 2.91c2.2-2.03 3.66-5.02 3.66-8.65z"/>
+                        <path fill="#FBBC05" d="M5.3 14.59c-.24-.71-.38-1.47-.38-2.26s.14-1.55.38-2.26L1.41 7.05C.51 8.84 0 10.86 0 13s.51 4.16 1.41 5.95l3.89-3.36z"/>
+                        <path fill="#34A853" d="M12 23c3.24 0 5.97-1.07 7.96-2.91l-3.77-2.91c-1.05.7-2.39 1.12-4.19 1.12-3.13 0-5.78-2.66-6.72-5.55L1.41 16.1C3.39 20.01 7.35 23 12 23z"/>
+                    </svg>
+                    Continue with Google
+                </button>
+                <div class="auth-problem" id="auth-problem" role="alert" hidden>
+                    <strong>Sign-in didn't finish</strong>
+                    <span id="auth-problem-text"></span>
+                    <details><summary>What happened</summary><pre id="auth-problem-steps"></pre></details>
+                </div>
+                <div class="divider">or use email</div>
+                <div class="auth-notice" id="auth-notice" role="status" hidden>
+                    <span class="auth-notice-icon"><svg class="ic"><use href="#i-info"/></svg></span>
+                    <div class="auth-notice-text">
+                        <strong id="auth-notice-title">Confirm your email</strong>
+                        <span id="auth-notice-body"></span>
+                        <button type="button" class="link-btn" id="btn-resend-email">Send the email again</button>
+                    </div>
+                </div>
+                <form id="form-signin" class="form-stack" novalidate>
+                    <div class="field"><label class="field-label" for="signin-email">Email</label><input type="email" id="signin-email" class="input" placeholder="you@example.com" required autocomplete="email" inputmode="email"></div>
+                    <div class="field"><label class="field-label" for="signin-password">Password</label><input type="password" id="signin-password" class="input" placeholder="Your password" required autocomplete="current-password"></div>
+                    <button type="submit" class="btn btn-primary btn-block" id="btn-submit-signin">Sign in</button>
+                </form>
+                <form id="form-signup" class="form-stack" novalidate hidden>
+                    <div class="field"><label class="field-label" for="signup-name">Name</label><input type="text" id="signup-name" class="input" placeholder="Your name" required autocomplete="name" maxlength="60"></div>
+                    <div class="field"><label class="field-label" for="signup-email">Email</label><input type="email" id="signup-email" class="input" placeholder="you@example.com" required autocomplete="email" inputmode="email"></div>
+                    <div class="field"><label class="field-label" for="signup-password">Password</label><input type="password" id="signup-password" class="input" placeholder="At least 6 characters" required minlength="6" autocomplete="new-password"></div>
+                    <button type="submit" class="btn btn-primary btn-block" id="btn-submit-signup">Create account</button>
+                </form>
+                <button type="button" class="btn btn-ghost btn-block" id="btn-skip-auth" hidden>Not now</button>
+            </div>
+
+            <div class="auth-step" id="auth-step-2">
+                <div class="auth-logo"><svg aria-hidden="true"><use href="#logo-sail"/></svg></div>
+                <div class="auth-heading">
+                    <h1 class="auth-title">Welcome aboard</h1>
+                    <p class="auth-sub">Everything about your money in one place, in any currency you use.</p>
+                </div>
+                <ul class="feature-list">
+                    <li class="feature"><span class="cat-badge" style="--cat:var(--income)"><svg class="ic"><use href="#i-wallet"/></svg></span><div><h3>Income, spending, balance</h3><p>Log both in seconds and always know what's left this month.</p></div></li>
+                    <li class="feature"><span class="cat-badge" style="--cat:var(--pal-cyan)"><svg class="ic"><use href="#i-repeat"/></svg></span><div><h3>Budgets and bills</h3><p>Limits per category, bills that log themselves, reminders before they're due.</p></div></li>
+                    <li class="feature"><span class="cat-badge" style="--cat:var(--pal-violet)"><svg class="ic"><use href="#i-target"/></svg></span><div><h3>Goals and debts</h3><p>Save toward targets and keep track of money you lent or borrowed.</p></div></li>
+                    <li class="feature"><span class="cat-badge" style="--cat:var(--pal-pink)"><svg class="ic"><use href="#i-lock"/></svg></span><div><h3>Private by default</h3><p>PIN or fingerprint lock, and your data stays on your phone unless you sign in.</p></div></li>
+                </ul>
+                <div class="auth-nav"><button class="btn btn-primary" type="button" id="btn-complete-onboarding">Start using Vela</button></div>
+            </div>
+
+            </div>
+
+            <div class="step-dots" id="auth-step-indicators" hidden></div>
+        </div>
+    </div>
+
+    <div id="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+    <script src="app.js?v=4.83.0"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('sw.js').catch(function (err) {
+                    console.warn('Service worker registration failed:', err);
+                });
+            });
+        }
+    </script>
+</body>
+</html>

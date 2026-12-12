@@ -4,7 +4,7 @@
 // Serve the app on port 5510 first, then: node tests/money-audit.mjs
 import { launch, APP_READY } from './headless.mjs';
 
-const url = process.argv.slice(2).find((a) => /^https?:/.test(a)) || 'http://localhost:5510/index.html';
+const url = process.argv.slice(2).find((a) => /^https?:/.test(a)) || 'http://localhost:5510/app/index.html';
 
 const SEED = `(() => {
     localStorage.clear();

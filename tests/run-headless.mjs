@@ -1,10 +1,10 @@
 // Runs tests/feature-check.js in headless Chrome or Edge at phone size and prints the result.
 // The app must be served locally first (any static server on the project folder):
-//     node tests/run-headless.mjs [http://localhost:5510/index.html] [--width=375] [--height=812] [--list]
+//     node tests/run-headless.mjs [http://localhost:5510/app/index.html] [--width=375] [--height=812] [--list]
 // Exit code 0 when every test passes.
 import { launch, APP_READY } from './headless.mjs';
 
-const url = process.argv.slice(2).find((a) => /^https?:/.test(a)) || 'http://localhost:5510/index.html';
+const url = process.argv.slice(2).find((a) => /^https?:/.test(a)) || 'http://localhost:5510/app/index.html';
 const num = (name, def) => { const a = process.argv.find((x) => x.startsWith(`--${name}=`)); return a ? Number(a.split('=')[1]) : def; };
 const width = num('width', 375);
 const height = num('height', 812);

@@ -1,7 +1,7 @@
 // Whole-app check: every tab and every sheet opened with a realistic history (light and dark, phone and wide),
 // and every error the page logs is reported. Serve the app on port 5510 first, then: node tests/app-check.mjs
 import { launch, APP_READY } from './headless.mjs';
-const url = 'http://localhost:5510/index.html';
+const url = 'http://localhost:5510/app/index.html';
 const SEED = `(() => {
     localStorage.clear();
     const s = createDefaultState(); applyRegionDefaults(s);

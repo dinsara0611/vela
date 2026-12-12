@@ -3,7 +3,7 @@
 // Serve the app on port 5510 first, then: node tests/perf.mjs [--cpu=4]
 import { launch, APP_READY } from './headless.mjs';
 
-const url = process.argv.slice(2).find((a) => /^https?:/.test(a)) || 'http://localhost:5510/index.html';
+const url = process.argv.slice(2).find((a) => /^https?:/.test(a)) || 'http://localhost:5510/app/index.html';
 const repeat = Number((process.argv.find((a) => a.startsWith('--repeat=')) || '--repeat=1').split('=')[1]);
 const cpuArg = process.argv.find((a) => a.startsWith('--cpu='));
 const cpu = cpuArg ? Number(cpuArg.split('=')[1]) : 4;

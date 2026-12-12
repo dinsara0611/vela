@@ -2,7 +2,7 @@
 // switching accounts and opening Activity / Insights / Home. Serve the app on port 5510 first, then:
 // node tests/profile.mjs [startup]
 import { launch, APP_READY } from './headless.mjs';
-const url = 'http://localhost:5510/index.html';
+const url = 'http://localhost:5510/app/index.html';
 const SEED = `(() => {
     localStorage.clear();
     const s = createDefaultState();

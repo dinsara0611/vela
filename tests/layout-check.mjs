@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, APP_READY } from './headless.mjs';
 
-const url = process.argv.slice(2).find((a) => /^https?:/.test(a)) || 'http://localhost:5510/index.html';
+const url = process.argv.slice(2).find((a) => /^https?:/.test(a)) || 'http://localhost:5510/app/index.html';
 const shotsArg = process.argv.find((a) => a.startsWith('--shots='));
 const shots = shotsArg ? shotsArg.split('=')[1] : null;
 if (shots) mkdirSync(shots, { recursive: true });

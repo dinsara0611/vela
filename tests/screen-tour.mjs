@@ -13,9 +13,9 @@ const out = (outArg ? outArg.slice(6) : 'tour') + (light ? '-light' : '-dark');
 mkdirSync(out, { recursive: true });
 
 const page = await launch({ width: 412, height: 915 });
-await page.open('http://localhost:5510/index.html'); await page.evaluate(APP_READY); await page.evaluate(SEED);
+await page.open('http://localhost:5510/app/index.html'); await page.evaluate(APP_READY); await page.evaluate(SEED);
 await page.evaluate("localStorage.setItem('vela-snow', '0'); 'ok'");
-await page.open('http://localhost:5510/index.html'); await page.evaluate(APP_READY);
+await page.open('http://localhost:5510/app/index.html'); await page.evaluate(APP_READY);
 await page.evaluate('new Promise((r) => setTimeout(r, 900))');
 await page.evaluate(`(() => { document.getElementById('splash')?.click(); document.documentElement.classList.remove('is-december'); document.documentElement.classList.add('no-snow'); applyTheme('${light ? 'light' : 'dark'}'); renderActive(); return 'ok'; })()`);
 await page.evaluate('new Promise((r) => setTimeout(r, 700))');

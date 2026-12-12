@@ -1,13 +1,12 @@
 /* Vela service worker — offline support for the app shell. */
-const VERSION = '4.82.0';
+const VERSION = '4.83.0';
 const SHELL_CACHE = `vela-shell-${VERSION}`;
 const CDN_CACHE = 'vela-cdn-v1';
 
 const SHELL = [
-  './',
-  './index.html',
-  './style.css?v=4.82.0',
-  './app.js?v=4.82.0',
+  './app/',
+  './style.css?v=4.83.0',
+  './app.js?v=4.83.0',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
@@ -57,15 +56,17 @@ self.addEventListener('fetch', (event) => {
   // (before, opening any of them replaced the app's offline copy, so Vela could open the website when offline).
   if (request.mode === 'navigate') {
     const scope = new URL(self.registration.scope).pathname;
-    const isApp = url.pathname === scope || url.pathname === `${scope}index.html`;
+    const isApp = url.pathname.startsWith(`${scope}app/`); // the dashboard, with or without a name after it
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
-        event.waitUntil(putInCache(SHELL_CACHE, isApp ? './index.html' : new Request(url.origin + url.pathname), response.clone()));
+        // /app/@name has no file on the server: answer it with the dashboard page (it shows the name in the address)
+        if (isApp && response.status === 404) return (await caches.match('./app/', { ignoreSearch: true })) || response;
+        event.waitUntil(putInCache(SHELL_CACHE, isApp ? './app/' : new Request(url.origin + url.pathname), response.clone()));
         return response;
       } catch (err) {
         if (!isApp) return (await caches.match(url.origin + url.pathname)) || Response.error();
-        return (await caches.match('./index.html', { ignoreSearch: true })) || (await caches.match('./')) || Response.error();
+        return (await caches.match('./app/', { ignoreSearch: true })) || Response.error();
       }
     })());
     return;

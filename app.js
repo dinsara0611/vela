@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.82.0';
+const APP_VERSION = '4.83.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -76,7 +76,29 @@ const toggleSecureScreen = async () => {
         showToast(secureScreenOn ? 'Vela is hidden in screenshots and recent apps' : 'Screenshots allowed. Turn it back on when you’re done.', secureScreenOn ? 'success' : 'info');
     } catch (e) { showToast('Couldn’t change it on this phone.', 'error'); }
 };
-const authRedirectUrl = () => (isNative() ? NATIVE_AUTH_REDIRECT : window.location.origin + window.location.pathname);
+// On the web, sign-in emails and Google return to the site's main page (the address already allowed in Supabase);
+// that page passes the sign-in straight on to the dashboard at /app/.
+const authRedirectUrl = () => (isNative() ? NATIVE_AUTH_REDIRECT : new URL('./', document.baseURI).href);
+// The dashboard's address on the web: /app/ before signing in, /app/@yourname after (first name only, never the email).
+// GitHub Pages has no page for /app/@name, so its 404 page sends such links to /app/?u=name and this puts the name back.
+const dashSlug = () => {
+    const n = state.auth.user && !state.auth.isMock && state.auth.user.full_name ? String(state.auth.user.full_name).trim().split(/\s+/)[0] : '';
+    const slug = n.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    return state.auth.user && !state.auth.isMock ? (slug || 'me') : '';
+};
+const syncDashUrl = () => {
+    if (isNative() || !history.replaceState) return;
+    const base = new URL('app/', document.baseURI).pathname;
+    if (!location.pathname.startsWith(base)) return;
+    const slug = dashSlug();
+    const want = base + (slug ? `@${encodeURIComponent(slug)}` : '');
+    const q = new URLSearchParams(location.search);
+    const hadU = q.has('u');
+    q.delete('u');
+    if (location.pathname === want && !hadU) return;
+    const qs = q.toString();
+    try { history.replaceState(history.state, '', want + (qs ? `?${qs}` : '') + location.hash); } catch (e) { /* ignore */ }
+};
 const haptic = (style = 'LIGHT') => {
     const h = nativePlugin('Haptics');
     if (h) h.impact({ style }).catch(() => {});
@@ -1837,6 +1859,7 @@ const handleWidgetUrl = (url) => {
     return true;
 };
 const renderActiveNow = () => {
+    syncDashUrl();
     renderViewBar();
     renderPageHead();
     if (currentTab === 'dashboard') renderDashboard();

@@ -40,7 +40,7 @@ for (const [family, pkg, weights] of faces) {
 }
 writeFileSync(join(www, 'fonts/fonts.css'), fontCss);
 
-let html = readFileSync(join(root, 'index.html'), 'utf8');
+let html = readFileSync(join(root, 'app', 'index.html'), 'utf8').replace(/\s*<base href="\.\.\/">/, '');
 const replace = (pattern, value, label) => {
     if (!pattern.test(html)) throw new Error(`build-web: could not find ${label} in index.html`);
     html = html.replace(pattern, value);

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Vela</title>
+    <link rel="icon" type="image/png" href="/vela/icon-192.png">
+    <script>
+        // A dashboard link with a name (/vela/app/@name) has no file of its own: open the dashboard, it puts the name back.
+        (function () {
+            var m = location.pathname.match(/^(.*\/app\/)@([^\/?#]+)\/?$/);
+            if (m) location.replace(m[1] + '?u=' + m[2] + (location.search ? '&' + location.search.slice(1) : '') + location.hash);
+        })();
+    </script>
+    <style>
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0a12; color: #fff; font: 16px/1.5 system-ui, sans-serif; text-align: center; }
+        a { display: inline-block; margin-top: 16px; padding: 12px 22px; border-radius: 999px; background: linear-gradient(135deg, #9b51e0, #7c3aed); color: #fff; text-decoration: none; font-weight: 600; }
+        p { color: rgba(255, 255, 255, 0.7); }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>This page isn't here</h1>
+        <p>The link may be old or mistyped.</p>
+        <a href="/vela/">Go to Vela</a>
+    </main>
+</body>
+</html>

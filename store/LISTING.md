@@ -49,7 +49,7 @@ Budget, Expense tracker, Personal finance, Money manager, Bill reminder
 
 ## Contact details
 Email: (your Zyton Labs Gmail)
-Website: https://dinsara0611.github.io/vela/website/
+Website: https://dinsara0611.github.io/vela/
 
 ## Graphics (files in this folder)
 | Play Console field | File |
