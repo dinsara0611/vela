@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.81.0';
+const APP_VERSION = '4.81.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -13700,7 +13700,7 @@ const submitMfa = async () => {
         if (error) {
             const m = String((error && error.message) || '').toLowerCase();
             fieldError($('mfa-code'), error.timeout ? 'Vela couldn\u2019t reach the server. Check the internet and press Verify again.'
-                : /expired|invalid|code/.test(m) || !m ? 'That code didn\u2019t work. Type the newest code for Vela (it changes every 30 seconds). If your phone\u2019s time is set by hand, turn on automatic time.'
+                : /expired|invalid|code/.test(m) || !m ? `That code didn\u2019t match your account. If your authenticator app shows more than one Vela entry, try each one (the newest is the one added last). Server said: ${error.message || 'invalid code'}`
                 : `That code couldn\u2019t be checked (${error.message}). Try again.`);
             return;
         }
@@ -13764,7 +13764,8 @@ const toggleMfa = async () => {
             message: 'Signing in will no longer ask for a code from your authenticator app.',
             confirmLabel: 'Turn off',
             onConfirm: async () => {
-                const { error } = await supabaseClient.auth.mfa.unenroll({ factorId: factor.id });
+                let error = null;
+                for (const id of await mfaFactorIds(factor.id)) { ({ error } = await supabaseClient.auth.mfa.unenroll({ factorId: id })); if (error) break; }
                 if (error) { showToast('Couldn’t turn it off. Sign out and in again (with your code), then try.', 'error'); return; }
                 showToast('Two-step verification is off', 'info');
                 renderSettings();
@@ -13772,7 +13773,12 @@ const toggleMfa = async () => {
         });
         return;
     }
-    const { data, error } = await supabaseClient.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Vela ${new Date().toISOString().slice(0, 10)}` });
+    try {
+        const { data: fl } = await supabaseClient.auth.mfa.listFactors();
+        for (const f of ((fl && fl.all) || []).filter((x) => x.factor_type === 'totp' && x.status !== 'verified')) await supabaseClient.auth.mfa.unenroll({ factorId: f.id });
+    } catch (e) { /* offline: the server refuses a clash anyway */ }
+    const day = new Date().toISOString().slice(0, 10);
+    const { data, error } = await supabaseClient.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Vela ${day}`, issuer: `Vela ${day}` });
     if (error || !data) { showToast(`Couldn’t start it: ${(error && error.message) || 'try again'}`, 'error'); return; }
     mfaGate = { mode: 'enrol', factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
     showMfaSheet();
