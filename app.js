@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.81.1';
+const APP_VERSION = '4.82.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2744,7 +2744,7 @@ const photoColor = (file) => new Promise((resolve) => {
     img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
     img.src = url;
 });
-const lookDefaults = () => ({ v: 5, accent: 'glow', custom: null, vars: null, font: 'vela', size: 'normal', order: LOOK_HOME.map((h) => h[0]), off: [] });
+const lookDefaults = () => ({ v: 6, accent: 'violet', custom: null, vars: null, font: 'vela', size: 'normal', order: LOOK_HOME.map((h) => h[0]), off: [] });
 const loadLook = () => {
     const d = lookDefaults();
     let saved = null;
@@ -2752,10 +2752,11 @@ const loadLook = () => {
     if (!saved || typeof saved !== 'object') return d;
     const keys = d.order;
     const order = Array.isArray(saved.order) ? saved.order.filter((k, i, a) => keys.includes(k) && a.indexOf(k) === i) : [];
-    // Vela 5: the default colour became Glow. Anyone still on the old default (violet) moves to it once.
-    if (!saved.v && (saved.accent === 'violet' || !saved.accent)) saved.accent = 'glow';
+    // 4.80 made Glow the default for a while; the 4.77 look is back, so a Glow that came from that switch goes back
+    // to violet. Glow picked by hand after this (saved with v: 6) stays.
+    if (saved.v === 5 && saved.accent === 'glow') saved.accent = 'violet';
     return {
-        v: 5,
+        v: 6,
         accent: LOOK_ACCENTS.some((a) => a[0] === saved.accent) || (saved.accent === 'custom' && isHex(saved.custom)) ? saved.accent : d.accent,
         custom: isHex(saved.custom) ? saved.custom : null,
         vars: saved.accent === 'custom' && isHex(saved.custom) ? customVars(saved.custom) : null,
@@ -11225,7 +11226,9 @@ const goToStep = (step) => {
 const showAuth = (step = 1) => {
     document.documentElement.classList.remove('needs-auth');
     $('auth-overlay-container').classList.add('active');
-    $('btn-skip-auth').textContent = state.auth.completedOnboarding ? 'Not now' : 'Continue without an account';
+    // New people sign in or create an account. Someone who already uses Vela without one keeps their data and can
+    // still close this screen with "Not now".
+    $('btn-skip-auth').hidden = !state.auth.completedOnboarding;
     goToStep(step);
 };
 
@@ -11709,10 +11712,7 @@ const handleNativeAuthRedirect = async (url) => {
 };
 
 const handleGuest = () => {
-    if (state.auth.completedOnboarding) { hideAuth(); return; }
-    state.auth.isMock = true;
-    saveState();
-    showAuth(2);
+    if (state.auth.completedOnboarding) hideAuth(); // only shown to people already using Vela
 };
 
 const handleSignOut = () => {
@@ -13006,6 +13006,11 @@ const initEvents = () => {
         if (d.action === 'toggle-mfa') { toggleMfa(); return; }
         if (d.action === 'mfa-ok') { submitMfa(); return; }
         if (d.action === 'mfa-cancel') { cancelMfa(); return; }
+        if (d.action === 'mfa-help') { const box = $('mfa-recover'); box.hidden = !box.hidden; el.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) setTimeout(() => $('mfa-recovery').focus(), 50); return; }
+        if (d.action === 'mfa-recover') { useRecoveryCode(); return; }
+        if (d.action === 'mfa-codes') { askNewRecoveryCodes(); return; }
+        if (d.action === 'recovery-copy') { copyRecoveryCodes(); return; }
+        if (d.action === 'recovery-done') { recoveryShown = []; closeSheet('modal-recovery'); return; }
         if (d.deviceRemove) { removeDevice(d.deviceRemove, d.deviceName || 'this phone'); return; }
         if (d.action === 'open-notif-settings') { const pl = smsPlugin(); if (pl) (pl.openNotificationSettings ? pl.openNotificationSettings() : pl.openAppSettings()).catch(() => {}); return; }
         if (d.action === 'switch-account') { if (state.accounts.length > 1) openAccountManager(); return; }
@@ -13331,6 +13336,7 @@ const initEvents = () => {
     $('tx-account').addEventListener('change', () => { updateBeforeRow(); txChargedTouched = false; updateChargedRow(); renderTxSections(); updateFundsRow(); });
     $('tx-date').addEventListener('change', () => { if (!$('tx-id').value && txType === 'expense') { txTripId = tripIdFor($('tx-date').value); updateTripRow(); } });
     $('mfa-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitMfa(); } });
+    $('mfa-recovery').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); useRecoveryCode(); } });
     setInterval(pollSignInRequests, 8000);
     $('tx-logo-add').addEventListener('click', pickShopLogo);
     $('tx-logo-remove').addEventListener('click', removeShopLogo);
@@ -13681,6 +13687,10 @@ const showMfaSheet = () => {
     if (enrol) { $('mfa-qr').src = g.qr; $('mfa-secret').textContent = g.secret; }
     $('mfa-code').value = '';
     $('btn-mfa-cancel').textContent = g.mode === 'login' ? 'Sign out' : 'Cancel';
+    $('btn-mfa-help').hidden = g.mode !== 'login';
+    $('btn-mfa-help').setAttribute('aria-expanded', 'false');
+    $('mfa-recover').hidden = true;
+    $('mfa-recovery').value = '';
     openOrSwap('modal-mfa');
     setTimeout(() => $('mfa-code').focus(), 350);
 };
@@ -13711,7 +13721,7 @@ const submitMfa = async () => {
         }
         mfaGate = null;
         closeSheet('modal-mfa', true);
-        if (g.mode === 'enrol') { showToast('Two-step verification is on', 'success'); renderSettings(); }
+        if (g.mode === 'enrol') { showToast('Two-step verification is on', 'success'); renderSettings(); setTimeout(() => makeRecoveryCodes(true), 450); }
         if (g.mode === 'approve') endApproveWait(true, null, 'code');
         if (g.resolve) g.resolve(true);
     });
@@ -13755,6 +13765,71 @@ const useCodeInstead = async () => {
     mfaGate = { mode: 'approve', factorId: factor.id };
     showMfaSheet();
 };
+// Recovery codes: 8 one-time codes shown once when two-step is turned on (or made again in Settings).
+// The server keeps only a hash of each (supabase/mfa-recovery.sql). One of them lets you in when the authenticator
+// code doesn't work: it turns two-step off for the account, and you set it up again.
+const RECOVERY_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newRecoveryCodes = () => Array.from({ length: 8 }, () => {
+    const b = crypto.getRandomValues(new Uint8Array(10));
+    const t = Array.from(b, (x) => RECOVERY_ABC[x % 32]).join('');
+    return `${t.slice(0, 5)}-${t.slice(5)}`;
+});
+const canRpc = () => !!(supabaseClient && typeof supabaseClient.rpc === 'function');
+const recoveryMissing = (e) => /could not find the function|PGRST202|does not exist/i.test(`${(e && e.code) || ''} ${(e && e.message) || ''}`);
+let recoveryShown = [];
+const makeRecoveryCodes = async (afterTurnOn = false) => {
+    if (!canSync() || !canRpc()) return;
+    const codes = newRecoveryCodes();
+    const { error } = await supabaseClient.rpc('vela_set_recovery_codes', { p_codes: codes });
+    if (error) {
+        if (recoveryMissing(error)) { if (!afterTurnOn) showToast('Recovery codes aren\u2019t set up on the Vela server yet.', 'info'); return; }
+        showToast(/authenticator code needed/i.test(error.message || '') ? 'Sign out, sign in again with your 6-digit code, then make recovery codes.' : `Couldn\u2019t make recovery codes: ${error.message}`, 'error');
+        return;
+    }
+    recoveryShown = codes;
+    $('recovery-list').innerHTML = codes.map((c) => `<li><code>${c}</code></li>`).join('');
+    openOrSwap('modal-recovery');
+    updateMfaRow();
+};
+const copyRecoveryCodes = async () => {
+    const text = `Vela recovery codes (each works once)\n${recoveryShown.join('\n')}`;
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+        const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } t.remove();
+    }
+    showToast(ok ? 'Copied. Paste them somewhere safe.' : 'Couldn\u2019t copy. Write them down or take a photo on another device.', ok ? 'success' : 'error');
+};
+const askNewRecoveryCodes = async () => {
+    if (!canRpc()) return;
+    let have = 0;
+    try { const { data } = await supabaseClient.rpc('vela_recovery_count'); have = Number(data) || 0; } catch (e) { have = 0; }
+    if (!have) { makeRecoveryCodes(); return; }
+    showConfirm({ title: 'Make new recovery codes?', message: `You have ${have} unused. New codes replace them: the old ones stop working.`, confirmLabel: 'Make new codes', danger: false, onConfirm: () => makeRecoveryCodes() });
+};
+const useRecoveryCode = async () => {
+    const g = mfaGate;
+    if (!g || g.mode !== 'login') return;
+    const inp = $('mfa-recovery');
+    const code = inp.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    if (!canRpc()) { fieldError(inp, 'Recovery codes aren\u2019t set up on the Vela server yet. Ask Vela support.'); return; }
+    if (code.length < 10) { fieldError(inp, 'A recovery code has 10 letters and numbers, like ABCDE-FGHJK.'); return; }
+    await withBusy($('btn-mfa-recover'), async () => {
+        const { error } = await supabaseClient.rpc('vela_use_recovery_code', { p_code: code });
+        if (error) {
+            const m = error.message || '';
+            fieldError(inp, /wrong recovery code/i.test(m) ? 'That recovery code isn\u2019t right, or it was used already.'
+                : /too many tries/i.test(m) ? 'Too many tries. Wait an hour, then try again.'
+                : recoveryMissing(error) ? 'Recovery codes aren\u2019t set up on the Vela server yet. Ask Vela support.'
+                : `That didn\u2019t work (${m}). Try again.`);
+            return;
+        }
+        mfaGate = null;
+        closeSheet('modal-mfa', true);
+        showToast('You\u2019re in. Two-step verification is off now: turn it on again in Settings to stay safe.', 'success');
+        if (g.resolve) g.resolve(true);
+    });
+};
 const toggleMfa = async () => {
     if (!canSync()) { showToast('Sign in to Vela first.', 'info'); return; }
     const factor = await mfaFactor();
@@ -13789,6 +13864,18 @@ const updateMfaRow = async () => {
     row.hidden = !canSync() || !mfaReady();
     if (row.hidden) return;
     const on = !!(await mfaFactor());
+    const codesRow = $('btn-mfa-codes');
+    if (codesRow) {
+        codesRow.hidden = true;
+        if (on && canRpc()) {
+            supabaseClient.rpc('vela_recovery_count').then(({ data, error }) => {
+                if (error) return; // not set up on the server yet: no row
+                const n = Number(data) || 0;
+                codesRow.hidden = false;
+                $('mfa-codes-sub').textContent = n ? `${n} unused. Tap to make new ones` : 'None yet. Tap to make them, in case the code doesn\u2019t work';
+            }, () => {});
+        }
+    }
     $('mfa-state').textContent = on ? 'On' : 'Off';
     $('mfa-state').dataset.on = String(on);
 };

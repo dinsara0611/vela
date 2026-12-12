@@ -25,7 +25,7 @@
             // Customize Vela: accent colour, font and text size (kept on this phone).
             try {
                 var look = JSON.parse(localStorage.getItem('vela-look') || 'null') || {};
-                var acc = (!look.v && (!look.accent || look.accent === 'violet')) ? 'glow' : look.accent;
+                var acc = (look.v === 5 && look.accent === 'glow') ? 'violet' : look.accent;
                 if (acc && acc !== 'violet') root.setAttribute('data-accent', acc);
                 if (look.accent === 'custom' && look.vars && look.vars[theme === 'light' ? 'light' : 'dark']) {
                     var cv = look.vars[theme === 'light' ? 'light' : 'dark'];
@@ -58,7 +58,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.81.1">
+    <link rel="stylesheet" href="style.css?v=4.82.0">
 </head>
 <body data-view="dashboard">
 
@@ -487,6 +487,10 @@
                             <span class="row-icon tint"><svg class="ic"><use href="#i-lock"/></svg></span>
                             <span class="row-label"><span>Two-step verification</span><span>A code from an authenticator app when you sign in</span></span>
                             <span class="mfa-state" id="mfa-state">Off</span>
+                        </button>
+                        <button class="row-btn mfa-codes-row" type="button" id="btn-mfa-codes" data-action="mfa-codes" hidden>
+                            <span class="row-icon tint"><svg class="ic"><use href="#i-check"/></svg></span>
+                            <span class="row-label"><span>Recovery codes</span><span id="mfa-codes-sub">Backup codes for when the authenticator code doesn't work</span></span>
                         </button>
                         <div class="setting approval-row" id="approval-row" hidden>
                             <div class="setting-row">
@@ -1011,10 +1015,35 @@
                     <label class="field-label" for="mfa-code">6-digit code</label>
                     <input type="text" id="mfa-code" class="input mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
                 </div>
+                <button type="button" class="link-btn mfa-help-btn" id="btn-mfa-help" data-action="mfa-help" aria-expanded="false" hidden>Can't use your code?</button>
+                <div class="mfa-recover" id="mfa-recover" hidden>
+                    <p class="field-hint">Type one of the recovery codes you saved when you turned on two-step. It turns two-step off so you can sign in, then you can set it up again in Settings.</p>
+                    <div class="field">
+                        <label class="field-label" for="mfa-recovery">Recovery code</label>
+                        <input type="text" id="mfa-recovery" class="input mfa-recovery" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="ABCDE-FGHJK">
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-block" id="btn-mfa-recover" data-action="mfa-recover">Use recovery code</button>
+                    <p class="field-hint">No recovery code? Your authenticator app may have more than one Vela entry: try each one. If none works, ask Vela support to reset it; they check it is your account first.</p>
+                </div>
             </div>
             <div class="sheet-foot">
                 <button type="button" class="btn btn-secondary" id="btn-mfa-cancel" data-action="mfa-cancel">Cancel</button>
                 <button type="button" class="btn btn-primary" id="btn-mfa-ok" data-action="mfa-ok">Verify</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sheet-overlay" id="modal-recovery" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="recovery-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head"><h2 class="sheet-title" id="recovery-title">Save your recovery codes</h2></div>
+            <div class="sheet-body">
+                <p class="card-sub">If the code from your authenticator app ever doesn't work, one of these lets you in. Each works once. Keep them somewhere safe, away from this phone (a note, a photo on another device, or paper). They show only now.</p>
+                <ol class="recovery-list" id="recovery-list"></ol>
+            </div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-secondary" id="btn-recovery-copy" data-action="recovery-copy">Copy</button>
+                <button type="button" class="btn btn-primary" id="btn-recovery-done" data-action="recovery-done">I saved them</button>
             </div>
         </div>
     </div>
@@ -2131,7 +2160,7 @@
                         <span class="auth-card-name">Vela</span>
                     </div>
                     <h1 class="auth-big"><span>Every rupee,</span><span>in one</span><span>place</span></h1>
-                    <p class="auth-sub">Sign in to sync across devices, or keep everything on this phone.</p>
+                    <p class="auth-sub">Sign in or create a free account. Your money stays safe and in step on every device.</p>
                 </div>
                 <div class="segmented segmented-full" role="group" aria-label="Sign in or create account">
                     <button type="button" id="btn-toggle-signin" aria-pressed="true">Sign in</button>
@@ -2175,8 +2204,7 @@
                     <div class="field"><label class="field-label" for="signup-password">Password</label><input type="password" id="signup-password" class="input" placeholder="At least 6 characters" required minlength="6" autocomplete="new-password"></div>
                     <button type="submit" class="btn btn-primary btn-block" id="btn-submit-signup">Create account</button>
                 </form>
-                <button type="button" class="btn btn-ghost btn-block" id="btn-skip-auth">Continue without an account</button>
-                <p class="auth-legal">Without an account everything stays on this phone.</p>
+                <button type="button" class="btn btn-ghost btn-block" id="btn-skip-auth" hidden>Not now</button>
             </div>
 
             <div class="auth-step" id="auth-step-2">
@@ -2204,7 +2232,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.81.1"></script>
+    <script src="app.js?v=4.82.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

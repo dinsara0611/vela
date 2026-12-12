@@ -6528,84 +6528,21 @@ html.mfa-wait #modal-mfa .sheet-grabber { visibility: hidden; }
 @keyframes sheetNudge { 20%, 60% { translate: -8px 0; } 40%, 80% { translate: 8px 0; } }
 @media (prefers-reduced-motion: reduce) { .sheet.nudge { animation: none; } }
 
-/* =========================================================================
-   Vela 5 on phones: glass. One colour card at the top (a soft mesh in your Look colour), frosted glass cards on a
-   near-black page (white glass in light mode), a floating glass bar where the open page shows its name, and white
-   pills for the chosen option. Same layout and features as before; only the look changes.
-   ========================================================================= */
+/* The bottom bar from Vela 5 (kept): floating glass, each page a round button, the open page a wide pill with its name.
+   Everything else on phones is the 4.77.0 look. */
 .v5-hello { display: none; }
+/* The greeting at the top of Home on phones: "Hi there." and Good morning / afternoon / evening, on the colour card */
 @media (max-width: 959px) {
-    :root {
-        --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03));
-        --glass-line: rgba(255, 255, 255, 0.09);
-        --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-        --glass-shadow: 0 24px 40px -32px rgba(0, 0, 0, 0.9);
-        --pill-on: #ffffff;
-        --pill-on-ink: #111114;
+    .v5-hello { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; margin: 2px 0 14px; color: #fff; }
+    .v5-hi { font-size: 14px; color: rgba(255, 255, 255, 0.74); font-weight: 500; }
+    .v5-big { font-family: var(--font-display); font-size: 1.9rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+    @media (prefers-reduced-motion: no-preference) {
+        .v5-hello { animation: helloIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        @keyframes helloIn { from { opacity: 0; transform: translateY(10px); filter: blur(6px); } }
     }
-    html[data-theme="light"] {
-        --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.78));
-        --glass-line: rgba(20, 18, 30, 0.07);
-        --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-        --glass-shadow: 0 18px 34px -26px rgba(30, 20, 60, 0.35);
-        --pill-on: #131218;
-        --pill-on-ink: #ffffff;
-    }
-    html:not([data-theme="light"]) body { background: #060608; }
-
-    /* the colour card at the top: inset, round, with a moving glow in your colour */
-    .main.has-panel::before {
-        left: 8px; right: 8px; top: 6px; border-radius: 34px;
-        height: calc(var(--panel-h, 0px) - 6px);
-        background:
-            radial-gradient(70% 55% at 88% 12%, rgba(var(--primary-hi-rgb), 0.55), transparent 70%),
-            radial-gradient(60% 50% at 8% 95%, rgba(var(--primary-rgb), 0.5), transparent 70%),
-            var(--hero-bg);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 26px 50px -30px var(--primary-glow);
-        background-size: 140% 140%, 140% 140%, auto;
-        animation: v5Mesh 14s ease-in-out infinite alternate;
-    }
-    @keyframes v5Mesh { from { background-position: 0% 0%, 100% 100%, 0 0; } to { background-position: 30% 20%, 70% 80%, 0 0; } }
-
-    .v5-hello { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; margin: 4px 0 16px; color: #fff; animation: v5Hello 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .v5-hi { font-size: 14px; color: rgba(255, 255, 255, 0.72); font-weight: 500; }
-    .v5-big { font-family: var(--font-display); font-size: 2rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
-    @keyframes v5Hello { from { opacity: 0; transform: translateY(10px); filter: blur(6px); } }
-
-    /* the account bar and the main card sit on the colour as frosted glass */
-    .on-panel.view-bar { border-radius: 22px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
-    .hero-stack { border-radius: 24px !important; background: rgba(0, 0, 0, 0.22) !important; border: 1px solid rgba(255, 255, 255, 0.12) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1) !important; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
-
-    /* every other card: glass */
-    .card:not(.hero-card):not(.on-panel),
-    .tx-list,
-    .list-card,
-    .metric,
-    .metric-grid > *,
-    .bubble-tile,
-    .tile {
-        background: var(--glass) !important;
-        border: 1px solid var(--glass-line) !important;
-        box-shadow: var(--glass-hi), var(--glass-shadow) !important;
-        border-radius: 26px;
-    }
-    .recent-card { background: none !important; border: 0 !important; box-shadow: none !important; }
-    .settings-group > .card, .settings-group .list-card { border-radius: 24px; }
-
-    /* home buttons: glass pills */
-    .home-actions .btn, .act-pill, .act-round { background: var(--glass) !important; border: 1px solid var(--glass-line) !important; box-shadow: var(--glass-hi) !important; color: var(--text) !important; }
-
-    /* chosen option: a white pill (black in light mode) */
-    .segmented { background: var(--glass) !important; border: 1px solid var(--glass-line) !important; box-shadow: var(--glass-hi); padding: 4px; }
-    .segmented button { transition: background 0.3s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
-    .segmented button[aria-pressed="true"] { background: var(--pill-on) !important; color: var(--pill-on-ink) !important; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.6) !important; animation: v5Pick 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
-    .on-panel .segmented, .on-panel.segmented { background: rgba(255, 255, 255, 0.1) !important; border-color: rgba(255, 255, 255, 0.14) !important; }
-    .main .on-panel .segmented button[aria-pressed="true"], .main .on-panel.segmented button[aria-pressed="true"] { background: #fff !important; color: #111114 !important; }
-    @keyframes v5Pick { from { transform: scale(0.9); } }
-    .chip { background: var(--glass) !important; border: 1px solid var(--glass-line) !important; box-shadow: var(--glass-hi); }
-    .chip[aria-pressed="true"], .chip.active { background: var(--pill-on) !important; color: var(--pill-on-ink) !important; border-color: transparent !important; }
-
-    /* the bar at the bottom: floating glass; the open page shows its name */
+}
+@media (min-width: 960px) { .v5-hello { display: none !important; } }
+@media (max-width: 959px) {
     .tabbar {
         display: flex !important; align-items: center; justify-content: space-between; gap: 4px;
         max-width: 380px; height: 62px; padding: 6px !important; border-radius: 999px;
@@ -6620,15 +6557,16 @@ html.mfa-wait #modal-mfa .sheet-grabber { visibility: hidden; }
     .tab-icon { width: 40px !important; height: 40px !important; background: none !important; box-shadow: none !important; flex: none; }
     .tab .ic { width: 21px !important; height: 21px !important; }
     .tab.active { flex: 1 1 auto; max-width: 140px; padding-right: 16px; font-size: 14px !important; font-weight: 600; color: #fff !important; background: rgba(255, 255, 255, 0.2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 22px -6px rgba(var(--primary-hi-rgb), 0.7); }
-    html[data-theme="light"] .tab.active { color: #fff !important; background: var(--pill-on); }
+    html[data-theme="light"] .tab.active { color: #fff !important; background: #131218 !important; }
     .tab.active .ic { color: currentColor; }
     .tab:active { transform: scale(0.94); }
+    .tabbar { background: rgba(14, 15, 16, 0.55) !important; }
+    .tab { background: rgba(255, 255, 255, 0.06) !important; border: 1px solid rgba(255, 255, 255, 0.08); }
+    .tab.active { background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.14)) !important; border-color: rgba(255, 255, 255, 0.22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 24px -8px rgba(var(--primary-hi-rgb), 0.8) !important; }
+    html[data-theme="light"] .tab { background: rgba(19, 18, 24, 0.05) !important; border-color: rgba(19, 18, 24, 0.06); }
+    html[data-theme="light"] .tab.active { background: #131218 !important; }
 }
-@media (max-width: 959px) and (prefers-reduced-motion: reduce) {
-    .main.has-panel::before, .v5-hello, .segmented button[aria-pressed="true"] { animation: none !important; }
-    .tab { transition: none; }
-}
-@media (min-width: 960px) { .v5-hello { display: none !important; } }
+@media (max-width: 959px) and (prefers-reduced-motion: reduce) { .tab { transition: none; } }
 
 /* Sign-in fields: icon inside, the eye on passwords, a glow in your colour when typing */
 .fx-wrap { position: relative; display: block; }
@@ -6708,78 +6646,6 @@ html[data-theme="light"][data-accent="glow"] {
     --mesh-a: 23, 184, 144; --mesh-b: 255, 106, 43;
 }
 
-/* Phones: the reference look. */
-@media (max-width: 959px) {
-    html:not([data-theme="light"]) body { background: #050506; }
-    /* the top card is dark glass; the light comes up from the bottom corners in two colours and drifts slowly */
-    .main.has-panel::before {
-        background:
-            radial-gradient(85% 55% at 0% 82%, rgba(var(--mesh-a), 0.85), transparent 70%),
-            radial-gradient(80% 55% at 100% 62%, rgba(var(--mesh-b), 0.9), transparent 68%),
-            radial-gradient(60% 40% at 50% 0%, rgba(255, 255, 255, 0.05), transparent 70%),
-            linear-gradient(180deg, #0b0c0d 0%, #111314 55%, #141617 100%) !important;
-        background-size: 150% 150%, 150% 150%, 100% 100%, 100% 100% !important;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 30px 60px -36px rgba(var(--mesh-b), 0.55) !important;
-        animation: v5Drift 16s ease-in-out infinite alternate !important;
-    }
-    @keyframes v5Drift {
-        0%   { background-position: 0% 70%, 100% 50%, 0 0, 0 0; }
-        50%  { background-position: 20% 55%, 80% 75%, 0 0, 0 0; }
-        100% { background-position: 8% 80%, 94% 40%, 0 0, 0 0; }
-    }
-    .v5-big { font-weight: 500; font-size: 2.15rem; letter-spacing: -0.035em; }
-    /* the main balance box: like the green "Total balance" card, glass tinted by the glow */
-    .hero-stack {
-        background: linear-gradient(180deg, rgba(var(--mesh-a), 0.28), rgba(var(--mesh-a), 0.12)) !important;
-        border: 1px solid rgba(255, 255, 255, 0.14) !important;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 20px 40px -24px rgba(0, 0, 0, 0.8) !important;
-    }
-    .hero-stack .flow { background: rgba(0, 0, 0, 0.22) !important; border-color: rgba(255, 255, 255, 0.1) !important; border-radius: 18px; }
-    .on-panel.view-bar { background: rgba(255, 255, 255, 0.07) !important; }
-
-    /* cards: dark smoked glass with a fine light edge */
-    html:not([data-theme="light"]) {
-        --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
-        --glass-line: rgba(255, 255, 255, 0.1);
-        --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.09);
-    }
-    /* the savings and debt tiles carry a little of the glow, like the pocket cards */
-    .tile-row .tile:first-child { background: radial-gradient(90% 80% at 100% 100%, rgba(var(--mesh-a), 0.28), transparent 70%), var(--glass) !important; }
-    .tile-row .tile:last-child { background: radial-gradient(90% 80% at 100% 100%, rgba(var(--mesh-b), 0.26), transparent 70%), var(--glass) !important; }
-    .cashflow-card, .insight-card, #ai-card { background: radial-gradient(80% 90% at 100% 100%, rgba(var(--mesh-b), 0.22), transparent 70%), radial-gradient(70% 80% at 0% 100%, rgba(var(--mesh-a), 0.18), transparent 70%), var(--glass) !important; }
-
-    /* Income / Expense: the main one is a white pill like "Send", the other is glass */
-    .home-actions .btn, .act-pill { border-radius: 999px !important; height: 52px; }
-    html:not([data-theme="light"]) .home-actions .btn:last-child, html:not([data-theme="light"]) .act-pill:last-child { background: #fff !important; color: #111 !important; border-color: transparent !important; }
-    html:not([data-theme="light"]) .home-actions .btn:last-child .ic, html:not([data-theme="light"]) .act-pill:last-child .ic { color: #111 !important; }
-
-    /* the + button: a round glow button */
-    .fab { background: var(--accent-grad) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 14px 30px -10px rgba(var(--mesh-b), 0.7) !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; }
-
-    /* bottom bar: each button its own glass circle; the open page a lighter wide pill */
-    .tabbar { background: rgba(14, 15, 16, 0.55) !important; }
-    .tab { background: rgba(255, 255, 255, 0.06) !important; border: 1px solid rgba(255, 255, 255, 0.08); }
-    .tab.active { background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.14)) !important; border-color: rgba(255, 255, 255, 0.22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 24px -8px rgba(var(--mesh-b), 0.8) !important; }
-    html[data-theme="light"] .tab { background: rgba(19, 18, 24, 0.05) !important; border-color: rgba(19, 18, 24, 0.06); }
-    html[data-theme="light"] .tab.active { background: #131218 !important; }
-
-    /* motion: cards rise in one after another when a page opens; pressing gives a soft squeeze */
-    .view.active > * { animation: v5Rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .view.active > *:nth-child(2) { animation-delay: 50ms; }
-    .view.active > *:nth-child(3) { animation-delay: 100ms; }
-    .view.active > *:nth-child(4) { animation-delay: 150ms; }
-    .view.active > *:nth-child(5) { animation-delay: 200ms; }
-    .view.active > *:nth-child(6) { animation-delay: 250ms; }
-    .view.active > *:nth-child(n+7) { animation-delay: 300ms; }
-    @keyframes v5Rise { from { opacity: 0; transform: translateY(16px) scale(0.985); } }
-    .card, .tile, .tx, .row-btn, .home-actions .btn, .chip { transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
-    .card:active, .tile:active, .tx:active, .row-btn:active, .home-actions .btn:active { transform: scale(0.975); }
-    .hero-amount { animation: v5Num 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
-    @keyframes v5Num { from { opacity: 0; filter: blur(8px); transform: translateY(8px); } }
-}
-@media (max-width: 959px) and (prefers-reduced-motion: reduce) {
-    .main.has-panel::before, .view.active > *, .hero-amount { animation: none !important; }
-}
 /* Computers: with Glow, the highlighted card is dark glass lit green and orange from below, like the phone card */
 @media (min-width: 960px) {
     html[data-accent="glow"] .dk-hl {
@@ -6796,96 +6662,45 @@ html[data-theme="light"][data-accent="glow"] {
 }
 @media (min-width: 960px) and (prefers-reduced-motion: reduce) { html[data-accent="glow"] .dk-hl { animation: none; } }
 
+
+/* Two-step: the "Can't use your code?" part and the recovery code list */
+.mfa-help-btn { display: block; margin: 4px auto 0; padding: 10px 14px; font-weight: 600; color: var(--primary); }
+@keyframes mfaIn { from { opacity: 0; transform: translateY(10px); } }
+.mfa-recover { display: grid; gap: 12px; margin-top: 6px; padding: 16px; border-radius: 22px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); animation: mfaIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+html[data-theme="light"] .mfa-recover { background: rgba(20, 18, 30, 0.03); border-color: rgba(20, 18, 30, 0.07); }
+.mfa-recover[hidden] { display: none; }
+.mfa-recovery { text-align: center; letter-spacing: 0.14em; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; text-transform: uppercase; }
+.recovery-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px 0 4px; padding: 0; list-style: none; counter-reset: rc; }
+.recovery-list li { counter-increment: rc; display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); }
+.recovery-list li::before { content: counter(rc); font-size: 12px; color: var(--text-3); min-width: 12px; }
+.recovery-list code { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 15px; font-weight: 600; letter-spacing: 0.06em; user-select: all; }
+html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035); border-color: rgba(20, 18, 30, 0.07); }
+@media (max-width: 340px) { .recovery-list { grid-template-columns: 1fr; } }
+
 /* =========================================================================
-   Vela 5: every pop-up in the same dark glass. Sheets get a soft two-colour light at the top, glass boxes,
-   pill buttons; the PIN keys are glass circles. Light mode: white glass.
+   Smooth motion (4.82): same 4.77 look, softer movement.
+   * Pop-up sheets open with a gentle spring and their content comes in one piece after another.
+   * Cards, rows and buttons press in a little under your finger and spring back.
+   * The page you open fades up smoothly; numbers and bars already animate.
+   All of it turns off with "reduce motion" on the phone.
    ========================================================================= */
-.sheet-overlay { background: rgba(0, 0, 0, 0.55) !important; -webkit-backdrop-filter: blur(10px) saturate(120%); backdrop-filter: blur(10px) saturate(120%); }
-html[data-theme="light"] .sheet-overlay { background: rgba(20, 18, 30, 0.28) !important; }
-.sheet {
-    background:
-        radial-gradient(70% 140px at 0% 0%, rgba(var(--mesh-a), 0.16), transparent 75%),
-        radial-gradient(70% 140px at 100% 0%, rgba(var(--mesh-b), 0.16), transparent 75%),
-        linear-gradient(180deg, #141617, #0d0e0f) !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    border-bottom: 0 !important;
-    border-radius: 34px 34px 0 0 !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 -30px 60px -30px rgba(0, 0, 0, 0.9) !important;
-}
-html[data-theme="light"] .sheet {
-    background:
-        radial-gradient(70% 140px at 0% 0%, rgba(var(--mesh-a), 0.12), transparent 75%),
-        radial-gradient(70% 140px at 100% 0%, rgba(var(--mesh-b), 0.12), transparent 75%),
-        linear-gradient(180deg, #ffffff, #f6f6f8) !important;
-    border-color: rgba(20, 18, 30, 0.07) !important;
-    box-shadow: inset 0 1px 0 #fff, 0 -24px 50px -30px rgba(30, 20, 60, 0.35) !important;
-}
-.sheet-grabber { width: 44px !important; height: 5px !important; background: rgba(255, 255, 255, 0.22) !important; border-radius: 99px; }
-html[data-theme="light"] .sheet-grabber { background: rgba(20, 18, 30, 0.15) !important; }
-.sheet-title { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.02em; }
-.sheet-head .icon-btn { border-radius: 999px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.09); }
-html[data-theme="light"] .sheet-head .icon-btn { background: rgba(20, 18, 30, 0.05); border-color: rgba(20, 18, 30, 0.06); }
-
-/* boxes you type in, and choice rows */
-.sheet .input, .sheet select, .sheet textarea, .sheet .select-btn, .sheet .field-btn {
-    background: rgba(255, 255, 255, 0.05) !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    border-radius: 18px !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    transition: border-color 0.2s, box-shadow 0.25s, background 0.2s;
-}
-.sheet .input:focus, .sheet select:focus, .sheet textarea:focus { border-color: rgba(var(--mesh-b), 0.7) !important; box-shadow: 0 0 0 4px rgba(var(--mesh-b), 0.16) !important; background: rgba(255, 255, 255, 0.07) !important; }
-html[data-theme="light"] .sheet .input, html[data-theme="light"] .sheet select, html[data-theme="light"] .sheet textarea, html[data-theme="light"] .sheet .select-btn, html[data-theme="light"] .sheet .field-btn { background: rgba(20, 18, 30, 0.035) !important; border-color: rgba(20, 18, 30, 0.09) !important; box-shadow: none; }
-
-/* glass tiles and rows inside sheets */
-.sheet .action-tile, .sheet .card, .sheet .list-card, .sheet .row-btn.card, .sheet .settings-row, .sheet .look-sec, .sheet .swatch-custom {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.025)) !important;
-    border: 1px solid rgba(255, 255, 255, 0.09) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
-}
-.sheet .action-tile { border-radius: 24px !important; transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s; }
-.sheet .action-tile:active { transform: scale(0.95); }
-html[data-theme="light"] .sheet .action-tile, html[data-theme="light"] .sheet .card, html[data-theme="light"] .sheet .list-card, html[data-theme="light"] .sheet .look-sec { background: #fff !important; border-color: rgba(20, 18, 30, 0.07) !important; box-shadow: 0 10px 24px -20px rgba(30, 20, 60, 0.35) !important; }
-.sheet .look-sec { border: 0 !important; background: none !important; box-shadow: none !important; }
-
-/* buttons: round pills; the main one in the glow colours, the other glass */
-.btn { border-radius: 999px !important; }
-.sheet .btn-primary { background: var(--primary-grad) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 12px 26px -12px var(--primary-glow) !important; }
-.btn-secondary { background: rgba(255, 255, 255, 0.07) !important; border: 1px solid rgba(255, 255, 255, 0.1) !important; }
-html[data-theme="light"] .btn-secondary { background: rgba(20, 18, 30, 0.05) !important; border-color: rgba(20, 18, 30, 0.08) !important; }
-.sheet-foot, .sheet-actions { background: linear-gradient(180deg, transparent, rgba(13, 14, 15, 0.92) 40%) !important; border-top: 0 !important; }
-html[data-theme="light"] .sheet-foot, html[data-theme="light"] .sheet-actions { background: linear-gradient(180deg, transparent, rgba(246, 246, 248, 0.95) 40%) !important; }
-
-/* sheets slide up with a little spring */
 @media (prefers-reduced-motion: no-preference) {
-    .sheet-overlay.active .sheet { animation: v5Sheet 0.5s cubic-bezier(0.22, 1.2, 0.36, 1) both; }
-    @keyframes v5Sheet { from { transform: translateY(40px); opacity: 0.4; } }
-    .sheet-overlay.active .action-tile { animation: v5Rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .sheet-overlay.active .action-tile:nth-child(2) { animation-delay: 30ms; } .sheet-overlay.active .action-tile:nth-child(3) { animation-delay: 60ms; }
-    .sheet-overlay.active .action-tile:nth-child(4) { animation-delay: 90ms; } .sheet-overlay.active .action-tile:nth-child(5) { animation-delay: 120ms; }
-    .sheet-overlay.active .action-tile:nth-child(6) { animation-delay: 150ms; } .sheet-overlay.active .action-tile:nth-child(n+7) { animation-delay: 180ms; }
-    @keyframes v5Rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
-}
+    .sheet-overlay.active .sheet:not(.dragging) { transition: transform 0.5s cubic-bezier(0.3, 1.16, 0.5, 1); }
+    .sheet-overlay.active .sheet-body > * { animation: smoothIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .sheet-overlay.active .sheet-body > *:nth-child(2) { animation-delay: 40ms; }
+    .sheet-overlay.active .sheet-body > *:nth-child(3) { animation-delay: 80ms; }
+    .sheet-overlay.active .sheet-body > *:nth-child(4) { animation-delay: 120ms; }
+    .sheet-overlay.active .sheet-body > *:nth-child(5) { animation-delay: 160ms; }
+    .sheet-overlay.active .sheet-body > *:nth-child(n+6) { animation-delay: 200ms; }
+    @keyframes smoothIn { from { opacity: 0; transform: translateY(12px); } }
 
-/* PIN screen on phones: the glow card on top, glass circle keys */
-@media (max-width: 959px) {
-    .lock { background: #050506 !important; }
-    html[data-theme="light"] .lock { background: #f4f4f6 !important; }
-    .lock-head {
-        margin: 8px 8px 0 !important; border-radius: 34px !important;
-        background:
-            radial-gradient(85% 60% at 0% 100%, rgba(var(--mesh-a), 0.8), transparent 70%),
-            radial-gradient(80% 60% at 100% 80%, rgba(var(--mesh-b), 0.85), transparent 68%),
-            linear-gradient(180deg, #0b0c0d, #141617) !important;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.07) !important;
+    .card, .tx, .row-btn, .action-tile, .flow, .btn, .chip, .account-chip, .tile, .icon-btn, .fab {
+        transition-property: scale, background-color, border-color, color, box-shadow, opacity, transform;
+        transition-duration: 0.22s;
+        transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     }
+    .tx:active, .row-btn:active, .action-tile:active, .flow:active, .tile:active, .account-chip:active { scale: 0.975; }
+    .btn:active, .chip:active, .icon-btn:active { scale: 0.95; }
+    .fab:active { scale: 0.9; }
+    .card:active:not(:has(input, textarea, select)) { scale: 0.99; }
 }
-.key {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)) !important;
-    border: 1px solid rgba(255, 255, 255, 0.09) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-    border-radius: 999px !important;
-    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s;
-}
-.key:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.18) !important; }
-html[data-theme="light"] .key { background: #fff !important; border-color: rgba(20, 18, 30, 0.07) !important; box-shadow: 0 8px 20px -16px rgba(30, 20, 60, 0.4) !important; }
