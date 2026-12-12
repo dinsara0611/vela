@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.84.0';
+const APP_VERSION = '4.85.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11246,12 +11246,14 @@ const goToStep = (step) => {
     $('auth-overlay-container').scrollTop = 0;
 };
 
+// Vela needs an account: everyone signs in or creates one. Entries already on this phone stay and are sent to the
+// account after signing in. Only the test preview on the developer's own computer (localhost) may open without one.
+const devPreview = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !isNative();
+const signedIn = () => !!(state.auth.user && !state.auth.isMock);
 const showAuth = (step = 1) => {
     document.documentElement.classList.remove('needs-auth');
     $('auth-overlay-container').classList.add('active');
-    // New people sign in or create an account. Someone who already uses Vela without one keeps their data and can
-    // still close this screen with "Not now".
-    $('btn-skip-auth').hidden = !state.auth.completedOnboarding;
+    checkPhoneAuth();
     goToStep(step);
 };
 
@@ -11279,6 +11281,24 @@ const requireCloud = () => {
     return false;
 };
 
+// Show "Continue with phone number" only when phone sign-in is switched on for Vela's server (it needs an SMS
+// provider there). Until then the button stays hidden instead of failing; it appears by itself once it's on.
+let phoneAuthOn = null;
+const checkPhoneAuth = async () => {
+    const btn = $('btn-phone-login');
+    if (!btn) return;
+    if (phoneAuthOn === null) {
+        try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 6000);
+            const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON_KEY }, signal: ctrl.signal, cache: 'no-store' });
+            clearTimeout(timer);
+            const d = await res.json();
+            phoneAuthOn = !!(d && d.external && d.external.phone);
+        } catch (e) { return; /* offline: ask again next time */ }
+    }
+    btn.hidden = !phoneAuthOn;
+};
 const authServerReachable = async () => {
     try {
         const ctrl = new AbortController();
@@ -11682,7 +11702,7 @@ const handleSignUp = async (email, password, fullName) => {
 const handleGoogleSignIn = async () => {
     if (!requireCloud()) return;
     if (!(await authServerReachable())) {
-        showToast("Can't reach the sign-in server right now. You can keep using Vela without an account.", 'error');
+        showToast("Can't reach the sign-in server right now. Check the internet and try again.", 'error');
         return;
     }
     const native = isNative();
@@ -11739,9 +11759,7 @@ const handleNativeAuthRedirect = async (url) => {
     }
 };
 
-const handleGuest = () => {
-    if (state.auth.completedOnboarding) hideAuth(); // only shown to people already using Vela
-};
+const handleGuest = () => { /* no use without an account */ };
 
 const handleSignOut = () => {
     if (state.auth.isMock) { showAuth(1); return; }
@@ -13688,7 +13706,6 @@ const initEvents = () => {
     $('ph-code').addEventListener('blur', paintOtp);
     $('btn-ph-resend').addEventListener('click', () => { phoneShowStep('number'); phoneSend(); });
     $('btn-ph-change').addEventListener('click', () => { try { if (phone.otpAbort) phone.otpAbort.abort(); } catch (e) { /* ignore */ } clearInterval(phone.timer); phoneShowStep('number'); setTimeout(() => $('ph-number').focus(), 50); });
-    $('btn-skip-auth').addEventListener('click', handleGuest);
     document.querySelectorAll('.btn-onboard-next').forEach((b) => b.addEventListener('click', () => goToStep(Number(b.dataset.nextStep))));
     document.querySelectorAll('.btn-onboard-prev').forEach((b) => b.addEventListener('click', () => goToStep(Number(b.dataset.prevStep))));
     $('btn-complete-onboarding').addEventListener('click', completeOnboarding);
@@ -14810,7 +14827,7 @@ const init = () => {
     history.replaceState({ vela: 'tab', tab: 'dashboard' }, '');
     switchTab('dashboard', { fromHistory: true });
 
-    if (state.auth.completedOnboarding) hideAuth();
+    if (state.auth.completedOnboarding && (signedIn() || devPreview())) hideAuth();
     else showAuth(1);
     openAuthFromLink();
     // A PIN left over from before signing out (older versions kept it) guards nothing: no account, no entries. Drop it.

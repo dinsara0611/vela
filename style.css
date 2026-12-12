@@ -6755,3 +6755,4 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 .mfa-reset-title { margin: 0; font-weight: 700; color: var(--text); }
 #mfa-reset-code { display: grid; gap: 10px; }
 #mfa-reset-code[hidden] { display: none; }
+.btn-phone[hidden] { display: none; }

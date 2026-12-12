@@ -16,7 +16,9 @@
                 var saved = JSON.parse(localStorage.getItem('VELA_STATE') || 'null');
                 if (saved && saved.config && saved.config.theme) theme = saved.config.theme;
                 else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) theme = 'light';
-                onboarded = !!(saved && saved.auth && saved.auth.completedOnboarding);
+                var u = saved && saved.auth && saved.auth.user;
+                var dev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+                onboarded = !!(saved && saved.auth && saved.auth.completedOnboarding) && (dev || !!(u && !saved.auth.isMock && !/^(mock-|guest-local)/.test(u.id || '')));
                 locked = !!(saved && saved.config && saved.config.lock && saved.config.lock.enabled);
             } catch (e) { /* storage blocked */ }
             var root = document.documentElement;
@@ -59,7 +61,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.84.0">
+    <link rel="stylesheet" href="style.css?v=4.85.0">
 </head>
 <body data-view="dashboard">
 
@@ -2230,7 +2232,7 @@
                     </svg>
                     Continue with Google
                 </button>
-                <button class="btn btn-phone btn-block" type="button" id="btn-phone-login">
+                <button class="btn btn-phone btn-block" type="button" id="btn-phone-login" hidden>
                     <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
                     Continue with phone number
                 </button>
@@ -2259,7 +2261,6 @@
                     <div class="field"><label class="field-label" for="signup-password">Password</label><input type="password" id="signup-password" class="input" placeholder="At least 6 characters" required minlength="6" autocomplete="new-password"></div>
                     <button type="submit" class="btn btn-primary btn-block" id="btn-submit-signup">Create account</button>
                 </form>
-                <button type="button" class="btn btn-ghost btn-block" id="btn-skip-auth" hidden>Not now</button>
             </div>
 
             <div class="auth-step" id="auth-step-2">
@@ -2287,7 +2288,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.84.0"></script>
+    <script src="app.js?v=4.85.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
