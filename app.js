@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.86.1';
+const APP_VERSION = '4.87.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -10998,10 +10998,24 @@ const queueAllForUpload = () => {
     saveState();
 };
 
+let pullRetryTimer = null;
+const retryPullSoon = (unsure) => {
+    clearTimeout(pullRetryTimer);
+    let tries = 0;
+    const again = async () => {
+        tries += 1;
+        if (!canSync()) return;
+        if (await pullFromCloud()) { updateCurrencyButtons(); updateUserProfileUI(); renderActive(); showToast('Your saved entries are loaded.', 'success'); return; }
+        if (tries < 5) pullRetryTimer = setTimeout(again, 4000 * tries);
+    };
+    showToast(unsure ? 'The Vela server is slow. Loading your saved entries again\u2026' : 'Loading your saved entries again\u2026', 'info');
+    pullRetryTimer = setTimeout(again, 2500);
+};
 const pullFromCloud = async () => {
     if (!canSync()) return false;
-    const flushed = await flushSync();
-    if (!flushed || Object.keys(state.sync).length > 0) return false;
+    // Send what's waiting first. If something can't be sent right now, still download: entries changed on this
+    // phone and not sent yet are kept as they are (keepLocal below), so a stuck upload never hides the account.
+    await flushSync();
     try {
         const [rec, set] = await Promise.all([
             supabaseClient.from('vela_records').select('kind,data'),
@@ -11093,23 +11107,24 @@ const syncNow = async (btn) => {
     else await run();
 };
 
-const remoteSettingsExist = async () => {
-    try {
-        const { data, error } = await supabaseClient.from('vela_settings').select('user_id').maybeSingle();
-        return !error && !!data;
-    } catch (err) {
-        return true; // unsure: don't risk overwriting
+// true / false when the server answered; null when it didn't (3 tries), so a slow moment is never read as
+// "this account is empty" (that sent people with saved entries to the first-run setup with nothing loaded).
+const askServerTwice = async (ask) => {
+    for (let i = 0; i < 3; i += 1) {
+        try { const r = await ask(); if (r !== null) return r; } catch (e) { /* try again */ }
+        await new Promise((res) => setTimeout(res, 600 * (i + 1)));
     }
+    return null;
 };
+const remoteSettingsExist = () => askServerTwice(async () => {
+    const { data, error } = await supabaseClient.from('vela_settings').select('user_id').maybeSingle();
+    return error ? null : !!data;
+});
 
-const remoteHasData = async () => {
-    try {
-        const { data } = await supabaseClient.from('vela_records').select('id').limit(1);
-        return !!(data && data.length);
-    } catch (err) {
-        return false;
-    }
-};
+const remoteHasData = () => askServerTwice(async () => {
+    const { data, error } = await supabaseClient.from('vela_records').select('id').limit(1);
+    return error ? null : !!(data && data.length);
+});
 
 /* =========================================================================
    26. Profile
@@ -11358,12 +11373,55 @@ const passDeviceApproval = async () => {
     // Not set up on the server yet, or offline: there is nothing to check against, so carry on.
     try { status = await deviceCheck(); } catch (e) { return true; }
     lastDeviceCheck = Date.now();
+    if (status === 'pending' && approveEmailPending() && await approveByEmailLink()) { showToast('Approved by email. Welcome back!', 'success'); return true; }
     return status === 'pending' ? waitForApproval() : true;
+};
+// "Approve by email instead": for people with no other phone. The server (supabase/device-email-approval.sql)
+// needs a fresh password (or Google) sign-in to start and the emailed link to finish, on this same phone.
+const APPROVE_EMAIL_KEY = 'vela-approve-email';
+const approveEmailPending = () => {
+    try { const r = JSON.parse(localStorage.getItem(APPROVE_EMAIL_KEY) || 'null'); return !!r && Date.now() - r.at < 30 * 60 * 1000; } catch (e) { return false; }
+};
+const approveByEmailLink = async () => {
+    if (!(await cameFromEmailLink())) return false;
+    const k = deviceKey();
+    try { await deviceRpc('vela_approve_with_email', { p_device: k.id, p_secret: k.secret }); } catch (e) { return false; }
+    try { localStorage.removeItem(APPROVE_EMAIL_KEY); } catch (e) { /* ignore */ }
+    return true;
+};
+const approveEmailError = (e) => {
+    const m = String((e && e.message) || '');
+    if (recoveryMissing(e)) return 'Approving by email isn\u2019t switched on on Vela\u2019s server yet. Contact Vela support.';
+    if (/password again/i.test(m)) return 'Press \u201cCancel and sign out\u201d, sign in with your password again, then try this.';
+    if (/unknown device/i.test(m)) return 'The server doesn\u2019t know this phone yet. Sign out, sign in again, then try this.';
+    if (/rate|security purposes|too many/i.test(m)) return 'An email was sent a moment ago. Wait a minute, then try again.';
+    return m || 'Something went wrong. Try again.';
+};
+const approveByEmail = async () => {
+    const g = approvalGate;
+    if (!g) return;
+    const btn = $('btn-approve-email');
+    const email = await sessionEmail();
+    if (!email) { $('approve-email-note').textContent = 'This account has no email, so this can\u2019t be used.'; return; }
+    await withBusy(btn, async () => {
+        const k = deviceKey();
+        try { await deviceRpc('vela_device_email_start', { p_device: k.id, p_secret: k.secret }); } catch (e) { $('approve-email-note').textContent = approveEmailError(e); return; }
+        const { error } = await supabaseClient.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: authRedirectUrl() } });
+        if (error) { $('approve-email-note').textContent = approveEmailError(error); return; }
+        try { localStorage.setItem(APPROVE_EMAIL_KEY, JSON.stringify({ at: Date.now() })); } catch (e) { /* private mode */ }
+        g.viaEmail = Date.now();
+        $('approve-email-note').innerHTML = `We emailed <b>${escapeHtml(email.replace(/^(.).*(@.*)$/, '$1\u2022\u2022\u2022$2'))}</b>. Open it on <b>this phone</b> and tap <b>Sign in</b>. Check spam if you don\u2019t see it.`;
+        btn.textContent = 'Send the email again';
+        btn.classList.replace('btn-primary', 'btn-secondary');
+    });
 };
 const showApproveWait = () => {
     const g = approvalGate;
     $('approve-number').textContent = g.number;
     $('approve-wait-note').textContent = 'Open Vela on a phone you already use and tap this number.';
+    $('approve-email-note').innerHTML = 'No other phone? We\u2019ll email you a sign-in link. Open it on this phone and tap <b>Sign in</b>.';
+    $('btn-approve-email').textContent = 'Approve by email instead';
+    $('btn-approve-email').classList.replace('btn-secondary', 'btn-primary');
     $('approve-wait').hidden = false;
     document.body.classList.add('approve-waiting');
     $('btn-approve-code').hidden = true;
@@ -11383,7 +11441,7 @@ const showApproveWait = () => {
                 : '<span class="approve-phones-title">No other approved phone was found for this account.</span>';
             // No other real phone to approve: say so and open the help (use the authenticator code, or turn approval off).
             if (!others.length) {
-                $('approve-wait-note').textContent = 'You have no other phone to approve this one. Use the code from your authenticator app below, or turn phone approval off.';
+                $('approve-wait-note').textContent = 'You have no other phone to approve this one. Approve it by email below (or with your authenticator app code).';
                 const help = document.querySelector('#approve-wait details');
                 if (help) help.open = true;
             }
@@ -11413,9 +11471,10 @@ const askForApproval = async () => {
 const checkApproval = async () => {
     const g = approvalGate;
     if (!g || !g.requestId || g.checking) return;
-    if (Date.now() - g.since > 10 * 60000) { endApproveWait(false, 'Nobody approved it in 10 minutes. Sign in again to ask again.'); return; }
+    if (Date.now() - g.since > (g.viaEmail ? 30 : 10) * 60000) { endApproveWait(false, 'Nobody approved it in time. Sign in again to ask again.'); return; }
     g.checking = true;
     try {
+        if (g.viaEmail && await approveByEmailLink()) { if (approvalGate === g) endApproveWait(true, '', 'email'); return; }
         const { data } = await supabaseClient.from('vela_login_requests').select('status').eq('id', g.requestId).maybeSingle();
         if (approvalGate !== g) return;
         if (data && data.status === 'approved') endApproveWait(true);
@@ -11586,8 +11645,11 @@ const finishSession = async (user) => {
     saveState();
 
     signStep('Loading your data');
-    const hasRemote = await remoteHasData();
-    const remoteHasSettings = await remoteSettingsExist();
+    const hasRemoteAnswer = await remoteHasData();
+    const settingsAnswer = await remoteSettingsExist();
+    const serverUnsure = hasRemoteAnswer === null || settingsAnswer === null;
+    const hasRemote = hasRemoteAnswer !== false;
+    const remoteHasSettings = settingsAnswer !== false;
     if (wasGuestWithData) {
         queueAllForUpload();
         if (remoteHasSettings) state.syncSettings = false; // keep the account's budgets and accounts; only add the guest entries
@@ -11595,7 +11657,8 @@ const finishSession = async (user) => {
     if (hasRemote || remoteHasSettings || wasGuestWithData || state.auth.completedOnboarding) {
         state.auth.completedOnboarding = true;
         if (!hasRemote && hasLocal) { queueAllForUpload(); if (remoteHasSettings) state.syncSettings = false; }
-        await pullFromCloud();
+        const pulled = await pullFromCloud();
+        if (!pulled && (hasRemote || remoteHasSettings)) retryPullSoon(serverUnsure);
         updateCurrencyButtons();
         saveState();
         hideAuth();
@@ -11999,6 +12062,12 @@ const setAuthMode = (mode) => {
 const completeOnboarding = async () => {
     await withBusy($('btn-complete-onboarding'), async () => {
         state.auth.completedOnboarding = true;
+        if (canSync() && ((await remoteHasData()) !== false || (await remoteSettingsExist()) !== false)) {
+            state.settingsUser = null; // the account's own settings win over this setup
+            state.syncSettings = false;
+            if (!(await pullFromCloud())) retryPullSoon(true);
+            updateCurrencyButtons();
+        }
         // A new user: Home reminds them to connect their bank until they do (or tap "Not now").
         if (!state.config.tourDone) state.config.bankNudgeNew = true;
         saveState();
@@ -13228,6 +13297,7 @@ const initEvents = () => {
         if (d.action === 'approve-deny') { decideSignIn(false); return; }
         if (d.action === 'approve-cancel') { endApproveWait(false, 'Signed out.'); return; }
         if (d.action === 'approve-resend') { resendApproval(); return; }
+        if (d.action === 'approve-email') { approveByEmail(); return; }
         if (d.action === 'approve-use-code') { useCodeInstead(); return; }
         if (d.action === 'toggle-mfa') { toggleMfa(); return; }
         if (d.action === 'mfa-ok') { submitMfa(); return; }

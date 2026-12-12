@@ -6767,3 +6767,18 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 #mfa-email-otp { margin: 8px 0 4px; }
 #mfa-reset-code .otp-msg { margin: 0 0 10px; }
 #mfa-reset-code .mfa-mail-or { margin: 10px 0 0; text-align: center; }
+
+/* New phone: approve by email instead of another phone */
+.approve-email { width: 100%; display: grid; gap: 10px; margin-top: 4px; padding: 14px; border-radius: 18px; background: rgba(var(--primary-rgb), 0.07); border: 1px solid rgba(var(--primary-rgb), 0.18); }
+.approve-wait-card .approve-email-note { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+
+/* Computer: page tabs (30 days / 12 months / All time, Budgets / Fixed / Goals...) are short pills on the left,
+   not a bar stretched across the whole page. */
+@media (min-width: 960px) {
+    .view > .segmented-full, .view .segmented-full.recent-scope, .view .segmented-full.insights-scope {
+        display: inline-flex; width: fit-content; max-width: 100%; justify-self: start; align-self: flex-start;
+    }
+    .view > .segmented-full > button, .view .segmented-full.recent-scope > button, .view .segmented-full.insights-scope > button {
+        flex: 0 0 auto; min-width: 104px; padding: 0 20px;
+    }
+}

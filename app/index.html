@@ -62,7 +62,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.86.1">
+    <link rel="stylesheet" href="style.css?v=4.87.0">
 </head>
 <body data-view="dashboard">
 
@@ -1133,6 +1133,10 @@
             <p class="approve-wait-small"><span class="approve-spinner" aria-hidden="true"></span>Waiting for approval…</p>
             <div class="approve-phones" id="approve-phones"></div>
             <button type="button" class="btn btn-primary btn-block" id="btn-approve-code" data-action="approve-use-code" hidden>Use a code from my authenticator app</button>
+            <div class="approve-email" id="approve-email">
+                <p class="approve-email-note" id="approve-email-note">No other phone? We'll email you a sign-in link. Open it on this phone and tap <b>Sign in</b>.</p>
+                <button type="button" class="btn btn-primary btn-block" id="btn-approve-email" data-action="approve-email">Approve by email instead</button>
+            </div>
             <button type="button" class="btn btn-secondary btn-block" data-action="approve-resend">Send again</button>
             <button type="button" class="btn btn-ghost btn-block" data-action="approve-cancel">Cancel and sign out</button>
             <details class="approve-lost">
@@ -2297,7 +2301,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.86.1"></script>
+    <script src="app.js?v=4.87.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
