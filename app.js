@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.87.1';
+const APP_VERSION = '4.87.2';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11373,7 +11373,7 @@ const passDeviceApproval = async () => {
     // Not set up on the server yet, or offline: there is nothing to check against, so carry on.
     try { status = await deviceCheck(); } catch (e) { return true; }
     lastDeviceCheck = Date.now();
-    if (status === 'pending' && approveEmailPending() && await approveByEmailLink()) { showToast('Approved by email. Welcome back!', 'success'); return true; }
+    if (status === 'pending' && approveEmailPending() && await approveByEmailLink()) { showToast('Approved by email. Welcome back!', 'success'); return 'phone'; }
     return status === 'pending' ? waitForApproval() : true;
 };
 // "Approve by email instead": for people with no other phone. The server (supabase/device-email-approval.sql)
@@ -11394,7 +11394,7 @@ const approveEmailError = (e) => {
     if (recoveryMissing(e)) return 'Approving by email isn\u2019t switched on on Vela\u2019s server yet. Contact Vela support.';
     if (/password again/i.test(m)) return 'Press \u201cCancel and sign out\u201d, sign in with your password again, then try this.';
     if (/unknown device/i.test(m)) return 'The server doesn\u2019t know this phone yet. Sign out, sign in again, then try this.';
-    if (/rate|security purposes|too many/i.test(m)) return 'An email was sent a moment ago. Wait a minute, then try again.';
+    if (/rate|security purposes|too many/i.test(m)) return 'Too many emails for now: Vela\u2019s free email sends only a few an hour. Use the newest email you got, or try again later.';
     return m || 'Something went wrong. Try again.';
 };
 // The 6-digit code from the email (shown when the email template has one): it signs in this phone with the
@@ -11420,6 +11420,19 @@ const approveWithEmailCode = async () => {
     await new Promise((r) => setTimeout(r, 450));
     if (approvalGate === g) endApproveWait(true, '', 'email');
 };
+// A "send again" button that waits: Supabase refuses a new email within a minute of the last one.
+const resendCountdown = (btn, label, secs) => {
+    clearInterval(btn._cd);
+    const until = Date.now() + secs * 1000;
+    const tick = () => {
+        const left = Math.ceil((until - Date.now()) / 1000);
+        btn.disabled = left > 0;
+        btn.textContent = left > 0 ? `${label} in ${left}s` : label;
+        if (left <= 0) clearInterval(btn._cd);
+    };
+    tick();
+    btn._cd = setInterval(tick, 1000);
+};
 const approveByEmail = async () => {
     const g = approvalGate;
     if (!g) return;
@@ -11440,8 +11453,8 @@ const approveByEmail = async () => {
         $('approve-otp').className = 'otp';
         paintOtp($('approve-otp'), $('approve-code'));
         setTimeout(() => $('approve-code').focus(), 100);
-        btn.textContent = 'Send the email again';
         btn.classList.replace('btn-primary', 'btn-secondary');
+        resendCountdown(btn, 'Send the email again', 60);
     });
 };
 const showApproveWait = () => {
@@ -11449,7 +11462,7 @@ const showApproveWait = () => {
     $('approve-number').textContent = g.number;
     $('approve-wait-note').textContent = 'Open Vela on a phone you already use and tap this number.';
     $('approve-email-note').innerHTML = 'No other phone? We\u2019ll email you a sign-in link. Open it on this phone and tap <b>Sign in</b>.';
-    $('btn-approve-email').textContent = 'Approve by email instead';
+    clearInterval($('btn-approve-email')._cd); $('btn-approve-email').disabled = false; $('btn-approve-email').textContent = 'Approve by email instead';
     $('approve-code-box').hidden = true;
     $('btn-approve-email').classList.replace('btn-secondary', 'btn-primary');
     $('approve-wait').hidden = false;
@@ -11484,7 +11497,7 @@ const endApproveWait = (ok, message, via = 'phone') => {
     approvalGate = null;
     $('approve-wait').hidden = true;
     document.body.classList.remove('approve-waiting');
-    if (ok) { showToast('Approved. Welcome back!', 'success'); g.resolve(via === 'phone' ? 'phone' : true); return; }
+    if (ok) { showToast('Approved. Welcome back!', 'success'); g.resolve(via === 'phone' || via === 'email' ? 'phone' : true); return; } // the other phone or the email is the second step
     g.resolve(false);
     Promise.resolve(supabaseClient.auth.signOut()).catch(() => {}).finally(() => { resetToSignedOut(); if (message) showAuthProblem(message); });
 };
@@ -14040,7 +14053,7 @@ const showMfaSheet = () => {
     $('mfa-email-otp').className = 'otp';
     paintOtp($('mfa-email-otp'), $('mfa-email-code'));
     mfaMailMsg('');
-    $('btn-mfa-reset').textContent = 'Email me a sign-in link';
+    clearInterval($('btn-mfa-reset')._cd); $('btn-mfa-reset').disabled = false; $('btn-mfa-reset').textContent = 'Email me a sign-in link';
     $('mfa-reset-hint').textContent = 'We\u2019ll email you a sign-in link. Tap it and you\u2019re in, then you can set up your authenticator app again.';
     g.wrong = 0;
     openOrSwap('modal-mfa');
@@ -14201,7 +14214,7 @@ const mfaResetError = (error) => {
     if (/code or link/i.test(m)) return 'Use the code or link from the newest email first.';
     if (/too old|not started/i.test(m)) return 'That took too long. Press \u201cEmail me a code\u201d again.';
     if (/expired|invalid|token/i.test(m)) return 'That email code isn\u2019t right or it expired. Check the newest email.';
-    if (/rate|security purposes|too many/i.test(m)) return 'An email was sent a moment ago. Wait a minute, then try again.';
+    if (/rate|security purposes|too many/i.test(m)) return 'Too many emails for now: Vela\u2019s free email sends only a few an hour. Use the newest email you got, or try again later.';
     return m || 'Something went wrong. Try again.';
 };
 // The ways back in (recovery codes, email) need supabase/mfa-recovery.sql on the server. Until it is there, say so
@@ -14240,7 +14253,7 @@ const startMfaReset = async () => {
         if (e2) { fieldError($('btn-mfa-reset'), mfaResetError(e2)); return; }
         g.resetEmail = email;
         $('mfa-reset-hint').innerHTML = `We emailed <b>${escapeHtml(email.replace(/^(.).*(@.*)$/, '$1\u2022\u2022\u2022$2'))}</b>. Open that email and tap <b>Sign in</b>: you come straight into Vela, then you can set up your authenticator app again. Check spam if you don\u2019t see it.`;
-        $('btn-mfa-reset').textContent = 'Send the email again';
+        resendCountdown($('btn-mfa-reset'), 'Send the email again', 60);
         $('mfa-reset-code').hidden = false;
         $('mfa-email-code').value = '';
         paintOtp($('mfa-email-otp'), $('mfa-email-code'));
