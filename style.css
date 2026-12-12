@@ -6751,8 +6751,19 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 .ph-cc:focus-within { border-color: var(--primary-solid); box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.16); }
 .ph-cc select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
 /* "Set up two-step again" inside the code box */
-.mfa-reset { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); display: grid; gap: 10px; }
+.mfa-reset { display: grid; gap: 10px; }
+.mfa-rec-part { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); display: grid; gap: 10px; }
+#mfa-recover-body[hidden] { display: none; }
 .mfa-reset-title { margin: 0; font-weight: 700; color: var(--text); }
 #mfa-reset-code { display: grid; gap: 10px; }
 #mfa-reset-code[hidden] { display: none; }
 .btn-phone[hidden] { display: none; }
+
+/* Two-step: getting back in by email */
+.mfa-reset-off { margin: 0; padding: 12px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; color: var(--text); background: rgba(var(--primary-rgb), 0.08); border: 1px solid rgba(var(--primary-rgb), 0.22); }
+.mfa-reset-off a { color: var(--primary-solid, var(--primary)); font-weight: 600; }
+#mfa-reset-code { margin-top: 14px; }
+#mfa-reset-code .mfa-mail-label { margin: 0; }
+#mfa-email-otp { margin: 8px 0 4px; }
+#mfa-reset-code .otp-msg { margin: 0 0 10px; }
+#mfa-reset-code .mfa-mail-or { margin: 10px 0 0; text-align: center; }

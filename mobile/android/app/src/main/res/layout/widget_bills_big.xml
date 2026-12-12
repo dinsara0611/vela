@@ -10,13 +10,13 @@
             <TextView android:id="@+id/w_month" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Bills" android:textColor="#FFFFFF" android:textSize="15sp" android:maxLines="1" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
-                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="M" android:textColor="#A6FFFFFF" android:textSize="9sp" />
-                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="T" android:textColor="#A6FFFFFF" android:textSize="9sp" />
-                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="W" android:textColor="#A6FFFFFF" android:textSize="9sp" />
-                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="T" android:textColor="#A6FFFFFF" android:textSize="9sp" />
-                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="F" android:textColor="#A6FFFFFF" android:textSize="9sp" />
-                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="S" android:textColor="#A6FFFFFF" android:textSize="9sp" />
-                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="S" android:textColor="#A6FFFFFF" android:textSize="9sp" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="M" android:textColor="#8C8C90" android:textSize="9sp" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="T" android:textColor="#8C8C90" android:textSize="9sp" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="W" android:textColor="#8C8C90" android:textSize="9sp" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="T" android:textColor="#8C8C90" android:textSize="9sp" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="F" android:textColor="#8C8C90" android:textSize="9sp" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="S" android:textColor="#8C8C90" android:textSize="9sp" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="S" android:textColor="#8C8C90" android:textSize="9sp" />
             </LinearLayout>
                 <LinearLayout android:id="@+id/w_wk1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
                     <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
@@ -210,7 +210,7 @@
             <TextView android:id="@+id/w_total" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
                 android:text="Rs. ••••" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
             <TextView android:id="@+id/w_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="Open Vela to load" android:textColor="#BFFFFFFF" android:textSize="10sp" android:maxLines="2" android:ellipsize="end" />
+                android:text="Open Vela to load" android:textColor="#A8A8AA" android:textSize="10sp" android:maxLines="2" android:ellipsize="end" />
             <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
             <TextView android:id="@+id/w_label" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="NEXT" android:letterSpacing="0.1" android:textColor="#FFA24C" android:textSize="9sp" android:textStyle="bold" android:maxLines="1" />

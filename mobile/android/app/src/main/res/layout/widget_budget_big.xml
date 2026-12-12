@@ -11,7 +11,7 @@
                 android:background="@drawable/widget_badge_budget" android:src="@drawable/ic_w_budget" android:contentDescription="@null" />
             <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp" android:orientation="vertical">
                 <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="Budget" android:textColor="#BFFFFFFF" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
+                    android:text="Budget" android:textColor="#A8A8AA" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
             </LinearLayout>
             <ImageView android:id="@+id/w_eye" android:layout_width="28dp" android:layout_height="28dp" android:padding="6dp"
                 android:background="@drawable/widget_eye_bg" android:src="@drawable/ic_widget_eye_off" android:contentDescription="Show amounts" />
@@ -23,7 +23,7 @@
                     android:src="@drawable/widget_ring_green" android:contentDescription="@null" />
                 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:orientation="vertical" android:gravity="center_horizontal">
                     <TextView android:id="@+id/w_pct" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0%" android:textColor="#FFFFFF" android:textSize="22sp" android:textStyle="bold" android:maxLines="1" />
-                    <TextView android:id="@+id/w_pct_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="used" android:textColor="#BFFFFFFF" android:textSize="9sp" android:maxLines="1" />
+                    <TextView android:id="@+id/w_pct_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="used" android:textColor="#A8A8AA" android:textSize="9sp" android:maxLines="1" />
                 </LinearLayout>
             </FrameLayout>
             </FrameLayout>
@@ -32,21 +32,21 @@
                 <TextView android:id="@+id/w_total" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Rs. ••••" android:textColor="#FFFFFF" android:textSize="19sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Spent" android:textColor="#BFFFFFFF" android:textSize="10sp" android:maxLines="1" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Spent" android:textColor="#A8A8AA" android:textSize="10sp" android:maxLines="1" />
                     <TextView android:id="@+id/w_s1" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="••••" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
                 </LinearLayout>
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Per day" android:textColor="#BFFFFFFF" android:textSize="10sp" android:maxLines="1" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Per day" android:textColor="#A8A8AA" android:textSize="10sp" android:maxLines="1" />
                     <TextView android:id="@+id/w_s2" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="••••" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
                 </LinearLayout>
                 </LinearLayout>
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Budget" android:textColor="#BFFFFFFF" android:textSize="10sp" android:maxLines="1" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Budget" android:textColor="#A8A8AA" android:textSize="10sp" android:maxLines="1" />
                     <TextView android:id="@+id/w_s3" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="••••" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
                 </LinearLayout>
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Days left" android:textColor="#BFFFFFFF" android:textSize="10sp" android:maxLines="1" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Days left" android:textColor="#A8A8AA" android:textSize="10sp" android:maxLines="1" />
                     <TextView android:id="@+id/w_s4" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="••••" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
                 </LinearLayout>
                 </LinearLayout>

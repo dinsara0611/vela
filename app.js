@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.85.0';
+const APP_VERSION = '4.86.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2723,10 +2723,12 @@ const customVars = (hex) => {
     };
 };
 const CUSTOM_VAR_KEYS = Object.keys(customVars('#9b51e0').dark);
+// The sign-in screen always shows Vela's main colour: a person's own colour only shows once they are signed in.
+const lookPlain = () => { const c = $('auth-overlay-container'); return document.documentElement.classList.contains('needs-auth') || !!(c && c.classList.contains('active')); };
 const applyCustomAccent = () => {
     const root = document.documentElement;
     CUSTOM_VAR_KEYS.forEach((k) => root.style.removeProperty(k));
-    if (look.accent !== 'custom' || !look.vars) return;
+    if (look.accent !== 'custom' || !look.vars || lookPlain()) return;
     const v = look.vars[root.getAttribute('data-theme') === 'light' ? 'light' : 'dark'];
     Object.entries(v).forEach(([k, val]) => root.style.setProperty(k, val));
 };
@@ -2813,7 +2815,7 @@ const applyHomeLayout = () => {
 };
 const applyLook = () => {
     const root = document.documentElement;
-    if (look.accent === 'violet') root.removeAttribute('data-accent'); else root.setAttribute('data-accent', look.accent);
+    if (look.accent === 'violet' || lookPlain()) root.removeAttribute('data-accent'); else root.setAttribute('data-accent', look.accent);
     applyCustomAccent();
     if (look.font === 'vela') root.removeAttribute('data-font'); else { loadLookFont(look.font); root.setAttribute('data-font', look.font); }
     root.style.fontSize = (LOOK_SIZES.find((s) => s[0] === look.size) || LOOK_SIZES[1])[2];
@@ -11253,6 +11255,7 @@ const signedIn = () => !!(state.auth.user && !state.auth.isMock);
 const showAuth = (step = 1) => {
     document.documentElement.classList.remove('needs-auth');
     $('auth-overlay-container').classList.add('active');
+    applyLook();
     checkPhoneAuth();
     goToStep(step);
 };
@@ -11260,6 +11263,7 @@ const showAuth = (step = 1) => {
 const hideAuth = () => {
     document.documentElement.classList.remove('needs-auth');
     $('auth-overlay-container').classList.remove('active');
+    applyLook();
 };
 
 const friendlyAuthError = (error) => {
@@ -11537,6 +11541,7 @@ const handleSession = async (session) => {
     if (!allowed) return;
     handledUserId = user.id;
     finishingUser = user.id;
+    restoreLookForUser(user.id);
     try {
         await finishSession(user);
         signStep('Done');
@@ -11605,8 +11610,31 @@ const finishSession = async (user) => {
     renderActive();
 };
 
+const LOOK_USER_KEY = (uid) => `${LOOK_KEY}@${uid}`;
+const stashLookForSignOut = () => {
+    const uid = state.auth && !state.auth.isMock && state.auth.user && state.auth.user.id;
+    try {
+        if (uid) localStorage.setItem(LOOK_USER_KEY(uid), JSON.stringify(look));
+        localStorage.removeItem(LOOK_KEY);
+    } catch (e) { /* storage blocked */ }
+    look = lookDefaults();
+    applyLook();
+    followColorIcon();
+};
+const restoreLookForUser = (uid) => {
+    try {
+        const saved = uid && localStorage.getItem(LOOK_USER_KEY(uid));
+        if (!saved) return;
+        localStorage.setItem(LOOK_KEY, saved);
+        localStorage.removeItem(LOOK_USER_KEY(uid));
+    } catch (e) { return; }
+    look = loadLook();
+    applyLook();
+    followColorIcon();
+};
 const resetToSignedOut = () => {
     { const w = nativePlugin('BalanceWidget'); if (w) w.clear().catch(() => {}); }
+    stashLookForSignOut();
     handledUserId = null;
     state.transactions = [];
     state.savings = [];
@@ -11871,11 +11899,11 @@ const phoneShowStep = (step) => {
     $('btn-ph-go').textContent = step === 'number' ? 'Send code' : 'Verify';
     $('phone-title').textContent = step === 'number' ? 'Continue with phone number' : 'Enter the code';
 };
-const paintOtp = () => {
-    const v = $('ph-code').value.replace(/\D/g, '').slice(0, 6);
-    if ($('ph-code').value !== v) $('ph-code').value = v;
-    const focused = document.activeElement === $('ph-code');
-    $('ph-otp').querySelectorAll('.otp-boxes span').forEach((b, i) => {
+const paintOtp = (wrap = $('ph-otp'), input = $('ph-code')) => {
+    const v = input.value.replace(/\D/g, '').slice(0, 6);
+    if (input.value !== v) input.value = v;
+    const focused = document.activeElement === input;
+    wrap.querySelectorAll('.otp-boxes span').forEach((b, i) => {
         b.textContent = v[i] || '';
         b.classList.toggle('filled', !!v[i]);
         b.classList.toggle('now', focused && i === Math.min(v.length, 5));
@@ -13204,7 +13232,7 @@ const initEvents = () => {
         if (d.action === 'toggle-mfa') { toggleMfa(); return; }
         if (d.action === 'mfa-ok') { submitMfa(); return; }
         if (d.action === 'mfa-cancel') { cancelMfa(); return; }
-        if (d.action === 'mfa-help') { const box = $('mfa-recover'); box.hidden = !box.hidden; el.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) setTimeout(() => $('mfa-recovery').focus(), 50); return; }
+        if (d.action === 'mfa-help') { const box = $('mfa-recover'); box.hidden = !box.hidden; el.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) checkMfaRecoveryReady(); return; }
         if (d.action === 'mfa-recover') { useRecoveryCode(); return; }
         if (d.action === 'mfa-reset') { startMfaReset(); return; }
         if (d.action === 'mfa-reset-ok') { confirmMfaReset(); return; }
@@ -13702,8 +13730,12 @@ const initEvents = () => {
     $('ph-country').addEventListener('change', () => { showDial(); $('ph-number').focus(); });
     $('ph-number').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); phoneSend(); } });
     $('ph-code').addEventListener('input', () => { if (paintOtp().length === 6) phoneVerify(); else { $('ph-msg').textContent = ''; $('ph-otp').classList.remove('ok'); } });
-    $('ph-code').addEventListener('focus', paintOtp);
-    $('ph-code').addEventListener('blur', paintOtp);
+    $('ph-code').addEventListener('focus', () => paintOtp());
+    $('ph-code').addEventListener('blur', () => paintOtp());
+    const mailOtp = () => paintOtp($('mfa-email-otp'), $('mfa-email-code'));
+    $('mfa-email-code').addEventListener('input', () => { $('mfa-email-otp').classList.remove('ok'); mfaMailMsg(''); if (mailOtp().length === 6) confirmMfaReset(); });
+    $('mfa-email-code').addEventListener('focus', mailOtp);
+    $('mfa-email-code').addEventListener('blur', mailOtp);
     $('btn-ph-resend').addEventListener('click', () => { phoneShowStep('number'); phoneSend(); });
     $('btn-ph-change').addEventListener('click', () => { try { if (phone.otpAbort) phone.otpAbort.abort(); } catch (e) { /* ignore */ } clearInterval(phone.timer); phoneShowStep('number'); setTimeout(() => $('ph-number').focus(), 50); });
     document.querySelectorAll('.btn-onboard-next').forEach((b) => b.addEventListener('click', () => goToStep(Number(b.dataset.nextStep))));
@@ -13901,8 +13933,11 @@ const showMfaSheet = () => {
     $('mfa-recovery').value = '';
     $('mfa-reset-code').hidden = true;
     $('mfa-email-code').value = '';
+    $('mfa-email-otp').className = 'otp';
+    paintOtp($('mfa-email-otp'), $('mfa-email-code'));
+    mfaMailMsg('');
     $('btn-mfa-reset').textContent = 'Email me a code';
-    $('mfa-reset-hint').textContent = 'We\u2019ll email you a code to check it\u2019s you. Then two-step is cleared and you set it up again with your authenticator app.';
+    $('mfa-reset-hint').textContent = 'We\u2019ll email you a 6-digit code. Type it here and you\u2019re in, then you can set up your authenticator app again.';
     g.wrong = 0;
     openOrSwap('modal-mfa');
     setTimeout(() => $('mfa-code').focus(), 350);
@@ -13928,6 +13963,7 @@ const submitMfa = async () => {
             // A wrong code: open the ways back in (recovery code, or set up again by email) right away
             if (g.mode === 'login' && !error.timeout && $('mfa-recover').hidden) {
                 $('mfa-recover').hidden = false;
+                checkMfaRecoveryReady();
                 $('btn-mfa-help').setAttribute('aria-expanded', 'true');
             }
             return;
@@ -14056,7 +14092,7 @@ const mfaResetPending = (uid) => {
 };
 const mfaResetError = (error) => {
     const m = String((error && error.message) || '');
-    if (recoveryMissing(error)) return 'This isn\u2019t switched on on the Vela server yet. Ask Vela support.';
+    if (recoveryMissing(error)) return 'Getting back in by email isn\u2019t switched on on Vela\u2019s server yet. Contact Vela support.';
     if (/password again/i.test(m)) return 'Sign out, sign in with your password again, then try this within 15 minutes.';
     if (/code or link/i.test(m)) return 'Use the code or link from the newest email first.';
     if (/too old|not started/i.test(m)) return 'That took too long. Press \u201cEmail me a code\u201d again.';
@@ -14064,6 +14100,15 @@ const mfaResetError = (error) => {
     if (/rate|security purposes|too many/i.test(m)) return 'An email was sent a moment ago. Wait a minute, then try again.';
     return m || 'Something went wrong. Try again.';
 };
+// The ways back in (recovery codes, email) need supabase/mfa-recovery.sql on the server. Until it is there, say so
+// plainly instead of offering buttons that can only fail.
+const checkMfaRecoveryReady = async () => {
+    let missing = false;
+    try { const { error } = await supabaseClient.rpc('vela_recovery_count'); missing = !!error && recoveryMissing(error); } catch (e) { missing = false; }
+    $('mfa-reset-off').hidden = !missing;
+    $('mfa-recover-body').hidden = missing;
+};
+const mfaMailMsg = (text, error) => { const m = $('mfa-email-msg'); m.textContent = text; m.dataset.error = error ? 'true' : 'false'; };
 const sessionEmail = async () => {
     try { const { data } = await supabaseClient.auth.getUser(); return (data && data.user && data.user.email) || ''; } catch (e) { return (state.auth.user && state.auth.user.email) || ''; }
 };
@@ -14084,6 +14129,9 @@ const startMfaReset = async () => {
         $('mfa-reset-hint').textContent = `We emailed ${email.replace(/^(.).*(@.*)$/, '$1\u2022\u2022\u2022$2')}. Type the code from it, or tap its link on this device. Check spam if you don\u2019t see it.`;
         $('btn-mfa-reset').textContent = 'Send the email again';
         $('mfa-reset-code').hidden = false;
+        $('mfa-email-code').value = '';
+        paintOtp($('mfa-email-otp'), $('mfa-email-code'));
+        mfaMailMsg('');
         setTimeout(() => $('mfa-email-code').focus(), 100);
     });
 };
@@ -14104,13 +14152,31 @@ const confirmMfaReset = async () => {
     const g = mfaGate;
     if (!g || g.mode !== 'login' || !g.resetEmail) return;
     const inp = $('mfa-email-code');
+    const box = $('mfa-email-otp');
     const token = inp.value.replace(/\D/g, '');
-    if (token.length < 6) { fieldError(inp, 'Type the code from the email.'); return; }
+    if (token.length < 6) { mfaMailMsg('Type the 6-digit code from the email.', true); inp.focus(); return; }
+    if (box.classList.contains('checking')) return;
+    const fail = (text) => {
+        box.classList.remove('checking');
+        box.classList.add('shake');
+        setTimeout(() => box.classList.remove('shake'), 420);
+        mfaMailMsg(text, true);
+        inp.value = '';
+        paintOtp(box, inp);
+        inp.focus();
+    };
+    box.classList.remove('ok', 'shake');
+    box.classList.add('checking');
+    mfaMailMsg('Checking\u2026');
     await withBusy($('btn-mfa-reset-ok'), async () => {
         const { error } = await supabaseClient.auth.verifyOtp({ email: g.resetEmail, token, type: 'email' });
-        if (error) { fieldError(inp, mfaResetError(error)); return; }
+        if (error) { fail(mfaResetError(error)); return; }
         const e2 = await finishMfaReset();
-        if (e2) { fieldError(inp, mfaResetError(e2)); return; }
+        if (e2) { fail(mfaResetError(e2)); return; }
+        box.classList.remove('checking');
+        box.classList.add('ok');
+        mfaMailMsg('Code accepted');
+        await new Promise((r) => setTimeout(r, 450));
         mfaGate = null;
         closeSheet('modal-mfa', true);
         showToast('Checked. Two-step is cleared, so you\u2019re in.', 'success');
