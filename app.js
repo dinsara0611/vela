@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.80.0';
+const APP_VERSION = '4.80.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -13645,6 +13645,21 @@ const needsMfaCode = async () => {
     try { level = (await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel()).data; } catch (e) { return false; }
     return !!level && level.nextLevel === 'aal2' && level.currentLevel !== 'aal2';
 };
+// Every verified code on the account. Turning two-step on more than once can leave two "Vela" entries in the
+// authenticator app, so a code is checked against each of them, not only the first.
+const mfaFactorIds = async (first) => {
+    const ids = first ? [first] : [];
+    if (!mfaReady()) return ids;
+    try {
+        const { data } = await supabaseClient.auth.mfa.listFactors();
+        ((data && data.totp) || []).filter((f) => f.status === 'verified').forEach((f) => { if (!ids.includes(f.id)) ids.push(f.id); });
+    } catch (e) { /* offline: try the one we have */ }
+    return ids;
+};
+const mfaTry = (factorId, code) => Promise.race([
+    supabaseClient.auth.mfa.challengeAndVerify({ factorId, code }),
+    new Promise((res) => setTimeout(() => res({ error: { message: 'timeout', timeout: true } }), 20000))
+]);
 const askMfaCode = async () => {
     const factor = await mfaFactor();
     if (!factor) return true;
@@ -13675,8 +13690,20 @@ const submitMfa = async () => {
     if (!g) return;
     if (code.length !== 6) { fieldError($('mfa-code'), 'Type the 6 digits from your authenticator app.'); return; }
     await withBusy($('btn-mfa-ok'), async () => {
-        const { error } = await supabaseClient.auth.mfa.challengeAndVerify({ factorId: g.factorId, code });
-        if (error) { fieldError($('mfa-code'), 'That code didn’t work. Check the time on your phone and try the newest code.'); return; }
+        const ids = g.mode === 'enrol' ? [g.factorId] : await mfaFactorIds(g.factorId);
+        let error = null;
+        for (const id of ids) {
+            ({ error } = await mfaTry(id, code));
+            if (!error) break;
+            if (error.timeout) break;
+        }
+        if (error) {
+            const m = String((error && error.message) || '').toLowerCase();
+            fieldError($('mfa-code'), error.timeout ? 'Vela couldn\u2019t reach the server. Check the internet and press Verify again.'
+                : /expired|invalid|code/.test(m) || !m ? 'That code didn\u2019t work. Type the newest code for Vela (it changes every 30 seconds). If your phone\u2019s time is set by hand, turn on automatic time.'
+                : `That code couldn\u2019t be checked (${error.message}). Try again.`);
+            return;
+        }
         if (g.mode === 'approve') {
             // The code proves it's you, so the server lets this phone in without the other phone.
             const err = await approveWithCode();
