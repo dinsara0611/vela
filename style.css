@@ -6795,3 +6795,97 @@ html[data-theme="light"][data-accent="glow"] {
     @keyframes dkGlowDrift { from { background-position: 0% 100%, 100% 80%, 0 0; } to { background-position: 20% 70%, 80% 100%, 0 0; } }
 }
 @media (min-width: 960px) and (prefers-reduced-motion: reduce) { html[data-accent="glow"] .dk-hl { animation: none; } }
+
+/* =========================================================================
+   Vela 5: every pop-up in the same dark glass. Sheets get a soft two-colour light at the top, glass boxes,
+   pill buttons; the PIN keys are glass circles. Light mode: white glass.
+   ========================================================================= */
+.sheet-overlay { background: rgba(0, 0, 0, 0.55) !important; -webkit-backdrop-filter: blur(10px) saturate(120%); backdrop-filter: blur(10px) saturate(120%); }
+html[data-theme="light"] .sheet-overlay { background: rgba(20, 18, 30, 0.28) !important; }
+.sheet {
+    background:
+        radial-gradient(70% 140px at 0% 0%, rgba(var(--mesh-a), 0.16), transparent 75%),
+        radial-gradient(70% 140px at 100% 0%, rgba(var(--mesh-b), 0.16), transparent 75%),
+        linear-gradient(180deg, #141617, #0d0e0f) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-bottom: 0 !important;
+    border-radius: 34px 34px 0 0 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 -30px 60px -30px rgba(0, 0, 0, 0.9) !important;
+}
+html[data-theme="light"] .sheet {
+    background:
+        radial-gradient(70% 140px at 0% 0%, rgba(var(--mesh-a), 0.12), transparent 75%),
+        radial-gradient(70% 140px at 100% 0%, rgba(var(--mesh-b), 0.12), transparent 75%),
+        linear-gradient(180deg, #ffffff, #f6f6f8) !important;
+    border-color: rgba(20, 18, 30, 0.07) !important;
+    box-shadow: inset 0 1px 0 #fff, 0 -24px 50px -30px rgba(30, 20, 60, 0.35) !important;
+}
+.sheet-grabber { width: 44px !important; height: 5px !important; background: rgba(255, 255, 255, 0.22) !important; border-radius: 99px; }
+html[data-theme="light"] .sheet-grabber { background: rgba(20, 18, 30, 0.15) !important; }
+.sheet-title { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.02em; }
+.sheet-head .icon-btn { border-radius: 999px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.09); }
+html[data-theme="light"] .sheet-head .icon-btn { background: rgba(20, 18, 30, 0.05); border-color: rgba(20, 18, 30, 0.06); }
+
+/* boxes you type in, and choice rows */
+.sheet .input, .sheet select, .sheet textarea, .sheet .select-btn, .sheet .field-btn {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 18px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    transition: border-color 0.2s, box-shadow 0.25s, background 0.2s;
+}
+.sheet .input:focus, .sheet select:focus, .sheet textarea:focus { border-color: rgba(var(--mesh-b), 0.7) !important; box-shadow: 0 0 0 4px rgba(var(--mesh-b), 0.16) !important; background: rgba(255, 255, 255, 0.07) !important; }
+html[data-theme="light"] .sheet .input, html[data-theme="light"] .sheet select, html[data-theme="light"] .sheet textarea, html[data-theme="light"] .sheet .select-btn, html[data-theme="light"] .sheet .field-btn { background: rgba(20, 18, 30, 0.035) !important; border-color: rgba(20, 18, 30, 0.09) !important; box-shadow: none; }
+
+/* glass tiles and rows inside sheets */
+.sheet .action-tile, .sheet .card, .sheet .list-card, .sheet .row-btn.card, .sheet .settings-row, .sheet .look-sec, .sheet .swatch-custom {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.025)) !important;
+    border: 1px solid rgba(255, 255, 255, 0.09) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+}
+.sheet .action-tile { border-radius: 24px !important; transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s; }
+.sheet .action-tile:active { transform: scale(0.95); }
+html[data-theme="light"] .sheet .action-tile, html[data-theme="light"] .sheet .card, html[data-theme="light"] .sheet .list-card, html[data-theme="light"] .sheet .look-sec { background: #fff !important; border-color: rgba(20, 18, 30, 0.07) !important; box-shadow: 0 10px 24px -20px rgba(30, 20, 60, 0.35) !important; }
+.sheet .look-sec { border: 0 !important; background: none !important; box-shadow: none !important; }
+
+/* buttons: round pills; the main one in the glow colours, the other glass */
+.btn { border-radius: 999px !important; }
+.sheet .btn-primary { background: var(--primary-grad) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 12px 26px -12px var(--primary-glow) !important; }
+.btn-secondary { background: rgba(255, 255, 255, 0.07) !important; border: 1px solid rgba(255, 255, 255, 0.1) !important; }
+html[data-theme="light"] .btn-secondary { background: rgba(20, 18, 30, 0.05) !important; border-color: rgba(20, 18, 30, 0.08) !important; }
+.sheet-foot, .sheet-actions { background: linear-gradient(180deg, transparent, rgba(13, 14, 15, 0.92) 40%) !important; border-top: 0 !important; }
+html[data-theme="light"] .sheet-foot, html[data-theme="light"] .sheet-actions { background: linear-gradient(180deg, transparent, rgba(246, 246, 248, 0.95) 40%) !important; }
+
+/* sheets slide up with a little spring */
+@media (prefers-reduced-motion: no-preference) {
+    .sheet-overlay.active .sheet { animation: v5Sheet 0.5s cubic-bezier(0.22, 1.2, 0.36, 1) both; }
+    @keyframes v5Sheet { from { transform: translateY(40px); opacity: 0.4; } }
+    .sheet-overlay.active .action-tile { animation: v5Rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .sheet-overlay.active .action-tile:nth-child(2) { animation-delay: 30ms; } .sheet-overlay.active .action-tile:nth-child(3) { animation-delay: 60ms; }
+    .sheet-overlay.active .action-tile:nth-child(4) { animation-delay: 90ms; } .sheet-overlay.active .action-tile:nth-child(5) { animation-delay: 120ms; }
+    .sheet-overlay.active .action-tile:nth-child(6) { animation-delay: 150ms; } .sheet-overlay.active .action-tile:nth-child(n+7) { animation-delay: 180ms; }
+    @keyframes v5Rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+}
+
+/* PIN screen on phones: the glow card on top, glass circle keys */
+@media (max-width: 959px) {
+    .lock { background: #050506 !important; }
+    html[data-theme="light"] .lock { background: #f4f4f6 !important; }
+    .lock-head {
+        margin: 8px 8px 0 !important; border-radius: 34px !important;
+        background:
+            radial-gradient(85% 60% at 0% 100%, rgba(var(--mesh-a), 0.8), transparent 70%),
+            radial-gradient(80% 60% at 100% 80%, rgba(var(--mesh-b), 0.85), transparent 68%),
+            linear-gradient(180deg, #0b0c0d, #141617) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.07) !important;
+    }
+}
+.key {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)) !important;
+    border: 1px solid rgba(255, 255, 255, 0.09) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    border-radius: 999px !important;
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s;
+}
+.key:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.18) !important; }
+html[data-theme="light"] .key { background: #fff !important; border-color: rgba(20, 18, 30, 0.07) !important; box-shadow: 0 8px 20px -16px rgba(30, 20, 60, 0.4) !important; }
