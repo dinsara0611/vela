@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.87.2';
+const APP_VERSION = '4.87.3';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2928,6 +2928,7 @@ const premiumClick = (e) => {
         $('premium-body').scrollTop = 0;
         haptic('MEDIUM');
         showToast('Premium demo is on for 7 days. No money was taken.', 'success');
+        sendVelaMail('premium', { plan: premiumPick.plan });
         return;
     }
     const step = e.target.closest('[data-premium-step]');
@@ -12102,6 +12103,12 @@ const setAuthMode = (mode) => {
 };
 
 
+// Vela's own emails (welcome, Premium), sent by the vela-mail Edge Function to the signed-in person's own
+// address only. Quiet if mail isn't set up on the server yet; the server sends each one once.
+const sendVelaMail = (kind, extra = {}) => {
+    if (!canSync() || !supabaseClient?.functions) return;
+    supabaseClient.functions.invoke('vela-mail', { body: { kind, ...extra } }).catch(() => { /* mail is a nice-to-have */ });
+};
 const completeOnboarding = async () => {
     await withBusy($('btn-complete-onboarding'), async () => {
         state.auth.completedOnboarding = true;
@@ -12121,6 +12128,7 @@ const completeOnboarding = async () => {
         scheduleReminders();
         if (!state.config.tourDone) setTimeout(() => startTour(), 500);
         else showToast("You're all set. Tap + to add your first entry.", 'success');
+        sendVelaMail('welcome');
     });
 };
 
